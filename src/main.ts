@@ -1012,6 +1012,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     let fieldScale = ""
     if (round) fieldScale = `${(round.fovDeg[0] * 60).toPrecision(3)}′ × ${(round.fovDeg[1] * 60).toPrecision(3)}′`
     const rangeReading = lightYears(10 ** m.range.log)
+    const rangeUnitStart = rangeReading.lastIndexOf(" ") + 1
     let nextHint = "Read first hint"
     if (m.hint > 0) nextHint = "Read second hint"
 
@@ -1321,7 +1322,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
               || "Distance from Earth to the target."),
             h.div.class("range-entry").children(
               h.output.attrs({ id: "range-preview", for: "range", "aria-live": "off" }).children(
-                h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(rangeReading)),
+                h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(
+                  rangeReading.slice(0, rangeUnitStart), h.span.class("range-unit").children(rangeReading.slice(rangeUnitStart)))),
               h.button.ref(SetRangeFocus).class("eu-btn range-set").attrs({
                 type: "button", "aria-pressed": yes(rangeSet), "data-variant": rangeSet && "nominal" || "secondary",
                 "aria-describedby": "range-preview range-confirm",
