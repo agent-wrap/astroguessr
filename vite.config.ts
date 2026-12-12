@@ -3,6 +3,7 @@ import { gzipSync } from "node:zlib"
 
 export default defineConfig(({ command }) => ({
   base: "/astraguessr/",
+  resolve: { dedupe: ["effect"] },
   optimizeDeps: { exclude: ["aladin-lite"] },
   plugins: [{
     name: "aladin-streaming-wasm",
