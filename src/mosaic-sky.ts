@@ -45,6 +45,14 @@ const releases: ReadonlyMap<string, Release> = new Map<string, Release>([
 
 const rad = Math.PI / 180
 
+function positionAngle([ra, dec]: Point, [toRa, toDec]: Point) {
+  const deltaRa = (toRa - ra) * rad
+  const d = dec * rad, toD = toDec * rad
+  const east = Math.sin(deltaRa) * Math.cos(toD)
+  const north = Math.cos(d) * Math.sin(toD) - Math.sin(d) * Math.cos(toD) * Math.cos(deltaRa)
+  return (Math.atan2(east, north) / rad + 360) % 360
+}
+
 function skyAt(release: Release, x: number, y: number): Point {
   // Normalized image edges map to FITS pixel edges at 0.5 and N+0.5, with Y reversed.
   const dx = x * release.referenceSize[0] + .5 - release.referencePixel[0]
@@ -73,6 +81,10 @@ export function mosaicSkyObservation(
   const top = y / board.height, bottom = (y + height) / board.height
   const midX = (left + right) / 2, midY = (top + bottom) / 2
   const center = skyAt(release, midX, midY)
+  const up = positionAngle(center, skyAt(release, midX, top))
+  const leftOfCenter = positionAngle(center, skyAt(release, left, midY))
+  let imageAxes: Pick<Observation, "imageUpPositionAngleDeg"> = {}
+  if (Math.sin((leftOfCenter - up) * rad) > 0) imageAxes = { imageUpPositionAngleDeg: up }
   const footprint = [skyAt(release, left, top), skyAt(release, right, top),
     skyAt(release, right, bottom), skyAt(release, left, bottom)]
   const fovDeg: Point = [separation(skyAt(release, left, midY), skyAt(release, right, midY)),
@@ -80,6 +92,7 @@ export function mosaicSkyObservation(
   const overviewWidth = board.overview?.width ?? board.width
   return {
     ...release.context,
+    ...imageAxes,
     id: round.id, name: `${board.title} · Roman crop`, image: board.imagePath,
     imageWidth: overviewWidth, compactWidth: overviewWidth, telescope: "Roman", instrument: "Wide Field Instrument",
     center, footprint, fovDeg, source: board.source, credit: board.credit, license: board.license,

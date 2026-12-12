@@ -66,6 +66,12 @@ export function signedRoll(angle: number) {
   return wrap(angle + 180) - 180
 }
 
+export function targetImageRoll(imageUpPositionAngleDeg: number | undefined) {
+  if (imageUpPositionAngleDeg === undefined) return undefined
+  // Aladin's ICRS roll has the opposite sign to an east-of-north position angle.
+  return signedRoll(-imageUpPositionAngleDeg)
+}
+
 export function openingFov(width: number, height: number) {
   if (width <= 0 || height <= 0) return 70
   // Hammer-Aitoff is an ellipse with a 2:1 aspect. Its equatorial

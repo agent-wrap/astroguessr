@@ -18,10 +18,11 @@ const fixtures = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({
     center: Coordinate,
     footprint: Schema.Array(Coordinate),
     fov: Coordinate,
+    imageUpPositionAngleDeg: Schema.Number,
   })),
 })))(await readJson("./fixtures/mosaic-sky.json"))
 
-await test("crop centers, clockwise edges and FoV agree with WCSLIB on both detailed releases", () => {
+await test("crop centers, clockwise edges, FoV and raster up agree with WCSLIB on both detailed releases", () => {
   assert.equal(fixtures.length, 2)
   for (const fixture of fixtures) {
     const entry = boards.find(b => b.id === fixture.id)
@@ -29,7 +30,7 @@ await test("crop centers, clockwise edges and FoV agree with WCSLIB on both deta
     const [w, h] = fixture.raster
     const board = { ...entry, width: w, height: h }
     assert.equal(fixture.crops.length, 4)
-    for (const { rect: [x, y, width, height], center, footprint, fov } of fixture.crops) {
+    for (const { rect: [x, y, width, height], center, footprint, fov, imageUpPositionAngleDeg } of fixture.crops) {
       const round: MosaicRound = {
         id: `check:${board.id}:${x}:${y}`, boardId: board.id, imageSize: [w, h],
         crop: { x, y, width, height }, bounds: { x: x / w, y: y / h, width: width / w, height: height / h },
@@ -44,6 +45,8 @@ await test("crop centers, clockwise edges and FoV agree with WCSLIB on both deta
       }
       assert.ok(Math.abs(result.fovDeg[0] - fov[0]) < 1e-9)
       assert.ok(Math.abs(result.fovDeg[1] - fov[1]) < 1e-9)
+      assert.ok(result.imageUpPositionAngleDeg !== undefined)
+      assert.ok(Math.abs(result.imageUpPositionAngleDeg - imageUpPositionAngleDeg) < 1e-7)
     }
   }
 })

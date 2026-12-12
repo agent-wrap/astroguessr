@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { greatCircle, formatSeparation, openingFov, signedRoll } from "../src/sky-geometry.js"
+import { greatCircle, formatSeparation, openingFov, signedRoll, targetImageRoll } from "../src/sky-geometry.js"
 import { separation } from "../src/astro.js"
 import type { Point } from "../src/catalog.js"
 
@@ -40,6 +40,16 @@ await test("comparison formats degrees, arcminutes, and arcseconds; roll wraps c
   assert.equal(formatSeparation(greatCircle([0, 90], [180, 90]).angle), "0″")
   assert.equal(signedRoll(181), -179)
   assert.equal(signedRoll(-181), 179)
+})
+
+await test("Target uses an absolute Aladin roll, including north-up and wraparound", () => {
+  assert.equal(targetImageRoll(undefined), undefined)
+  assert.equal(targetImageRoll(0), 0)
+  assert.equal(targetImageRoll(90), -90)
+  assert.equal(targetImageRoll(179), -179)
+  assert.equal(targetImageRoll(180), -180)
+  assert.equal(targetImageRoll(181), 179)
+  assert.equal(targetImageRoll(359.75), 0.25)
 })
 
 await test("the opening sky view tightens on tall viewports and stays wide on desktops", () => {

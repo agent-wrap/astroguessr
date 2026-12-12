@@ -7,6 +7,7 @@ export const Round = Schema.Struct({
   imageWidth: Schema.Int, compactWidth: Schema.Int,
   telescope: Schema.String, instrument: Schema.String,
   center: Coordinate, footprint: Schema.Array(Coordinate), fovDeg: Coordinate,
+  imageUpPositionAngleDeg: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThan(360))),
   distanceLy: Schema.Number, uncertaintyLy: Schema.Number, distanceSource: Schema.String,
   distanceCitation: Schema.String, difficultyDeg: Schema.Number,
   filters: Schema.Array(Schema.String), colors: Schema.Array(Schema.String),

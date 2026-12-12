@@ -2,7 +2,7 @@ import A from "aladin-lite"
 import { Schema } from "effect"
 import { dot, offset, vector } from "./astro.js"
 import { type Point, type Observation } from "./catalog.js"
-import { greatCircle, openingFov, signedRoll, projectionFov, type SkyProjectionId } from "./sky-geometry.js"
+import { greatCircle, openingFov, signedRoll, projectionFov, targetImageRoll, type SkyProjectionId } from "./sky-geometry.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
@@ -391,11 +391,17 @@ export function startAtlas(
     if (!revealed) onPin(center())
   }
 
-  function target() {
-    if (!round || !revealed) return
+  function frameTarget(round: Observation, rotation?: number) {
     viewer.gotoRaDec(...round.center)
     setFov(Math.max(...round.fovDeg) * 2.75)
+    if (rotation !== undefined) viewer.setRotation(rotation)
     cameraChanged()
+  }
+
+  function target() {
+    if (!round || !revealed) return
+    stopMotion()
+    frameTarget(round, targetImageRoll(round.imageUpPositionAngleDeg))
   }
 
   function frameComparison(from: Point, to: Point, arc: SkyArc, fieldWidth: number, occlusions: readonly SkyOcclusion[]) {
@@ -651,7 +657,7 @@ export function startAtlas(
       boxLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
       if (!pin) {
-        target()
+        frameTarget(round)
         return
       }
       comparison = greatCircle(pin, round.center)

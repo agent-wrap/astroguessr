@@ -29,6 +29,7 @@
     "license": "NASA media usage guidelines; resized",
     "id": "64405c0691d6",
     "image": "frames/64405c0691d6.webp",
+    "imageUpPositionAngleDeg": 79.72236865,
     "center": [
       159.5555505581794,
       -58.57655745828364
@@ -92,6 +93,7 @@
     "license": "NASA media usage guidelines; resized",
     "id": "a875e8e469f9",
     "image": "frames/a875e8e469f9.webp",
+    "imageUpPositionAngleDeg": 82.14036867,
     "center": [
       80.33836756263484,
       -69.50686166451423
@@ -151,6 +153,7 @@
     "license": "NASA media usage guidelines; resized",
     "id": "70a07c6e89ab",
     "image": "frames/70a07c6e89ab.webp",
+    "imageUpPositionAngleDeg": 302.98176659,
     "center": [
       50.6815316511339,
       -37.24703397015377
@@ -212,6 +215,7 @@
     "license": "NASA media usage guidelines; resized",
     "id": "9a65ff4969d3",
     "image": "frames/9a65ff4969d3.webp",
+    "imageUpPositionAngleDeg": 284.52107894,
     "center": [
       52.64928979479147,
       -52.59146896031566
@@ -271,6 +275,7 @@
     "license": "NASA media usage guidelines; resized",
     "id": "de8cd1f63d53",
     "image": "frames/de8cd1f63d53.webp",
+    "imageUpPositionAngleDeg": 120.54018472,
     "center": [
       266.99965951653155,
       -28.948182886388363
@@ -330,6 +335,7 @@
     "license": "NASA media usage guidelines; resized",
     "id": "d2904d391167",
     "image": "frames/d2904d391167.webp",
+    "imageUpPositionAngleDeg": 29.88949676,
     "center": [
       83.85512502651048,
       -5.41640809091165
@@ -527,6 +533,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "087d11dda9a8",
     "image": "frames/087d11dda9a8.webp",
+    "imageUpPositionAngleDeg": 2.56000689,
     "center": [
       274.7305435603018,
       -13.844913256952578
@@ -586,6 +593,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "79b8e5f5f4c6",
     "image": "frames/79b8e5f5f4c6.webp",
+    "imageUpPositionAngleDeg": 346.54265429,
     "center": [
       84.69834643739617,
       -69.09526284866303
@@ -645,6 +653,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "4c3c6aa26233",
     "image": "frames/4c3c6aa26233.webp",
+    "imageUpPositionAngleDeg": 102.98459431,
     "center": [
       159.2130372989585,
       -58.62016759655853
@@ -704,6 +713,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "5738dca561d4",
     "image": "frames/5738dca561d4.webp",
+    "imageUpPositionAngleDeg": 111.98962062,
     "center": [
       151.75589161844565,
       -40.43593551734226
@@ -761,6 +771,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "f2e6bb924a13",
     "image": "frames/f2e6bb924a13.webp",
+    "imageUpPositionAngleDeg": 325.02000270,
     "center": [
       274.7196455131633,
       -13.839430618623208
@@ -818,6 +829,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "703095ee9c26",
     "image": "frames/703095ee9c26.webp",
+    "imageUpPositionAngleDeg": 326.41998612,
     "center": [
       350.17537028794084,
       61.191222226489664
@@ -875,6 +887,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "5588ea1403ba",
     "image": "frames/5588ea1403ba.webp",
+    "imageUpPositionAngleDeg": 351.50000698,
     "center": [
       49.95162962714119,
       41.511383066886964
@@ -932,6 +945,7 @@
     "license": "CC BY 4.0 (cropped/resized where indicated)",
     "id": "60889484d1ae",
     "image": "frames/60889484d1ae.webp",
+    "imageUpPositionAngleDeg": 351.22001257,
     "center": [
       156.02708635906663,
       -57.76344412979887

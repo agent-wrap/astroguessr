@@ -13,6 +13,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
 from scipy.spatial import cKDTree
 
 from build import cache, catalog_position, gaia, pair
+from image_orientation import image_axes
 
 ROOT = Path(__file__).resolve().parents[1]
 SINGS = "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/"
@@ -164,6 +165,9 @@ def create(target, directory, frames):
                         if spitzer else "Euclid ERO data: free to use with attribution; rendered and cropped."),
                source=source, hint=hint, constellation=constellation, explanation=explanation,
                astrometry="Published science-mosaic FITS ICRS TAN WCS; exact crop geometry cross-checked against Gaia DR3.")
+    angle, _ = image_axes(wcs, x, y, 1, n / 4)
+    if angle is not None:
+        row["imageUpPositionAngleDeg"] = angle
     return row, dict(url=simbad_url, target=name, point=pair(position), inputs=dict(zip(urls, [HASHES[b] for b in bands])),
                      nativeCrop=[x0, y0, n, n], **evidence)
 

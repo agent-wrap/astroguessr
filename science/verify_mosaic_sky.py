@@ -38,7 +38,12 @@ def fixture(wcs, raster, relative):
     ).icrs
     sky = lambda point: [round(point.ra.deg, 12), round(point.dec.deg, 12)]
     fov = [points[5].separation(points[6]).deg, points[7].separation(points[8]).deg]
-    return dict(rect=[x, y, w, h], center=sky(points[0]), footprint=[sky(p) for p in points[1:5]], fov=fov)
+    up = points[0].position_angle(points[7]).deg
+    left_pa = points[0].position_angle(points[5]).deg
+    if np.sin(np.deg2rad(left_pa - up)) <= 0:
+        raise ValueError("Unexpected mirrored release raster")
+    return dict(rect=[x, y, w, h], center=sky(points[0]), footprint=[sky(p) for p in points[1:5]], fov=fov,
+                imageUpPositionAngleDeg=round(up, 8) % 360)
 
 
 def check_stars(image, avm, key, gaia_cache):

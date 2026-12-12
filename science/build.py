@@ -24,6 +24,7 @@ from scipy.spatial import cKDTree
 
 from sources import sources, simbad
 from register import raster_seed, register_on_gaia
+from image_orientation import image_axes
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAMES = ROOT / "public" / "frames"
@@ -304,6 +305,13 @@ def process(item, directory):
     data.update(id=opaque, image=f"frames/{opaque}.webp", center=center_deg, footprint=footprint,
                 imageWidth=webp.width, compactWidth=compact.width,
                 fovDeg=fov, distanceLy=distance, uncertaintyLy=uncertainty, astrometry=method, constellation=center.get_constellation())
+    if wcs is not None:
+        # AVM uses FITS bottom-up Y; the solver and registered Roman rasters use top-down Y.
+        up_sign = 1 if item.get("mast") else -1
+        if Image.open(asset).getexif().get(274, 1) == 1:
+            angle, _ = image_axes(wcs, (shape[0] - 1) / 2, (shape[1] - 1) / 2, up_sign, min(shape) / 4)
+            if angle is not None:
+                data["imageUpPositionAngleDeg"] = angle
     print(f"{key}: {method}; {label}", flush=True)
     return data, proof, image, dss, label, crops
 
