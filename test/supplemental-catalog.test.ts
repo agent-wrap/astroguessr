@@ -4,6 +4,7 @@ import test from "node:test"
 import { Schema } from "effect"
 import { fieldContains, score, separation } from "../src/astro.js"
 import { Coordinate, decodeCatalog } from "../src/catalog.js"
+import { createFlight } from "../src/flight.js"
 import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
@@ -15,6 +16,15 @@ const evidence = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.St
   url: Schema.String, point: Coordinate, gaiaMatches: Schema.Int, gaiaMedianArcsec: Schema.Number,
   gaiaShiftedControls: Schema.Array(Schema.Int), inputs: Schema.Record(Schema.String, Schema.String),
 })))(read("../science/supplemental-proof.json"))
+
+await test("Euclid rounds link to the official public image pages rather than XML records", () => {
+  const flight = createFlight(all, [], "source-links", ["Euclid"])
+  const observations = [flight.round(0).observation, flight.round(1).observation]
+  assert.deepEqual(observations.map(round => [round.id, round.source]).sort(), [
+    ["euclid-ic342", "https://www.esa.int/media/euclid-s-view-of-spiral-galaxy-ic-342-en-378047"],
+    ["euclid-ngc6744", "https://www.esa.int/media/euclid-s-new-image-of-spiral-galaxy-ngc-6744-en-378167"],
+  ])
+})
 
 test("supplemental merge validates both catalogs and rejects duplicates and unknown telescopes", () => {
   assert.deepEqual(all.slice(0, canonical.length), canonical)

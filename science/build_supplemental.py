@@ -17,6 +17,11 @@ from build import cache, catalog_position, gaia, pair
 ROOT = Path(__file__).resolve().parents[1]
 SINGS = "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/"
 ERO = "https://irsa.ipac.caltech.edu/data/Euclid/ERO/images/"
+# ESA's public releases describe the observations without relying on XML/XSLT.
+EUCLID_IMAGE_PAGES = {
+    "IC342": "https://www.esa.int/media/euclid-s-view-of-spiral-galaxy-ic-342-en-378047",
+    "NGC6744": "https://www.esa.int/media/euclid-s-new-image-of-spiral-galaxy-ngc-6744-en-378167",
+}
 PC = 3.261563777
 
 TARGETS = (
@@ -110,7 +115,7 @@ def create(target, directory, frames):
         bands = [f"{key}-{band}.fits" for band in (1, 2, 4)]
         urls = [f"{SINGS}{key}/IRAC/{key}_v7.phot.{band}.fits" for band in (1, 2, 4)]
     else:
-        source = f"https://euclid.esac.esa.int/dr/ero/ERO-{key}"
+        source = EUCLID_IMAGE_PAGES[key]
         bands = [f"{key}-H.fits.gz"]
         urls = [f"{ERO}{key}/ERO-{key}/Euclid-NISP-H-ERO-{key}-Flattened.DR3.fits.gz"]
     position, _, simbad_url = catalog_position(directory / f"{key}-simbad.txt", name)
