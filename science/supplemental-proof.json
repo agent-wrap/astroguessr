@@ -1,0 +1,106 @@
+{
+  "spitzer-m81": {
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+81&output.format=ASCII",
+    "target": "M 81",
+    "point": [
+      148.88821939853997,
+      69.06529514038
+    ],
+    "inputs": {
+      "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc3031/IRAC/ngc3031_v7.phot.1.fits": "9b74e6c6df20f4083c5374120487c5385cd8e1529a4d2fdb2df53f32b7d65991",
+      "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc3031/IRAC/ngc3031_v7.phot.2.fits": "be45e70d5bce2ec597298bd8707b5b21fad00c49c86c35cfe145eca8c2fccc74",
+      "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc3031/IRAC/ngc3031_v7.phot.4.fits": "fbd65d4eb48880c06ec99ea068c9b18dfede22fa39dd5fc6bf62efac66dba85d"
+    },
+    "nativeCrop": [
+      663,
+      1114,
+      1580,
+      1580
+    ],
+    "gaiaMatches": 78,
+    "gaiaShiftedControls": [
+      0,
+      0,
+      0,
+      2
+    ],
+    "gaiaMedianArcsec": 0.254
+  },
+  "spitzer-m51": {
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+51&output.format=ASCII",
+    "target": "M 51",
+    "point": [
+      202.46957499999996,
+      47.19525833333333
+    ],
+    "inputs": {
+      "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc5194/IRAC/ngc5194_v7.phot.1.fits": "b6364775a952c2f847e4bc193327d94f731ca7bfc68747d84bfbac05fd1c0e41",
+      "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc5194/IRAC/ngc5194_v7.phot.2.fits": "f607255a9092020c608eac10b654e13d9c1f5967690ff4b76be6c6d86faca2a5",
+      "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc5194/IRAC/ngc5194_v7.phot.4.fits": "ee5df8c19ce925083c576cf79c7291222d29a924eb51a7b98f22823da1db5f7b"
+    },
+    "nativeCrop": [
+      525,
+      667,
+      1000,
+      1000
+    ],
+    "gaiaMatches": 18,
+    "gaiaShiftedControls": [
+      1,
+      1,
+      0,
+      0
+    ],
+    "gaiaMedianArcsec": 0.443
+  },
+  "euclid-ic342": {
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=IC+342&output.format=ASCII",
+    "target": "IC 342",
+    "point": [
+      56.70214166666666,
+      68.09610555555555
+    ],
+    "inputs": {
+      "https://irsa.ipac.caltech.edu/data/Euclid/ERO/images/IC342/ERO-IC342/Euclid-NISP-H-ERO-IC342-Flattened.DR3.fits.gz": "40e75a2b79e9274999584757959918e553cc7cc381e272145f8137ed7ee75c47"
+    },
+    "nativeCrop": [
+      3926,
+      3934,
+      4400,
+      4400
+    ],
+    "gaiaMatches": 343,
+    "gaiaShiftedControls": [
+      24,
+      26,
+      29,
+      27
+    ],
+    "gaiaMedianArcsec": 0.14
+  },
+  "euclid-ngc6744": {
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+6744&output.format=ASCII",
+    "target": "NGC 6744",
+    "point": [
+      287.4422233127099,
+      -63.85747141084
+    ],
+    "inputs": {
+      "https://irsa.ipac.caltech.edu/data/Euclid/ERO/images/NGC6744/ERO-NGC6744/Euclid-NISP-H-ERO-NGC6744-Flattened.DR3.fits.gz": "a877ffca2c90056b131fc55805087112e2a004123aa564ef3cc1a79be788979d"
+    },
+    "nativeCrop": [
+      3738,
+      3615,
+      4400,
+      4400
+    ],
+    "gaiaMatches": 327,
+    "gaiaShiftedControls": [
+      9,
+      8,
+      11,
+      10
+    ],
+    "gaiaMedianArcsec": 0.161
+  }
+}

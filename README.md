@@ -1,7 +1,7 @@
 # AstraGuessr
 
-A flight through 15 real Roman, Webb and Hubble observations. For each
-exposure, mark the photographed direction and confirm an estimated range.
+An open-ended flight through real telescope observations. For each
+observation, mark the photographed direction and confirm an estimated range.
 The reveal connects your pin to the target along a great circle, shows the angle
 between them, and records the separate direction and range scores.
 
@@ -20,11 +20,11 @@ GitHub Pages and its deployment workflow are intentionally not configured.
 
 ## Controls
 
-- Choose **Easy**, **Medium**, **Hard**, or **Hardcore**, then select **Start
-  Sky Search** or **Start Mosaic Search**. Difficulty applies to both searches.
+- Choose **Easy**, **Medium**, **Hard**, or **Hardcore**, select one or more
+  telescope sources (all are selected initially), then select **Start**.
   The first three difficulties give progressively wider search guides;
-  Hardcore has no outline. The guides never restrict navigation. Each Sky Search
-  shuffles the 15 exposures without repeats, with up to 150,000 points.
+  Hardcore has no outline. The guides never restrict navigation.
+  After a reveal, choose **Next observation** or **Finish flight**.
 - Each exposure opens in **Observation**, fitted to show the whole image
   without distortion. Use **+** and **−**, pinch, or scroll to zoom.
   Drag to pan, **Fill** to fill the view, or **Fit** to reset it.
@@ -34,10 +34,16 @@ GitHub Pages and its deployment workflow are intentionally not configured.
   separate expand button to resize the preview without swapping.
 - In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
   drag or the roll controls to rotate around the line of sight. **N** resets north.
-  Hold any steer, roll, or zoom button for continuous motion. **Overlays** toggles
-  stars, constellations, galaxies, and [SIMBAD from CDS](https://simbad.cds.unistra.fr/simbad/)
-  independently. SIMBAD is off by default. Labels change with zoom, and
-  [map data credits](public/sky-credits.txt) are available in that menu.
+  Hold any steer, roll, or zoom button for continuous motion.
+  **Overlays** starts with DSS2 imagery. Add surveys by name or wavelength,
+  reorder them by drag or arrow buttons, change opacity, or solo one to compare.
+  Partial surveys may be blank in parts of the sky. Large stacks can use
+  substantial memory, so stacks with more than four active surveys reopen
+  with only DSS2 enabled. Grid, stars, constellations, galaxies and
+  [SIMBAD from CDS](https://simbad.cds.unistra.fr/simbad/) are independent
+  controls; SIMBAD is off by default. **Projection** controls how the sky
+  is mapped, independently of the surveys. A narrower projection can limit
+  the field of view without changing your pin coordinates.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
   movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
   Click or tap the sky without dragging to pin that point. **Pin center**
@@ -65,25 +71,25 @@ up to 5,000 points based on absolute log-ratio error. For redshift-based
 distances the catalog uses the Planck18 comoving convention; the cosmic
 microwave background tick follows that convention.
 
-## Roman Mosaic
+## Roman mosaic clues
 
-Choose **Start Mosaic Search** to find a close-up on a published Roman Space
-Telescope simulation of the Large Magellanic Cloud or the Galactic Center.
-Only the selected board's overview and needed detail tiles are downloaded.
-The clue and zoomable board use the exact same source image. Click or tap the matching spot, or use **Pin center**,
-then **Lock pin**. A pin inside the crop earns all 5,000 points; the result
-shows the miss in source-image pixels from the crop center. Select **Next crop**
-to continue, **New run** to reshuffle on that board, or **Change board** to
-switch. Mosaic is a static solo mode with no range estimate or online scores.
-Image credits and source links appear both when selecting a board and in play.
+Selecting Roman includes both original release observations and close-ups
+sampled from the published Large Magellanic Cloud and Galactic Center mosaics.
+Only the current clue's overview and needed detail tiles are downloaded.
+The crop is projected to its real sky coordinates using the release astrometry.
+Pin it in Aladin just like any other observation. The range refers to the
+parent galaxy or region, not a distance measured for the crop or its stars.
+See the reveal for the image and distance citations.
 
 ## Optional online play
 
 Solo play does not contact the online service. To use high scores and
 multiplayer, build the app and run `npm run server` on Node 22.13 or newer,
 then open `http://127.0.0.1:4174/astraguessr/`. Choose **Multiplayer** to create
-or join a room, or open **High scores** to view a difficulty's leaderboard.
-After a solo flight, you can explicitly save your score using a guest name.
+or join a room, or open **High scores** to view a difficulty and source set.
+After a solo flight you can opt in to ranking using a guest name if you
+completed the first ten observations. The ranked score is the average of that
+sample; the flight report covers all completed observations.
 See [online setup and persistence](ONLINE.md) for configuration and limits.
 
 ## Science build

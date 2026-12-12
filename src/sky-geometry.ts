@@ -4,6 +4,21 @@ import type { Point } from "./catalog.js"
 const degrees = 180 / Math.PI
 const antipodeTolerance = 1e-14
 
+export type SkyProjectionId = "AIT" | "MOL" | "TAN" | "STG" | "SIN" | "ZEA" | "MER"
+export const skyProjections = [
+  { id: "AIT", label: "Hammer–Aitoff", maxFov: 360 },
+  { id: "MOL", label: "Mollweide", maxFov: 360 },
+  { id: "TAN", label: "Gnomonic", maxFov: 150 },
+  { id: "STG", label: "Stereographic", maxFov: 360 },
+  { id: "SIN", label: "Orthographic", maxFov: 180 },
+  { id: "ZEA", label: "Zenithal equal-area", maxFov: 359.9 },
+  { id: "MER", label: "Mercator", maxFov: 360 },
+] satisfies ReadonlyArray<{ readonly id: SkyProjectionId; readonly label: string; readonly maxFov: number }>
+
+export function projectionFov(id: SkyProjectionId, width: number) {
+  return Math.min(skyProjections.find(projection => projection.id === id)?.maxFov ?? 360, Math.max(0.00015, width))
+}
+
 function point([x, y, z]: Vector): Point {
   return [wrap(Math.atan2(y, x) * degrees), Math.atan2(z, Math.hypot(x, y)) * degrees]
 }

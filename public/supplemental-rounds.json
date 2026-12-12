@@ -1,0 +1,222 @@
+[
+  {
+    "id": "spitzer-m81",
+    "name": "Bode\u2019s Galaxy \u00b7 M 81",
+    "image": "frames/16b9fd4f3bc0.webp",
+    "imageWidth": 1580,
+    "compactWidth": 960,
+    "telescope": "Spitzer",
+    "instrument": "IRAC",
+    "center": [
+      148.8885065339062,
+      69.06519083308584
+    ],
+    "footprint": [
+      [
+        149.352606994186,
+        69.22914968146891
+      ],
+      [
+        148.42441044628782,
+        69.22915125927001
+      ],
+      [
+        148.43132338286918,
+        68.89999612184526
+      ],
+      [
+        149.3456853026429,
+        68.89999457097281
+      ]
+    ],
+    "fovDeg": [
+      0.3291657613100423,
+      0.329165761310058
+    ],
+    "distanceLy": 11839477,
+    "uncertaintyLy": 1108932,
+    "distanceSource": "https://ui.adsabs.harvard.edu/abs/1994ApJ...427..628F/abstract",
+    "distanceCitation": "Parent galaxy: 3.63 \u00b1 0.34 Mpc. HST Cepheids (Freedman et al. 1994).",
+    "difficultyDeg": 16,
+    "filters": [
+      "IRAC 1",
+      "IRAC 2",
+      "IRAC 4"
+    ],
+    "colors": [
+      "Blue: 3.6 \u03bcm",
+      "Green: 4.5 \u03bcm",
+      "Red: 8.0 \u03bcm"
+    ],
+    "credit": "NASA/JPL-Caltech, Spitzer SINGS team, NASA/IPAC IRSA. RGB stretch from science FITS.",
+    "license": "NASA media usage guidelines; SINGS science FITS, rendered and cropped.",
+    "source": "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc3031.html",
+    "hint": "Look for a grand-design spiral near the northern bear. The dusty arms glow strongly in this infrared composite.",
+    "constellation": "Ursa Major",
+    "explanation": "Spitzer\u2019s longer IRAC band emphasizes dust in the spiral arms; the shorter bands show more starlight.",
+    "astrometry": "Published science-mosaic FITS ICRS TAN WCS; exact crop geometry cross-checked against Gaia DR3."
+  },
+  {
+    "id": "spitzer-m51",
+    "name": "Whirlpool Galaxy \u00b7 M 51",
+    "image": "frames/6308a92273e4.webp",
+    "imageWidth": 1000,
+    "compactWidth": 960,
+    "telescope": "Spitzer",
+    "instrument": "IRAC",
+    "center": [
+      202.46977829798746,
+      47.1950678332311
+    ],
+    "footprint": [
+      [
+        202.62337773082623,
+        47.299131568938904
+      ],
+      [
+        202.3161794659668,
+        47.29913197938275
+      ],
+      [
+        202.31678070426162,
+        47.09079961977897
+      ],
+      [
+        202.6227752888684,
+        47.090799212317854
+      ]
+    ],
+    "fovDeg": [
+      0.2083331037972935,
+      0.20833310379730466
+    ],
+    "distanceLy": 27984217,
+    "uncertaintyLy": 978469,
+    "distanceSource": "https://doi.org/10.3847/0004-637X/826/1/21",
+    "distanceCitation": "Parent galaxy: 8.58 \u00b1 0.3 Mpc. Tip of the red giant branch (McQuinn et al. 2016); statistical and systematic errors combined.",
+    "difficultyDeg": 16,
+    "filters": [
+      "IRAC 1",
+      "IRAC 2",
+      "IRAC 4"
+    ],
+    "colors": [
+      "Blue: 3.6 \u03bcm",
+      "Green: 4.5 \u03bcm",
+      "Red: 8.0 \u03bcm"
+    ],
+    "credit": "NASA/JPL-Caltech, Spitzer SINGS team, NASA/IPAC IRSA. RGB stretch from science FITS.",
+    "license": "NASA media usage guidelines; SINGS science FITS, rendered and cropped.",
+    "source": "https://irsa.ipac.caltech.edu/data/SPITZER/SINGS/galaxies/ngc5194.html",
+    "hint": "Look for an interacting pair just south of the Big Dipper\u2019s handle. One spiral arm points toward the companion.",
+    "constellation": "Canes Venatici",
+    "explanation": "This IRAC composite highlights stellar light and warm dust in the Whirlpool and its companion.",
+    "astrometry": "Published science-mosaic FITS ICRS TAN WCS; exact crop geometry cross-checked against Gaia DR3."
+  },
+  {
+    "id": "euclid-ic342",
+    "name": "Hidden Galaxy \u00b7 IC 342",
+    "image": "frames/81dfd2e88b91.webp",
+    "imageWidth": 1600,
+    "compactWidth": 960,
+    "telescope": "Euclid",
+    "instrument": "NISP",
+    "center": [
+      56.70231074707324,
+      68.096069273669
+    ],
+    "footprint": [
+      [
+        57.19745919584062,
+        68.27874990717977
+      ],
+      [
+        56.20671500046119,
+        68.278581239679
+      ],
+      [
+        56.21498407700992,
+        67.91193091317145
+      ],
+      [
+        57.19008587088945,
+        67.91209649133093
+      ]
+    ],
+    "fovDeg": [
+      0.36666539602086407,
+      0.366665395214224
+    ],
+    "distanceLy": 11252395,
+    "uncertaintyLy": 424003,
+    "distanceSource": "https://arxiv.org/abs/1404.2987",
+    "distanceCitation": "Parent galaxy: 3.45 \u00b1 0.13 Mpc. Infrared tip of the red giant branch (Wu et al. 2014).",
+    "difficultyDeg": 16,
+    "filters": [
+      "NISP H"
+    ],
+    "colors": [
+      "Grayscale: H band (~1.7 \u03bcm)"
+    ],
+    "credit": "Data from ESA/Euclid/Euclid Consortium/NASA/ERO2024.",
+    "license": "Euclid ERO data: free to use with attribution; rendered and cropped.",
+    "source": "https://euclid.esac.esa.int/dr/ero/ERO-IC342",
+    "hint": "Look low in the Galactic plane for a face-on spiral behind a dense foreground of Milky Way stars.",
+    "constellation": "Camelopardalis",
+    "explanation": "Euclid\u2019s H-band imaging reveals the galaxy through foreground dust. The bright foreground stars are much closer.",
+    "astrometry": "Published science-mosaic FITS ICRS TAN WCS; exact crop geometry cross-checked against Gaia DR3."
+  },
+  {
+    "id": "euclid-ngc6744",
+    "name": "Pavo Galaxy \u00b7 NGC 6744",
+    "image": "frames/b58afa832973.webp",
+    "imageWidth": 1600,
+    "compactWidth": 960,
+    "telescope": "Euclid",
+    "instrument": "NISP",
+    "center": [
+      287.44238329730246,
+      -63.85750419166982
+    ],
+    "footprint": [
+      [
+        287.85569926351013,
+        -63.67354514895091
+      ],
+      [
+        287.0289142338898,
+        -63.67361197060919
+      ],
+      [
+        287.0236425743954,
+        -64.04026822968692
+      ],
+      [
+        287.8612766362321,
+        -64.04020031835589
+      ]
+    ],
+    "fovDeg": [
+      0.36666539904383755,
+      0.36666538726173864
+    ],
+    "distanceLy": 30626084,
+    "uncertaintyLy": 1402472,
+    "distanceSource": "https://academic.oup.com/mnras/article/501/3/3621/6006291",
+    "distanceCitation": "Parent galaxy: 9.39 \u00b1 0.43 Mpc. PHANGS-HST tip of the red giant branch.",
+    "difficultyDeg": 16,
+    "filters": [
+      "NISP H"
+    ],
+    "colors": [
+      "Grayscale: H band (~1.7 \u03bcm)"
+    ],
+    "credit": "Data from ESA/Euclid/Euclid Consortium/NASA/ERO2024.",
+    "license": "Euclid ERO data: free to use with attribution; rendered and cropped.",
+    "source": "https://euclid.esac.esa.int/dr/ero/ERO-NGC6744",
+    "hint": "Look far south for an inclined spiral with a compact center and broadly spread spiral arms.",
+    "constellation": "Pavo",
+    "explanation": "This Euclid H-band frame shows the stellar structure of a nearby Milky Way-like spiral.",
+    "astrometry": "Published science-mosaic FITS ICRS TAN WCS; exact crop geometry cross-checked against Gaia DR3."
+  }
+]

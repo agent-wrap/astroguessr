@@ -12,6 +12,22 @@ declare module "aladin-lite" {
     hide(): void
     show(): void
   }
+  export interface HiPSMetadata {
+    readonly name: string
+    readonly creatorDid: string
+    readonly maxOrder: number
+    readonly tileSize: number
+    readonly skyFraction: number
+    readonly cooFrame: "equatorial" | "galactic"
+    readonly imgFormat: "jpeg" | "png" | "webp"
+    readonly opacity?: number
+    readonly errorCallback?: () => void
+  }
+  export interface HiPSLayer {
+    readonly layer: string
+    getOpacity(): number
+    setOpacity(opacity: number): void
+  }
   interface SkyEvent {
     readonly ra: number
     readonly dec: number
@@ -20,12 +36,18 @@ declare module "aladin-lite" {
     addOverlay(layer: Overlay): void
     addCatalog(catalog: Catalog): void
     removeOverlay(catalog: Catalog): void
+    setOverlayImageLayer(layer: HiPSLayer, name: string): HiPSLayer
+    removeImageLayer(name: string): void
+    getStackLayers(): readonly string[]
+    readonly view: { swapLayers(first: string, second: string): void }
+    setCooGrid(options: { readonly enabled: boolean; readonly opacity: number }): void
     getRaDec(): Iterable<number>
     getFov(): Point
     getSize(): Point
     getRotation(): number
     gotoRaDec(ra: number, dec: number): void
     setFoV(width: number): void
+    setProjection(name: string): void
     setRotation(degrees: number): void
     pix2world(x: number, y: number, frame: "icrs"): Point | undefined
     world2pix(ra: number, dec: number, frame: "icrs"): Point | undefined
@@ -36,10 +58,7 @@ declare module "aladin-lite" {
   const A: {
     readonly init: Promise<void>
     aladin(host: HTMLElement, options: Readonly<Record<string, boolean | number | string | object>>): Aladin
-    HiPS(url: string, options: {
-      readonly name: string; readonly maxOrder: number; readonly tileSize: number; readonly creatorDid: string
-      readonly skyFraction: number; readonly cooFrame: "equatorial"; readonly imgFormat: "jpeg"
-    }): object
+    HiPS(url: string, options: HiPSMetadata): HiPSLayer
     catalog(options: {
       readonly name: string; readonly color: string; readonly shape: "circle"; readonly sourceSize: number
       readonly displayLabel: boolean; readonly labelColumn: string

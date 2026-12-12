@@ -46,9 +46,13 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
   })
 
   const project = (point: Point) => {
-    const xy = viewer.world2pix(...point, "icrs")
-    if (!xy || !xy.every(Number.isFinite)) return
-    return [xy[0], xy[1]] satisfies Point
+    try {
+      const xy = viewer.world2pix(...point, "icrs")
+      if (xy?.every(Number.isFinite)) return [xy[0], xy[1]] satisfies Point
+    } catch {
+      // Native projections may reject coordinates outside their domains.
+    }
+    return undefined
   }
   const visible = (point: Point | undefined, width: number, height: number, margin = 0) =>
     point !== undefined && point[0] >= margin && point[0] <= width - margin && point[1] >= margin && point[1] <= height - margin
@@ -97,7 +101,7 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     label.removeAttribute("display")
 
     function tracePath(sample: (fraction: number) => Point, steps: number) {
-      // Inspect the projected midpoint too, so a segment never bridges the AIT seam.
+      // Inspect the projected midpoint too, so a segment never bridges a projection seam.
       const discontinuity = Math.min(width, height) / 5
       let previous = project(sample(0))
       let joined = false

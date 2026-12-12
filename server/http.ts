@@ -4,7 +4,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, resolve, sep } from "node:path"
 import { Effect, Layer, ManagedRuntime, Schema } from "effect"
 import type { Observation } from "../src/catalog.js"
-import { apiPrefix, AdvanceRound, CreateRoom, Difficulty, JoinRoom, LockRound, RoomCredentials, SubmitSolo } from "../src/online.js"
+import { TelescopeSources } from "../src/flight.js"
+import type { MosaicBoard } from "../src/mosaic.js"
+import { apiPrefix, AdvanceRound, CreateRoom, Difficulty, JoinRoom, LockRound, RoomCredentials, SubmitSolo, leaderboardSampleSize } from "../src/online.js"
 import { Game, GameError } from "./game.js"
 import { Scores } from "./scores.js"
 
@@ -42,19 +44,23 @@ const route = Effect.fnUntraced(function*(pathname: string, request: IncomingMes
   const game = yield* Game
   const path = pathname.slice(apiPrefix.length)
   if (request.method === "GET" && path.startsWith("/scores/")) {
-    const difficulty = yield* decode(Difficulty, path.slice("/scores/".length), "Choose a valid difficulty.")
-    return yield* game.leaderboard(difficulty)
+    const [difficulty, sources] = yield* decode(
+      Schema.Tuple([Difficulty, Schema.String]), path.slice("/scores/".length).split("/"),
+      "Choose a difficulty and telescope sources.",
+    )
+    const selected = yield* decode(TelescopeSources, sources.split(","), "Choose one or more distinct telescope sources.")
+    return yield* game.leaderboard(difficulty, selected)
   }
   if (request.method === "POST") {
     switch (path) {
       case "/scores": {
         const input = yield* readJson(request).pipe(Effect.flatMap(value =>
-          decode(SubmitSolo, value, "Enter a nickname and 15 valid guesses.")))
+          decode(SubmitSolo, value, `Enter a nickname and the first ${leaderboardSampleSize} valid flight guesses.`)))
         return yield* game.submitSolo(input)
       }
       case "/rooms/create": {
         const input = yield* readJson(request).pipe(Effect.flatMap(value =>
-          decode(CreateRoom, value, "Enter a nickname up to 24 characters and choose a valid difficulty.")))
+          decode(CreateRoom, value, "Enter a nickname up to 24 characters and choose a difficulty and telescope sources.")))
         return yield* game.create(input)
       }
       case "/rooms/join": {
@@ -74,9 +80,11 @@ const route = Effect.fnUntraced(function*(pathname: string, request: IncomingMes
           decode(LockRound, value, "Set valid sky coordinates and a range within the game limits.")))
         return yield* game.lock(input)
       }
-      case "/rooms/advance": {
+      case "/rooms/advance":
+      case "/rooms/finish": {
         const input = yield* readJson(request).pipe(Effect.flatMap(value =>
           decode(AdvanceRound, value, "Valid room credentials and a round number are required.")))
+        if (path === "/rooms/finish") return yield* game.finish(input)
         return yield* game.advance(input)
       }
     }
@@ -126,14 +134,15 @@ async function staticFile(dist: string, pathname: string, request: IncomingMessa
 }
 
 export function createOnlineServer({
-  catalog, database, dist, allowedOrigins,
+  catalog, boards, database, dist, allowedOrigins,
 }: {
   catalog: readonly Observation[]
+  boards: readonly MosaicBoard[]
   database: string
   dist: string
   allowedOrigins: readonly string[]
 }) {
-  const runtime = ManagedRuntime.make(Game.layer(catalog).pipe(Layer.provide(Scores.layer(database))))
+  const runtime = ManagedRuntime.make(Game.layer(catalog, boards).pipe(Layer.provide(Scores.layer(database))))
   const staticRoot = resolve(dist)
   const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, (request, response) => {
     let pathname: string

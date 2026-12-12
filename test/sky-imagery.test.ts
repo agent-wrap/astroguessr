@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { fieldFraming, nativeSurveyFov, selectDssSurvey, surveyOrder } from "../src/survey.js"
 import { simbadSources } from "../src/simbad.js"
+import { parseHiPSProperties } from "../src/imagery-layers.js"
+import { projectionFov } from "../src/sky-geometry.js"
 
 test("FIELD keeps native DSS sampling for a sub-arcsecond Roman exposure", () => {
   const field = [0.0002470833333333333, 0.0002470833333333333] as const
@@ -54,4 +56,26 @@ test("SIMBAD accepts real IDs, discards malformed positions, and caps returned m
   const capped = simbadSources(header + rows.join("\n"))
   assert.equal(capped.sources.length, 96)
   assert.equal(capped.limited, true)
+})
+
+test("sparse HiPS prefer transparent tiles when the real metadata offers them", () => {
+  const properties = `creator_did = ivo://CDS/P/GALEXGR6/AIS/color
+hips_frame = equatorial
+hips_order = 8
+hips_tile_width = 512
+hips_tile_format = jpeg png
+`
+  assert.deepEqual(parseHiPSProperties(properties, "GALEX", 0.798), {
+    creatorDid: "ivo://CDS/P/GALEXGR6/AIS/color", name: "GALEX", cooFrame: "equatorial",
+    maxOrder: 8, tileSize: 512, imgFormat: "png", skyFraction: 0.798,
+  })
+  assert.throws(() => parseHiPSProperties(properties.replace("equatorial", "unexpected"), "GALEX", 0.798), /Unsupported HiPS/)
+})
+
+test("projection switches can retain a close field and clamp a wide aperture only where needed", () => {
+  assert.equal(projectionFov("AIT", 220), 220)
+  assert.equal(projectionFov("TAN", 220), 150)
+  assert.equal(projectionFov("SIN", 220), 180)
+  assert.equal(projectionFov("ZEA", 360), 359.9)
+  assert.equal(projectionFov("MER", 0.25), 0.25)
 })

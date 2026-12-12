@@ -3,7 +3,15 @@ type Gesture = { center: ScreenPoint; span: number }
 
 export const opticZoomStep = 1.3
 
-export function mountOptics(port: HTMLElement, image: HTMLImageElement) {
+export type OpticalView = Readonly<{ w: number; h: number; width: number; height: number; left: number; top: number }>
+type OpticalSource = Readonly<{
+  width: () => number
+  height: () => number
+  draw: (view: OpticalView) => void
+  ready?: EventTarget
+}>
+
+export function mountOptics(port: HTMLElement, source: OpticalSource) {
   let zoom = 1
   // Keep pan offsets in image pixels so the preview cannot change the main view.
   let x = 0, y = 0
@@ -12,27 +20,27 @@ export function mountOptics(port: HTMLElement, image: HTMLImageElement) {
   const { signal } = lifecycle
 
   function ratios() {
-    if (!image.naturalWidth || !image.naturalHeight || !port.clientWidth || !port.clientHeight) return { fit: 1, fill: 1 }
-    const w = port.clientWidth / image.naturalWidth, h = port.clientHeight / image.naturalHeight
+    const width = source.width(), height = source.height()
+    if (!width || !height || !port.clientWidth || !port.clientHeight) return { fit: 1, fill: 1 }
+    const w = port.clientWidth / width, h = port.clientHeight / height
     return { fit: Math.min(w, h), fill: Math.max(w, h) }
   }
   const scale = () => ratios().fit * zoom
 
   function project() {
-    if (!image.naturalWidth || !port.clientWidth || !port.clientHeight) return
+    const width = source.width(), height = source.height(), portW = port.clientWidth, portH = port.clientHeight
+    if (!width || !height || !portW || !portH) return
     const factor = scale()
-    const w = image.naturalWidth * factor, h = image.naturalHeight * factor
+    const w = width * factor, h = height * factor
     const clamp = (position: number, available: number) => Math.max(-available, Math.min(available, position))
-    const limitX = Math.max(0, (w - port.clientWidth) / 2)
-    const limitY = Math.max(0, (h - port.clientHeight) / 2)
+    const limitX = Math.max(0, (w - portW) / 2)
+    const limitY = Math.max(0, (h - portH) / 2)
     const shiftX = clamp(x * factor, limitX), shiftY = clamp(y * factor, limitY)
     if (port.closest("[data-primary='true']")) {
       x = shiftX / factor
       y = shiftY / factor
     }
-    image.style.width = `${w}px`
-    image.style.height = `${h}px`
-    image.style.transform = `translate(calc(-50% + ${shiftX}px), calc(-50% + ${shiftY}px))`
+    source.draw({ w: portW, h: portH, width: w, height: h, left: (portW - w) / 2 + shiftX, top: (portH - h) / 2 + shiftY })
   }
 
   function magnify(amount: number, origin: ScreenPoint = [0, 0]) {
@@ -102,7 +110,7 @@ export function mountOptics(port: HTMLElement, image: HTMLImageElement) {
     }
     event.preventDefault()
   }, { signal })
-  image.addEventListener("load", project, { signal })
+  source.ready?.addEventListener("load", project, { signal })
   const observer = new ResizeObserver(project)
   observer.observe(port)
 
@@ -132,6 +140,17 @@ export function mountOptics(port: HTMLElement, image: HTMLImageElement) {
       stop()
       lifecycle.abort()
       observer.disconnect()
+    },
+  }
+}
+
+export function imageOpticalSource(image: HTMLImageElement): OpticalSource {
+  return {
+    width: () => image.naturalWidth, height: () => image.naturalHeight, ready: image,
+    draw: ({ width, height, left, top }) => {
+      image.style.width = `${width}px`
+      image.style.height = `${height}px`
+      image.style.transform = `translate(${left}px, ${top}px)`
     },
   }
 }

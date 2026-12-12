@@ -52,7 +52,9 @@ function covers(outer: Cone | undefined, inner: Cone) {
   return outer !== undefined && separation(outer.center, inner.center) + inner.radius <= outer.radius
 }
 
-export function simbadOverlay(api: Pick<typeof A, "catalog" | "source">, viewer: Aladin, center: () => Point) {
+export function simbadOverlay(
+  api: Pick<typeof A, "catalog" | "source">, viewer: Aladin, center: () => Point, project: (point: Point) => Point | undefined,
+) {
   const listeners = new Set<(status: SimbadStatus) => void>()
   let status: SimbadStatus = "off"
   let enabled = false
@@ -89,7 +91,7 @@ export function simbadOverlay(api: Pick<typeof A, "catalog" | "source">, viewer:
     const sorted = sources.map(source => ({ source, distance: separation(view.center, source.point) }))
       .sort((a, b) => a.distance - b.distance)
     catalog.addSources(sorted.map(({ source }) => {
-      const screen = viewer.world2pix(...source.point, "icrs")
+      const screen = project(source.point)
       let label = ""
       if (screen && labels.length < 8 && screen[0] > 0 && screen[0] < width - 90 && screen[1] > 0 &&
           screen[1] < height && labels.every(([x, y]) => Math.abs(x - screen[0]) > 120 || Math.abs(y - screen[1]) > 16)) {

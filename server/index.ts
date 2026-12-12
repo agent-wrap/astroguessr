@@ -2,6 +2,8 @@ import { mkdir, readFile } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { decodeCatalog } from "../src/catalog.js"
+import { decodeMosaicBoards } from "../src/mosaic.js"
+import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 import { createOnlineServer } from "./http.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -14,8 +16,11 @@ const allowedOrigins = (process.env["ASTRAGUESSR_ALLOWED_ORIGINS"] ??
   .split(",").map(origin => origin.trim()).filter(Boolean)
 
 await mkdir(dirname(database), { recursive: true })
-const observations = decodeCatalog(JSON.parse(await readFile(resolve(root, "public", "rounds.json"), "utf8")))
-const online = createOnlineServer({ catalog: observations, database, dist: resolve(root, "dist"), allowedOrigins })
+const canonical = decodeCatalog(JSON.parse(await readFile(resolve(root, "public", "rounds.json"), "utf8")))
+const additional: unknown = JSON.parse(await readFile(resolve(root, "public", "supplemental-rounds.json"), "utf8"))
+const observations = mergeSupplementalCatalog(additional, canonical)
+const boards = decodeMosaicBoards(JSON.parse(await readFile(resolve(root, "public", "mosaics", "boards.json"), "utf8")))
+const online = createOnlineServer({ catalog: observations, boards, database, dist: resolve(root, "dist"), allowedOrigins })
 try {
   await online.initialize()
   await new Promise<void>((done, fail) => {

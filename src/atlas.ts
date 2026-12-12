@@ -2,22 +2,26 @@ import A from "aladin-lite"
 import { Schema } from "effect"
 import { dot, offset, vector } from "./astro.js"
 import { type Point, type Observation } from "./catalog.js"
-import { greatCircle, openingFov, signedRoll } from "./sky-geometry.js"
+import { greatCircle, openingFov, signedRoll, projectionFov, type SkyProjectionId } from "./sky-geometry.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
-import { dssMetadata, fieldFraming, nativeSurveyFov, prepareSurvey, surveyOrder } from "./survey.js"
+import { fieldFraming, nativeSurveyFov, surveyOrder, type SurveySampling } from "./survey.js"
 import { simbadOverlay } from "./simbad.js"
+import { imageryLayers, layerOpacity, type SkyImageryLayer } from "./imagery-layers.js"
 
 export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
 export type { SkyMotion } from "./sky-motion.js"
 export type { SimbadStatus } from "./simbad.js"
+export { skyProjections, type SkyProjectionId } from "./sky-geometry.js"
+export { skySurveys, type SkySurveyId, type SkyImageryLayer, type SkyImageryLayersStatus } from "./imagery-layers.js"
 export type SkyDetailStatus = "idle" | "refining" | "resolution-limit"
 export interface SkyProjection {
   readonly width: number
   readonly height: number
   readonly horizontalFov: number
   readonly center?: Point
+  readonly projectionId?: SkyProjectionId
   project(point: Point): Point | undefined
 }
 
@@ -33,19 +37,18 @@ export type Atlas = Awaited<ReturnType<typeof startAtlas>>
 export type SkyOcclusion = readonly [left: number, top: number, right: number, bottom: number]
 
 export async function prepareAtlas() {
-  const [boundary, survey] = await Promise.all([
+  const [boundary] = await Promise.all([
     fetch(`${import.meta.env.BASE_URL}boundaries.json`).then(async response => {
       if (!response.ok) throw new Error("Constellation boundary table could not load.")
       return decode(await response.json())
     }),
-    prepareSurvey(),
     A.init,
   ])
-  return { boundary, survey }
+  return boundary
 }
 
 export function startAtlas(
-  host: HTMLElement, { boundary, survey }: Awaited<ReturnType<typeof prepareAtlas>>,
+  host: HTMLElement, boundary: Awaited<ReturnType<typeof prepareAtlas>>,
   onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void,
   onRoll?: (degrees: number) => void, onFov?: (fov: Point) => void,
 ) {
@@ -55,7 +58,7 @@ export function startAtlas(
   }
   const initialFov = viewportFov()
   const viewer = A.aladin(host, {
-    survey: A.HiPS(survey, dssMetadata),
+    survey: [],
     target: "0 +0", fov: initialFov, projection: "AIT", cooFrame: "ICRS", backgroundColor: "#07090d",
     showCooGrid: true, showReticle: false, showCooLocation: false, showProjectionControl: false,
     gridOptions: { color: "#aec4cf", thickness: 1, opacity: 0.26, showLabels: false },
@@ -72,7 +75,8 @@ export function startAtlas(
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
   const detailListeners = new Set<(status: SkyDetailStatus) => void>()
-  const simbad = simbadOverlay(A, viewer, center)
+  const simbad = simbadOverlay(A, viewer, center, overlay.project)
+  const imagery = imageryLayers(A, viewer, host)
   let round: Observation | undefined
   let region: SkyCap | undefined
   let pin: Point | undefined
@@ -100,10 +104,15 @@ export function startAtlas(
   }
   let size = renderSize()
   let horizontalFov = initialFov
+  let projectionId: SkyProjectionId = "AIT"
   let restoreFov = false
   let detail: SkyDetailStatus = "idle"
   let detailTimeout = 0
   let imageOrder = surveyOrder(initialFov, viewer.getSize()[0])
+  let sampling: SurveySampling | undefined
+  let gridEnabled = true
+  let gridOpacity = 0.26
+  let gridChanged = false
   const motion = cameraMotion((x, y, angle, logScale) => {
     if (x || y) pan(x, y)
     if (angle) roll(angle)
@@ -112,7 +121,7 @@ export function startAtlas(
 
   function projection(): SkyProjection {
     const [width, height] = viewer.getSize()
-    return { width, height, horizontalFov: viewer.getFov()[0], center: center(), project: overlay.project }
+    return { width, height, horizontalFov: viewer.getFov()[0], center: center(), projectionId, project: overlay.project }
   }
 
   function publishDetail(next: SkyDetailStatus) {
@@ -122,12 +131,20 @@ export function startAtlas(
   }
 
   function settledDetail(): SkyDetailStatus {
-    if (viewer.getFov()[0] < nativeSurveyFov(viewer.getSize()[0]) * 0.995) return "resolution-limit"
+    if (sampling && viewer.getFov()[0] < nativeSurveyFov(viewer.getSize()[0], sampling) * 0.995) return "resolution-limit"
     return "idle"
   }
 
   function updateDetail() {
-    const order = surveyOrder(viewer.getFov()[0], viewer.getSize()[0])
+    const source = imagery.sampling()
+    if (source !== sampling) {
+      sampling = source
+      resetDetail()
+      publishDetail(settledDetail())
+      return
+    }
+    if (!sampling) return
+    const order = surveyOrder(viewer.getFov()[0], viewer.getSize()[0], sampling)
     // Aladin exposes no tile-ready event. Only signal a brief refinement window
     // on entry to a finer tile order, not on every zoom tick within that order.
     if (order > imageOrder) {
@@ -148,7 +165,7 @@ export function startAtlas(
   function resetDetail() {
     clearTimeout(detailTimeout)
     detailTimeout = 0
-    imageOrder = surveyOrder(viewer.getFov()[0], viewer.getSize()[0])
+    imageOrder = surveyOrder(viewer.getFov()[0], viewer.getSize()[0], sampling)
     publishDetail("idle")
   }
 
@@ -172,6 +189,16 @@ export function startAtlas(
     const [ra, dec] = viewer.getRaDec()
     if (ra === undefined || dec === undefined) throw new Error("Aladin returned an incomplete pointing.")
     return [ra, dec]
+  }
+
+  function worldFromPixel(x: number, y: number): Point | undefined {
+    try {
+      const point = viewer.pix2world(x, y, "icrs")
+      if (point?.every(Number.isFinite)) return point
+    } catch {
+      // Aladin 3.9.5 destructures the missing WASM result on an invalid pixel.
+    }
+    return undefined
   }
 
   function identify(point: Point) {
@@ -221,6 +248,10 @@ export function startAtlas(
         roll(delta)
       }
       frame = 0
+      if (gridChanged) {
+        gridChanged = false
+        viewer.setCooGrid({ enabled: gridEnabled, opacity: gridOpacity })
+      }
       if (settling) {
         const point = center()
         if (point[0] !== lastCursor[0] || point[1] !== lastCursor[1]) {
@@ -236,7 +267,7 @@ export function startAtlas(
         if (mouse) {
           const bounds = host.getBoundingClientRect()
           const x = mouse[0] - bounds.left, y = mouse[1] - bounds.top
-          if (x >= 0 && y >= 0 && x < bounds.width && y < bounds.height) point = viewer.pix2world(x, y, "icrs") ?? lastCursor
+          if (x >= 0 && y >= 0 && x < bounds.width && y < bounds.height) point = worldFromPixel(x, y) ?? lastCursor
         }
         if (point.every(Number.isFinite)) onCursor(point, identify(point))
       }
@@ -299,14 +330,30 @@ export function startAtlas(
   }
 
   function setFov(fov: number) {
-    horizontalFov = fov
-    viewer.setFoV(fov)
+    horizontalFov = projectionFov(projectionId, fov)
+    viewer.setFoV(horizontalFov)
+  }
+
+  function setProjection(id: SkyProjectionId) {
+    if (signal.aborted || id === projectionId) return
+    stopMotion()
+    const pointing = center()
+    const rotation = viewer.getRotation()
+    const width = viewer.getFov()[0]
+    projectionId = id
+    viewer.setProjection(id)
+    const after = center()
+    if (Math.abs(after[0] - pointing[0]) > 1e-8 || Math.abs(after[1] - pointing[1]) > 1e-8) viewer.gotoRaDec(...pointing)
+    if (Math.abs(signedRoll(viewer.getRotation() - rotation)) > 1e-8) viewer.setRotation(rotation)
+    setFov(width)
+    scheduleField()
+    cameraChanged()
   }
 
   function zoom(scale: number) {
     if (!Number.isFinite(scale) || scale <= 0) return
     const fov = viewer.getFov()[0]
-    const next = Math.min(360, Math.max(0.00015, fov * scale))
+    const next = projectionFov(projectionId, fov * scale)
     if (Math.abs(next - fov) < 1e-12) return
     setFov(next)
     cameraChanged()
@@ -316,10 +363,10 @@ export function startAtlas(
     if (!Number.isFinite(horizontal) || !Number.isFinite(vertical)) return
     const [width, height] = viewer.getSize()
     let step = 1
-    // Near the AIT boundary a large screen-space step can miss the sphere.
+    // Near a projection boundary a large screen-space step can miss the sphere.
     while (step >= 1 / 32) {
-      const next = viewer.pix2world(width * (0.5 + horizontal * step), height * (0.5 + vertical * step), "icrs")
-      if (next?.every(Number.isFinite)) {
+      const next = worldFromPixel(width * (0.5 + horizontal * step), height * (0.5 + vertical * step))
+      if (next) {
         viewer.gotoRaDec(...next)
         cameraChanged()
         return
@@ -370,8 +417,9 @@ export function startAtlas(
         if (limit <= 1.02 && !pathBlocked) break
       }
       const fov = viewer.getFov()[0]
-      if (fov >= 359.99) break
-      setFov(Math.min(360, fov * 1.27))
+      const next = projectionFov(projectionId, fov * 1.27)
+      if (next <= fov + 1e-9) break
+      setFov(next)
     }
     cameraChanged()
   }
@@ -421,8 +469,8 @@ export function startAtlas(
     const bounds = host.getBoundingClientRect()
     const x = event.clientX - bounds.left, y = event.clientY - bounds.top
     if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) return
-    const point = viewer.pix2world(x, y, "icrs")
-    if (point?.every(Number.isFinite)) onPin(point)
+    const point = worldFromPixel(x, y)
+    if (point) onPin(point)
   }, pointerTracking)
   window.addEventListener("pointercancel", event => {
     touches.delete(event.pointerId)
@@ -511,9 +559,10 @@ export function startAtlas(
     }
   }, { signal })
   readCursor(0, 0)
+  const stopImageryUpdates = imagery.subscribe(cameraChanged)
 
   return {
-    zoom, reset, target, pan, roll, resetOrientation, pinCenter,
+    zoom, reset, target, pan, roll, resetOrientation, pinCenter, setProjection,
     beginMotion, stopMotion,
     endMotion: motion.end,
     stepMotion(direction: SkyMotion, fine = false) {
@@ -532,6 +581,21 @@ export function startAtlas(
       return () => { detailListeners.delete(listener) }
     },
     subscribeSimbadStatus: simbad.subscribe,
+    subscribeImageryLayersStatus: imagery.subscribe,
+    setImageryLayers(layers: readonly SkyImageryLayer[]) {
+      if (signal.aborted) return
+      imagery.set(layers)
+      cameraChanged()
+    },
+    setGrid(visible: boolean, opacity: number) {
+      if (signal.aborted) return
+      const alpha = layerOpacity(opacity)
+      if (gridEnabled === visible && gridOpacity === alpha) return
+      gridEnabled = visible
+      gridOpacity = alpha
+      gridChanged = true
+      scheduleFrame()
+    },
     setSimbadVisible(visible: boolean) {
       if (!signal.aborted) simbad.setVisible(visible && !revealed)
     },
@@ -543,6 +607,8 @@ export function startAtlas(
       resetDetail()
       detailListeners.clear()
       simbad.dispose()
+      stopImageryUpdates()
+      imagery.dispose()
       viewer.on("positionChanged", undefined)
       viewer.on("rotationChanged", undefined)
       overlay.dispose()
@@ -599,7 +665,7 @@ export function startAtlas(
       if (!round || revealed) return
       stopMotion()
       fieldActive = true
-      setFov(fieldFraming(round.fovDeg, ...viewer.getSize()))
+      setFov(fieldFraming(round.fovDeg, ...viewer.getSize(), imagery.sampling()))
       scheduleField()
       cameraChanged()
     },

@@ -1,0 +1,95 @@
+import { Schema } from "effect"
+import type { Observation } from "./catalog.js"
+import { sampleMosaicRound, type MosaicBoard, type MosaicRound } from "./mosaic.js"
+import { mosaicSkyObservation } from "./mosaic-sky.js"
+
+export const TelescopeSource = Schema.Literals(["Hubble", "Webb", "Roman", "Spitzer", "Euclid"])
+export type TelescopeSource = typeof TelescopeSource.Type
+export const telescopeSources = TelescopeSource.literals
+export const TelescopeSources = Schema.Array(TelescopeSource).check(
+  Schema.isMinLength(1), Schema.isMaxLength(telescopeSources.length), Schema.isUnique(),
+)
+export type TelescopeSources = typeof TelescopeSources.Type
+export const FlightSeed = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,64}$/))
+export const normalizeSources = (sources: TelescopeSources): TelescopeSources =>
+  telescopeSources.filter(source => sources.includes(source))
+export const listSources = (catalog: readonly Observation[], boards: readonly MosaicBoard[]): TelescopeSources =>
+  telescopeSources.filter(source => (source === "Roman" && boards.length > 0) ||
+    catalog.some(observation => observation.telescope === source))
+
+export type FlightRound =
+  | { readonly kind: "catalog"; readonly source: TelescopeSource; readonly observation: Observation }
+  | { readonly kind: "mosaic"; readonly source: "Roman"; readonly observation: Observation; readonly board: MosaicBoard; readonly crop: MosaicRound }
+
+function shuffled<T>(items: readonly T[], key: string) {
+  let state = 2166136261
+  for (let i = 0; i < key.length; i++) state = Math.imul(state ^ key.charCodeAt(i), 16777619)
+  const list = [...items]
+  for (let i = list.length - 1; i > 0; i--) {
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ state >>> 15, state | 1)
+    mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, mixed | 61)
+    const j = Math.floor((((mixed ^ mixed >>> 14) >>> 0) / 4294967296) * (i + 1))
+    const a = list[i], b = list[j]
+    if (a !== undefined && b !== undefined) [list[i], list[j]] = [b, a]
+  }
+  return list
+}
+
+function cycleItem<T>(items: readonly T[], seed: string, index: number): T {
+  const cycle = Math.floor(index / items.length)
+  const position = index % items.length
+  let shuffleCycle = cycle
+  if (items.length === 2) shuffleCycle = 0
+  const list = shuffled(items, JSON.stringify([seed, shuffleCycle]))
+  // Swapping the first two positions leaves the prior cycle's last item unchanged.
+  if (items.length > 2 && cycle > 0 && position < 2 &&
+    list[0] === shuffled(items, JSON.stringify([seed, cycle - 1])).at(-1)) {
+    const [first, second] = list
+    if (first !== undefined && second !== undefined) [list[0], list[1]] = [second, first]
+  }
+  const value = list[position]
+  if (value === undefined) throw new Error("Selected telescope has no playable observations.")
+  return value
+}
+
+function ordered<T extends { readonly id: string }>(items: readonly T[]) {
+  return [...items].sort((a, b) => {
+    if (a.id < b.id) return -1
+    if (a.id > b.id) return 1
+    return 0
+  })
+}
+
+export function createFlight(catalog: readonly Observation[], boards: readonly MosaicBoard[], seed: string, sources: TelescopeSources) {
+  const selected = normalizeSources(Schema.decodeUnknownSync(TelescopeSources)(sources))
+  Schema.decodeUnknownSync(FlightSeed)(seed)
+  const available = listSources(catalog, boards)
+  if (!selected.every(source => available.includes(source))) throw new Error("A selected telescope is unavailable.")
+  const order = shuffled(selected, JSON.stringify([seed, "sources"]))
+  const catalogBySource = new Map(telescopeSources.map(source =>
+    [source, ordered(catalog.filter(observation => observation.telescope === source))]))
+  const roman = shuffled(ordered(boards), JSON.stringify([seed, "boards"]))
+  return {
+    round(index: number): FlightRound {
+      if (!Number.isSafeInteger(index) || index < 0) throw new RangeError("Invalid flight round index.")
+      const source = order[index % order.length]
+      if (!source) throw new Error("No telescope is selected.")
+      const images = catalogBySource.get(source) ?? []
+      const occurrence = Math.floor(index / order.length)
+      if (source === "Roman" && roman.length > 0) {
+        if (images.length > 0 && occurrence % 4 === 3) {
+          return { kind: "catalog", source, observation: cycleItem(images, `${seed}:Roman`, Math.floor(occurrence / 4)) }
+        }
+        let cropIndex = occurrence
+        if (images.length > 0) cropIndex -= Math.floor(occurrence / 4)
+        const board = roman[cropIndex % roman.length]
+        if (!board) throw new Error("No Roman mosaic is available.")
+        const crop = sampleMosaicRound(board, seed, Math.floor(cropIndex / roman.length))
+        const observation = mosaicSkyObservation(board, crop)
+        return { kind: "mosaic", source, board, crop, observation: { ...observation, id: `roman:${seed}:${index}:${crop.id}` } }
+      }
+      return { kind: "catalog", source, observation: cycleItem(images, `${seed}:${source}`, occurrence) }
+    },
+  }
+}

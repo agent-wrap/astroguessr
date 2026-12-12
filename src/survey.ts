@@ -1,3 +1,5 @@
+import type { HiPSMetadata } from "aladin-lite"
+
 const irsa = "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color"
 const cds = "https://alasky.cds.unistra.fr/DSS/DSSColor"
 const maxOrder = 9
@@ -5,21 +7,22 @@ const tileSize = 512
 const creatorDid = "ivo://CDS/P/DSS2/color"
 export const dssMetadata = {
   name: "DSS2 Color", maxOrder, tileSize, creatorDid, skyFraction: 1, cooFrame: "equatorial", imgFormat: "jpeg",
-} as const
+} satisfies HiPSMetadata
 
-const nativePitch = (180 / Math.PI) * Math.sqrt(Math.PI / 3) / (2 ** maxOrder * tileSize)
+export type SurveySampling = { readonly maxOrder: number; readonly tileSize: number }
 
-export function nativeSurveyFov(width: number) {
-  return width * nativePitch
+export function nativeSurveyFov(width: number, sampling: SurveySampling = dssMetadata) {
+  return width * (180 / Math.PI) * Math.sqrt(Math.PI / 3) / (2 ** sampling.maxOrder * sampling.tileSize)
 }
 
-export function surveyOrder(fov: number, width: number) {
-  return Math.max(0, Math.min(maxOrder, maxOrder + Math.ceil(Math.log2(nativeSurveyFov(width) / fov))))
+export function surveyOrder(fov: number, width: number, sampling: SurveySampling = dssMetadata) {
+  const order = sampling.maxOrder + Math.ceil(Math.log2(nativeSurveyFov(width, sampling) / fov))
+  return Math.max(0, Math.min(sampling.maxOrder, order))
 }
 
-export function fieldFraming(field: readonly [number, number], width: number, height: number) {
+export function fieldFraming(field: readonly [number, number], width: number, height: number, sampling: SurveySampling = dssMetadata) {
   const context = Math.hypot(...field) * 3 * Math.max(1, width / Math.max(1, height))
-  return Math.min(360, Math.max(context, nativeSurveyFov(width)))
+  return Math.min(360, Math.max(context, nativeSurveyFov(width, sampling)))
 }
 
 export async function selectDssSurvey(probe: (root: string) => Promise<boolean>) {
