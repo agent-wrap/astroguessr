@@ -289,6 +289,11 @@ kbd {
   align-items: start;
   gap: 5px;
 }
+.sky-tools { display: flex; flex: none; justify-content: flex-end; gap: inherit; }
+.inspector-dismiss { position: absolute; inset: 0; z-index: 9; touch-action: none; }
+.inspector-dismiss + .utility { z-index: 10; pointer-events: none; }
+.inspector-dismiss + .utility > :is(.sky-tools, .layer-drawer) { pointer-events: auto; }
+.flight[data-fui] .sky-tools .eu-btn[aria-expanded="true"] { color: var(--mint); border-color: var(--mint); }
 .drawer { padding: 11px 13px; color: var(--dim); width: min(320px, calc(100vw - 2 * var(--gutter))); }
 .hint-drawer { position: absolute; inset: calc(100% + 7px) 0 auto auto; }
 .utility:has(.hint-drawer) .tour-2 { top: calc(100% + 175px); }
@@ -605,8 +610,9 @@ kbd {
 .tour-2 { top: calc(100% + 7px); right: 0; }
 .tour-3 { right: calc(100% + 7px); top: 0; }
 .range-stage { position: relative; }
-.tour-4 { left: calc(100% + 7px); bottom: 0; }
-.tour-5 { left: calc(100% + 7px); bottom: 0; }
+.tour-7, .tour-8 { left: calc(100% + 7px); bottom: 0; }
+.eu-shell[data-fui] .tour-inspector-inline { position: relative; width: auto; margin: 8px 4px 10px; padding: 7px 9px; }
+.eu-shell[data-fui] .tour-inspector-anchor { right: 0; top: calc(100% + 7px); }
 
 .system-message, .retry {
   position: absolute;
@@ -684,7 +690,7 @@ kbd {
   .flight[data-fui] .eu-btn:is(.range-set, .pin-command) { min-height: 35px; padding-inline: 5px; }
   .flight[data-fui][data-fui] .eu-btn:is(.range-set, .pin-command) { font-size: 10px; }
   .tour-3 { top: calc(100% + 7px); right: 0; }
-  .tour-4, .tour-5 { position: fixed !important; bottom: auto; left: var(--gutter); top: max(65px, min(34dvh, calc(100% - 450px))); }
+  .tour-7, .tour-8 { position: fixed !important; bottom: auto; left: var(--gutter); top: max(65px, min(34dvh, calc(100% - 450px))); }
   .result-console { --result-inset: 8px; }
   .sighting { padding: 4px; }
   .sighting h2, .sighting div { font-size: 10px; }
@@ -725,7 +731,7 @@ kbd {
   .flight { --top: 7px; --bottom: 16px; --gutter: 10px; --pip: 100px; }
   .field-label { display: none; }
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 89px); }
-  .tour-4, .tour-5 { position: absolute !important; left: calc(100% + 5px); top: auto; bottom: 0; }
+  .tour-7, .tour-8 { position: absolute !important; left: calc(100% + 5px); top: auto; bottom: 0; }
 }
 @media (max-width: 780px) and (orientation: portrait) {
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 136px); }
@@ -780,25 +786,30 @@ kbd {
 .layer-drawer a { font: 11px var(--mono); }
 .inspector-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 13px; }
 .inspector-heading small, .survey-status { font: 10px var(--mono); }
-.inspector-actions, .survey-browser, .survey-stack, .projection-options { display: grid; gap: 5px; margin: 7px 0; }
+.inspector-actions, .survey-stack, .projection-options { display: grid; gap: 5px; margin: 7px 0; }
 .inspector-actions { display: flex; flex-wrap: wrap; }
 .flight[data-fui] .layer-drawer .eu-btn { min-height: 32px; padding: 3px 7px; }
-.survey-browser { padding: 8px; border: 1px solid var(--edge); }
-.survey-browser input { min-width: 0; padding: 8px; background: var(--plate); border: 1px solid var(--edge); color: var(--eu-ink); }
+.survey-drawer { width: min(414px, calc(100vw - 2 * var(--gutter))); }
+.survey-backdrop { border-left: 2px solid var(--fx-yellow); padding: 4px 8px; }
 .survey-stack { list-style: none; padding: 0; }
-.survey-row { display: grid; gap: 3px; background: var(--plate); border: 1px solid var(--edge); padding: 5px 7px; }
+.survey-row { display: grid; gap: 3px; background: var(--plate); border: 1px solid var(--edge); padding: 4px 8px; }
+.survey-row[data-enabled="true"] { border-left-color: var(--mint); }
+.survey-row[data-status="unavailable"] { border-left-color: var(--fx-yellow); }
 .survey-row[data-dragging] { opacity: .55; }
 .survey-row[data-drop] { outline: 1px solid var(--mint); }
-.survey-row-main, .survey-row-controls, .survey-meta { display: grid; gap: 4px; align-items: center; }
-.survey-row-main { grid-template-columns: 24px minmax(0, 1fr) auto auto; }
-.survey-grip { display: grid; place-items: center; height: 32px; font-size: 22px; cursor: grab; touch-action: none; }
-.survey-name { display: flex; align-items: center; gap: 6px; min-height: 30px; color: var(--eu-ink); }
+.survey-row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; align-items: center; }
+.survey-grip { display: grid; width: 25px; place-items: center; height: 36px; font-size: 22px; cursor: grab; touch-action: none; }
+.survey-name { display: flex; align-items: center; gap: 7px; min-height: 40px; color: var(--eu-ink); cursor: pointer; }
+.survey-name input { flex: none; width: 15px; height: 15px; margin: 0; }
 .survey-name input, .opacity-control input { accent-color: var(--mint); }
-.survey-meta { grid-template-columns: minmax(0, 1fr) auto; font-size: 10px; }
-.survey-row-controls { grid-template-columns: minmax(0, 1fr) auto auto; }
-.opacity-control { display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; gap: 5px; font: 10px var(--mono); min-height: 30px; }
+.layer-drawer .survey-meta { margin: 0; font-size: 11px; }
+.survey-row-controls { display: flex; align-items: center; gap: 4px; justify-content: end; }
+.survey-solo[aria-pressed="true"] { color: var(--mint); }
+.survey-row[data-status="ready"] .survey-status { color: var(--mint); }
+.survey-row[data-status="unavailable"] .survey-status { color: var(--fx-yellow); }
+.opacity-control { display: grid; grid-template-columns: auto minmax(0, 1fr) 36px; align-items: center; gap: 8px; font: 10px var(--mono); min-height: 34px; }
 .opacity-control input { width: 100%; min-width: 0; }
-.survey-status:empty { display: none; }
+.opacity-control output { text-align: right; }
 .flight[data-fui] .projection-option { display: grid; justify-items: start; text-align: left; align-content: center; min-height: 41px; gap: 3px; white-space: normal; }
 .projection-option span { color: var(--dim); font: 11px/1.3 system-ui, sans-serif; }
 @media (max-width: 780px) {
@@ -1063,4 +1074,12 @@ kbd {
   .flight[data-fui][data-fui] .utility { gap: 2px; }
   .flight[data-fui][data-fui][data-fui] .eu-btn.utility-button { padding-inline: 3px; font-size: 8.5px; }
   .flight[data-fui][data-fui] .utility .music-toggle { min-width: 32px; }
+}
+
+@media (max-width: 550px) {
+  .flight[data-mode="Guess"] .utility { width: calc(100% - 2 * var(--gutter)); flex-wrap: wrap; justify-content: flex-end; }
+  .flight[data-mode="Guess"] .sky-tools { flex-basis: 100%; }
+  .flight[data-mode="Guess"] .coordinate-ribbon { top: calc(var(--top) + 139px); }
+  .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 178px); }
+  .survey-drawer { max-height: min(56dvh, calc(100dvh - var(--top) - 156px)); }
 }

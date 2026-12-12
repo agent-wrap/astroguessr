@@ -38,13 +38,16 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
 - In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
   drag or the roll controls to rotate around the line of sight. **N** resets north.
   Hold any steer, roll, or zoom button for continuous motion.
-  **Overlays** starts with DSS2 imagery. Add surveys by name or wavelength,
-  reorder them by drag or arrow buttons, change opacity, or solo one to compare.
-  Partial surveys may be blank in parts of the sky. Large stacks can use
+  **Surveys** starts with DSS2 imagery. Toggle a survey directly, use its
+  opacity slider to blend it, reorder enabled layers by drag or arrow buttons,
+  or solo one to compare. Partial surveys may be blank in parts of the sky.
+  A temporary DSS2 background fills in when no active full-sky survey is
+  configured without changing your survey selections. Large stacks can use
   substantial memory, so stacks with more than four active surveys reopen
-  with only DSS2 enabled. Grid, stars, constellations, galaxies and
-  [SIMBAD from CDS](https://simbad.cds.unistra.fr/simbad/) are independent
-  controls; SIMBAD is off by default. **Projection** controls how the sky
+  with only DSS2 enabled. Use **Overlays** to control the grid, stars,
+  constellations, galaxies and [SIMBAD from CDS](https://simbad.cds.unistra.fr/simbad/)
+  independently. SIMBAD is off by default. Close any of these panels with
+  **×**, a tap outside it, or `Escape`. **Projection** controls how the sky
   is mapped, independently of the surveys. A narrower projection can limit
   the field of view without changing your pin coordinates.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
@@ -61,9 +64,10 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
   Editing it requires confirmation again. **Lock Coordinates** needs both
   a sky pin and a confirmed range. The result compares the pinned and target
   coordinates, distances, errors and points in both views.
-- **Hints** gives up to two optional clues. The five-step guide opens on the
+- **Hints** gives up to two optional clues. The eight-step guide opens on the
   first visit and points to the **Guess** preview. Select **Guide** to replay
-  it or press `Escape` to skip it.
+  it or press `Escape` to skip it. It walks through Projection, Overlays,
+  and Surveys with optional actions on the live controls.
 - **Ambient music** is optional and off by default. The player remembers
   your choice and starts only after a click or tap. The flight HUD's music
   button can mute it, and the selector links to the music credit.

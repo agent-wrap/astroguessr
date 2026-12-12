@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import type { HiPSLayer } from "aladin-lite"
 import { fieldFraming, nativeSurveyFov, selectDssSurvey, surveyOrder } from "../src/survey.js"
 import { simbadSources } from "../src/simbad.js"
-import { parseHiPSProperties } from "../src/imagery-layers.js"
+import { imageryLayers, parseHiPSProperties, type SkyImageryBackdropStatus, type SkyImageryLayersStatus } from "../src/imagery-layers.js"
 import { projectionFov } from "../src/sky-geometry.js"
 
 test("FIELD keeps native DSS sampling for a sub-arcsecond Roman exposure", () => {
@@ -78,4 +79,112 @@ test("projection switches can retain a close field and clamp a wide aperture onl
   assert.equal(projectionFov("SIN", 220), 180)
   assert.equal(projectionFov("ZEA", 360), 359.9)
   assert.equal(projectionFov("MER", 0.25), 0.25)
+})
+
+test("retry deduplicates concurrent requests and retains the desired order and opacity over a DSS backdrop", async t => {
+  const host = new EventTarget()
+  const installed = new Map<string, HiPSLayer>()
+  const order: string[] = []
+  const added: string[] = []
+  const names = new Map<HiPSLayer, string>()
+  const sourceStatus: SkyImageryLayersStatus[] = []
+  const backdropStatus: SkyImageryBackdropStatus[] = []
+  const requests: RequestCache[] = []
+  let allowFermi = false
+  t.mock.method(globalThis, "fetch", (input: string, options: RequestInit) => {
+    let body = "creator_did = ivo://CDS/P/DSS2/color\nhips_order = 9\nhips_tile_width = 512\n"
+    if (input.includes("/Fermi/")) {
+      requests.push(options.cache ?? "default")
+      if (!allowFermi) return Promise.resolve(new Response("", { status: 503 }))
+      body = "creator_did = ivo://CDS/P/Fermi/color\nhips_order = 3\nhips_frame = equatorial\nhips_tile_format = jpeg\n"
+    } else if (input.includes("/Pan-STARRS/")) {
+      body = "creator_did = ivo://CDS/P/PanSTARRS/DR1/color-i-r-g\nhips_order = 11\nhips_frame = equatorial\nhips_tile_format = jpeg\n"
+    }
+    return Promise.resolve(new Response(body))
+  })
+  const queue = new Map<number, FrameRequestCallback>()
+  let nextFrame = 0
+  async function drain() {
+    let cycles = 0
+    while (queue.size > 0) {
+      assert.ok(cycles++ < 15, "imagery scheduling must settle")
+      const callbacks = [...queue.values()]
+      queue.clear()
+      for (const callback of callbacks) callback(0)
+      await new Promise<void>(resolve => setImmediate(resolve))
+    }
+  }
+  const imagery = imageryLayers({
+    HiPS(_url, options) {
+      let opacity = options.opacity ?? 1
+      const layer: HiPSLayer = {
+        get layer() { return names.get(layer) ?? "" },
+        getOpacity: () => opacity,
+        setOpacity: value => { opacity = value },
+      }
+      return layer
+    },
+  }, {
+    getStackLayers: () => order,
+    setOverlayImageLayer(layer, name) {
+      assert.ok(!installed.has(name), "one ref per native layer")
+      names.set(layer, name)
+      installed.set(name, layer)
+      order.push(name)
+      added.push(name)
+      host.dispatchEvent(new CustomEvent("AL:Layer.added", { detail: { layer } }))
+      return layer
+    },
+    removeImageLayer(name) {
+      installed.delete(name)
+      order.splice(order.indexOf(name), 1)
+    },
+    view: { swapLayers(first, second) {
+      const i = order.indexOf(first), j = order.indexOf(second)
+      order[i] = second
+      order[j] = first
+    } },
+  }, host, {
+    request: callback => {
+      const id = ++nextFrame
+      queue.set(id, callback)
+      return id
+    },
+    cancel: id => { queue.delete(id) },
+  })
+
+  imagery.subscribe(status => sourceStatus.push(status))
+  imagery.subscribeBackdrop(status => backdropStatus.push(status))
+  imagery.set([{ id: "panstarrs", opacity: .4 }, { id: "fermi", opacity: .7 }])
+  await drain()
+  assert.deepEqual(sourceStatus.at(-1), { panstarrs: "ready", fermi: "unavailable" })
+  assert.equal(backdropStatus.at(-1), "ready")
+  assert.deepEqual(order, ["astra-dss2", "astra-panstarrs"])
+
+  allowFermi = true
+  imagery.retry("fermi")
+  imagery.retry("fermi")
+  await drain()
+  assert.deepEqual(requests, ["default", "reload"])
+  assert.deepEqual(sourceStatus.slice(-2), [
+    { panstarrs: "ready", fermi: "loading" },
+    { panstarrs: "ready", fermi: "ready" },
+  ])
+  assert.deepEqual(order, ["astra-panstarrs", "astra-fermi"])
+  assert.equal(installed.get("astra-fermi")?.getOpacity(), .7)
+  assert.equal(backdropStatus.at(-1), "off")
+
+  imagery.set([{ id: "dss2", opacity: 0 }, { id: "fermi", opacity: 0 }])
+  await drain()
+  assert.deepEqual(order, ["astra-dss2", "astra-fermi"])
+  assert.equal(backdropStatus.at(-1), "ready")
+  assert.equal(installed.get("astra-dss2")?.getOpacity(), 1)
+  assert.equal(installed.get("astra-fermi")?.getOpacity(), 0)
+  imagery.set([{ id: "dss2", opacity: .5 }, { id: "fermi", opacity: 0 }])
+  await drain()
+  assert.equal(installed.get("astra-dss2")?.getOpacity(), .5)
+  assert.equal(backdropStatus.at(-1), "off")
+  assert.equal(added.filter(id => id === "astra-dss2").length, 2)
+  imagery.dispose()
+  assert.deepEqual(order, [])
 })

@@ -6,7 +6,7 @@ import type { SimbadStatus } from "./simbad.js"
 import { formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal } from "./astro.js"
 import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
 import { createFlight, listSources, normalizeSources, TelescopeSource, TelescopeSources } from "./flight.js"
-import { skySurveys } from "./imagery-layers.js"
+import { skySurveys, type SkyImageryBackdropStatus } from "./imagery-layers.js"
 import { initialRange, lockedGuess, reviseRange } from "./lock.js"
 import { mountMosaicClue } from "./mosaic-clue.js"
 import { loadMosaicBoards, loadMosaicImage, type MosaicBoard } from "./mosaic.js"
@@ -18,7 +18,7 @@ import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { difficulties } from "./sky-difficulty.js"
 import { skyProjections } from "./sky-geometry.js"
 import { type mountSkyLabels } from "./sky-labels.js"
-import { activeSurveys, bindSurveyReorder, decodePreferences, defaults, ImageryStatuses, LayerName, lightStackLimit,
+import { activeSurveys, bindSurveyReorder, decodePreferences, defaults, defaultSurvey, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
   moveSurvey, noCatalogLayers, Opacity, OverlayPreferences, projectionCopy, ProjectionId, SkyLayers, storagePreferences,
   SurveyId, surveySettingsKey } from "./sky-preferences.js"
 import { prefetchSurvey } from "./survey.js"
@@ -27,10 +27,12 @@ import "../vendor/eva-modern/primitives.css"
 import "./style.css"
 
 const Mode = Schema.Literals(["Observation", "Guess"])
+const Inspector = Schema.NullOr(Schema.Literals(["surveys", "overlays", "projection"]))
+const BackdropStatus = Schema.Literals(["off", "loading", "ready", "unavailable"]) satisfies Schema.Codec<SkyImageryBackdropStatus>
 const Difficulty = Schema.Literals(difficulties)
 const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) satisfies Schema.Codec<SkyDetailStatus>
 const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
-const Tour = Schema.Literals([0, 1, 2, 3, 4, 5])
+const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north", "pinCenter"])
 const RoundResult = Schema.Struct({
   angle: Schema.Number, within: Schema.Boolean, error: Schema.Number,
@@ -52,9 +54,8 @@ const Model = Schema.Struct({
   started: Schema.Number, now: Schema.Number, tour: Tour,
   science: Schema.Boolean,
   difficulty: Difficulty, preferredDifficulty: Difficulty, seed: Schema.String,
-  overlays: OverlayPreferences, layersOpen: Schema.Boolean, expanded: Schema.Boolean,
-  projectionOpen: Schema.Boolean, surveySearch: Schema.String, surveyBrowse: Schema.Boolean,
-  soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses,
+  overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
+  soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, backdropStatus: BackdropStatus,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   online: OnlinePanel, scoreMode: Difficulty, scores: Leaderboard, nickname: Schema.String, roomCode: Schema.String,
   credentials: Schema.NullOr(RoomCredentials), room: Schema.NullOr(RoomState), netEpoch: Schema.Number,
@@ -69,14 +70,13 @@ type Step = Exclude<typeof Tour.Type, 0>
 const M = UiSchema.TaggedEnum({
   Loaded: { rounds: Catalog, seed: Schema.String }, Failed: { error: Schema.String }, AtlasReady: {}, AtlasFailed: {}, Retry: {}, Done: {},
   Next: {}, Finish: {}, Source: { source: TelescopeSource }, AllSources: {}, Hint: {}, ToggleHints: {}, Submit: {}, Tick: {}, TourStart: {}, TourNext: {}, TourEnd: {},
-  Difficulty: { difficulty: Difficulty }, Start: {}, Reselect: {}, Expand: {}, ToggleLayers: {},
+  Difficulty: { difficulty: Difficulty }, Start: {}, Reselect: {}, Expand: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
-  ToggleProjection: {}, ChooseProjection: { id: ProjectionId },
-  SurveyBrowse: {}, SurveySearch: { value: Schema.String }, AddSurvey: { id: SurveyId },
-  ToggleSurvey: { id: SurveyId }, RemoveSurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
-  CompareSurveys: {}, MoveSurvey: { id: SurveyId, index: Schema.Int }, ResetOverlays: {},
+  ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) }, DismissInspector: {}, ChooseProjection: { id: ProjectionId },
+  ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
+  CompareSurveys: {}, MoveSurvey: { id: SurveyId, index: Schema.Int }, ResetOverlays: {}, ResetSurveys: {},
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
-  ImageryChanged: { statuses: ImageryStatuses }, Escape: {},
+  ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
   Mode: { mode: Mode }, Swap: {}, Frame: {}, Pin: { point: Coordinate },
   Range: { value: Schema.Number }, SetRange: {},
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
@@ -142,7 +142,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   return flightCache.flight.round(index)
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  cameraOpen: false, resultOpen: false, projectionOpen: false, started: 0, now: 0 }
+  cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
@@ -150,6 +150,7 @@ const decodeMusic = Schema.decodeUnknownOption(MusicState)
 const decodeDetailStatus = Schema.decodeUnknownOption(DetailStatus)
 const decodeCatalogStatus = Schema.decodeUnknownOption(CatalogStatus)
 const decodeImageryStatuses = Schema.decodeUnknownOption(ImageryStatuses)
+const decodeBackdropStatus = Schema.decodeUnknownOption(BackdropStatus)
 const SurveyMove = Schema.Struct({ id: SurveyId, index: Schema.Int })
 const decodeSurveyMove = Schema.decodeUnknownOption(SurveyMove)
 const SkyFocus = Html.ref("sky", "div")
@@ -160,6 +161,10 @@ const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
 const PipFocus = Html.ref("pip", "button")
 const GuideNext = Html.ref("guide-next", "button")
+const InspectorFocus = {
+  surveys: Html.ref("surveys-toggle", "button"), overlays: Html.ref("overlays-toggle", "button"),
+  projection: Html.ref("projection-toggle", "button"),
+}
 const RevealFocus = Html.ref("reveal", "h1")
 const SummaryFocus = Html.ref("summary", "h1")
 const SelectFocus = Html.ref("select", "h1")
@@ -168,6 +173,7 @@ let atlas: Atlas | undefined
 let stopDetailStatus: (() => void) | undefined
 let stopCatalogStatus: (() => void) | undefined
 let stopImageryStatus: (() => void) | undefined
+let stopBackdropStatus: (() => void) | undefined
 let labels: ReturnType<typeof mountSkyLabels> | undefined
 let labelLayout: ResizeObserver | undefined
 let wantedLayers = noLayers
@@ -388,6 +394,10 @@ const setOverlays = Command.make("SetOverlays", { args: { preferences: OverlayPr
     })
     return M.Done()
   }))
+const retrySurvey = Command.make("RetrySurvey", { args: { id: SurveyId } }, ({ id }) => Effect.sync(() => {
+  atlas?.retryImageryLayer(id)
+  return M.Done()
+}))
 function storeOverlays() {
   preferenceTimer = 0
   try {
@@ -408,6 +418,7 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
     stopDetailStatus = atlas.subscribeDetailStatus(status => events.dispatchEvent(new CustomEvent("sky-detail", { detail: status })))
     stopCatalogStatus = atlas.subscribeSimbadStatus(status => events.dispatchEvent(new CustomEvent("simbad-status", { detail: status })))
     stopImageryStatus = atlas.subscribeImageryLayersStatus(status => events.dispatchEvent(new CustomEvent("imagery-status", { detail: status })))
+    stopBackdropStatus = atlas.subscribeImageryBackdropStatus(status => events.dispatchEvent(new CustomEvent("imagery-backdrop", { detail: status })))
     applyOverlays(atlas)
     atlas.round(round, { difficulty, seed })
     atlas.setSimbadVisible(wantedLayers.simbad)
@@ -426,6 +437,8 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
     stopCatalogStatus = undefined
     stopImageryStatus?.()
     stopImageryStatus = undefined
+    stopBackdropStatus?.()
+    stopBackdropStatus = undefined
     labelLayout?.disconnect()
     labels?.destroy()
     labels = undefined
@@ -543,9 +556,13 @@ const tourCopy = {
   1: ["Tap Guess to place your pin", "Open the sky map using this preview."],
   2: ["Read the clues", "Open Hints for up to two clues, including the constellation."],
   3: ["Place a sky pin", "Drag to steer, pinch or scroll to zoom, and roll to align the field. Tap the sky or use Pin center to mark a position."],
-  4: ["Confirm a range", "Choose an estimate, then select Set range. You can accept the starting estimate without moving the slider."],
-  5: ["Lock both inputs", "Once the sky pin and range are set, lock coordinates to reveal the target and your score."],
+  4: ["Explore projection", "Try another projection to see the sky drawn differently. Your pin stays put."],
+  5: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
+  6: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
+  7: ["Confirm a range", "Choose an estimate, then select Set range. You can accept the starting estimate without moving the slider."],
+  8: ["Lock both inputs", "Once the sky pin and range are set, lock coordinates to reveal the target and your score."],
 }
+const tourLast = 8
 const opposite = (mode: Model["mode"]) => {
   if (mode === "Guess") return "Observation"
   return "Guess"
@@ -571,9 +588,14 @@ const catalogCopy = {
   unavailable: "SIMBAD is unavailable right now.",
 } satisfies Record<SimbadStatus, string>
 const imageryCopy = {
-  loading: "Connecting to survey…",
-  ready: "Survey available",
-  unavailable: "Survey unavailable. Hide and show to retry.",
+  loading: "Connecting…",
+  ready: "Configured",
+  unavailable: "Unavailable",
+}
+const backdropCopy = {
+  loading: "Connecting to the temporary DSS2 background. There’s no active full-sky survey yet.",
+  ready: "DSS2 is the temporary background until an active full-sky survey is configured. Your selections are unchanged.",
+  unavailable: "The temporary DSS2 background is unavailable. Retry it or try another full-sky survey.",
 }
 const overlayNames = { stars: "Stars", constellations: "Constellations", galaxies: "Galaxies", simbad: "SIMBAD", grid: "Coordinate grid" }
 function opacityValue(value: string) {
@@ -589,8 +611,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     ...resetRound, phase: "Loading", mode: "Observation", error: "", atlas: false, atlasError: false,
     ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty, preferredDifficulty: difficulty, seed: "",
     sources: [], availableSources: [],
-    overlays: wantedOverlays, layersOpen: false, projectionOpen: false, surveySearch: "", surveyBrowse: false,
-    soloSurvey: null, imageryStatuses: {}, expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
+    overlays: wantedOverlays,
+    soloSurvey: null, imageryStatuses: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
     online: "Closed", scoreMode: difficulty, scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
     netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, music: "Off",
@@ -677,7 +699,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     MusicChanged: ($, { state }) => $.evolve({ music: state }),
     DetailChanged: ($, { status }) => $.evolve({ detailStatus: status }),
     CatalogChanged: ($, { status }) => $.evolve({ catalogStatus: status }),
-    ToggleCamera: $ => $.evolve({ cameraOpen: !$.model.cameraOpen, hintsOpen: false, layersOpen: false, projectionOpen: false })
+    ToggleCamera: $ => $.evolve({ cameraOpen: !$.model.cameraOpen, hintsOpen: false, inspector: null })
       .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
     ResultDetails: $ => {
       const m = $.model
@@ -688,9 +710,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     Mode: ($, { mode }) => {
       if (!isFlight($.model) || mode === $.model.mode) return $.model
-      const update = $.evolve({ mode, layersOpen: false, projectionOpen: false })
+      const update = $.evolve({ mode, inspector: null })
       const layerCommand = setLabels.make({ layers: visibleLayers({ ...$.model, mode }) })
-      if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, layersOpen: false, projectionOpen: false, tour: 2 })
+      if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, inspector: null, tour: 2 })
         .run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(HintFocus, done))
       if (mode === "Guess") return update.run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
       return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
@@ -698,45 +720,38 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     Swap: $ => {
       if (!isFlight($.model)) return $.model
       const mode = opposite($.model.mode)
-      const update = $.evolve({ mode, layersOpen: false, projectionOpen: false })
+      const update = $.evolve({ mode, inspector: null })
       const layerCommand = setLabels.make({ layers: visibleLayers({ ...$.model, mode }) })
-      if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, layersOpen: false, projectionOpen: false, tour: 2 })
+      if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, inspector: null, tour: 2 })
         .run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(HintFocus, done))
       if (mode === "Guess") return update.run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
       return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
     },
     Expand: $ => $.evolve({ expanded: !$.model.expanded }).run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
-    ToggleLayers: $ => $.evolve({ layersOpen: !$.model.layersOpen, projectionOpen: false, cameraOpen: false, hintsOpen: false })
+    ToggleInspector: ($, { inspector }) => $.evolve({
+      inspector: $.model.inspector !== inspector && inspector || null, cameraOpen: false, hintsOpen: false,
+    })
       .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
-    ToggleProjection: $ => $.evolve({ projectionOpen: !$.model.projectionOpen, layersOpen: false, cameraOpen: false, hintsOpen: false })
-      .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
+    DismissInspector: $ => {
+      const m = $.model
+      if (!m.inspector) return m
+      return $.evolve({ inspector: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+    },
     ChooseProjection: ($, { id }) => {
       const m = $.model
       const overlays = { ...m.overlays, projection: id }
       return $.evolve({ overlays }).run(setOverlays.make({ preferences: overlays, solo: m.soloSurvey }))
     },
-    SurveyBrowse: $ => $.evolve({ surveyBrowse: !$.model.surveyBrowse, surveySearch: "" }),
-    SurveySearch: ($, { value }) => $.evolve({ surveySearch: value }),
-    AddSurvey: ($, { id }) => {
-      const m = $.model
-      if (m.overlays.surveys.some(layer => layer.id === id)) return m
-      const overlays = { ...m.overlays, surveys: [...m.overlays.surveys, { id, enabled: true, opacity: 1 }] }
-      return $.evolve({ overlays, surveyBrowse: false, soloSurvey: null })
-        .run(setOverlays.make({ preferences: overlays, solo: null }))
-    },
     ToggleSurvey: ($, { id }) => {
       const m = $.model
-      const overlays = { ...m.overlays, surveys: m.overlays.surveys.map(layer => {
-        if (layer.id === id) return { ...layer, enabled: !layer.enabled }
-        return layer
-      }) }
+      const surveys = editSurvey(m.overlays.surveys, id, layer => ({ ...layer, enabled: !layer.enabled }))
+      const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays, soloSurvey: null }).run(setOverlays.make({ preferences: overlays, solo: null }))
     },
-    RemoveSurvey: ($, { id }) => {
+    RetrySurvey: ($, { id }) => {
       const m = $.model
-      const overlays = { ...m.overlays, surveys: m.overlays.surveys.filter(layer => layer.id !== id) }
-      const solo = m.soloSurvey !== id && m.soloSurvey || null
-      return $.evolve({ overlays, soloSurvey: solo }).run(setOverlays.make({ preferences: overlays, solo }))
+      if (m.imageryStatuses[id] !== "unavailable" && !(id === "dss2" && m.backdropStatus === "unavailable")) return m
+      return $.run(retrySurvey.make({ id }))
     },
     SoloSurvey: ($, { id }) => {
       const m = $.model
@@ -753,10 +768,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     SurveyOpacity: ($, { id, value }) => {
       const m = $.model
-      const overlays = { ...m.overlays, surveys: m.overlays.surveys.map(layer => {
-        if (layer.id === id) return { ...layer, opacity: value }
-        return layer
-      }) }
+      const surveys = editSurvey(m.overlays.surveys, id, layer => ({ ...layer, opacity: value }))
+      const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays }).run(setOverlays.make({ preferences: overlays, solo: m.soloSurvey }))
     },
     GridOpacity: ($, { value }) => {
@@ -766,9 +779,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     ResetOverlays: $ => {
       const m = $.model
-      const overlays = { ...defaults, projection: m.overlays.projection }
-      return $.evolve({ overlays, soloSurvey: null, surveyBrowse: false })
-        .run(setOverlays.make({ preferences: overlays, solo: null }), setLabels.make({ layers: visibleLayers({ ...m, overlays }) }))
+      const overlays = { ...m.overlays, layers: defaults.layers, gridOpacity: defaults.gridOpacity }
+      return $.evolve({ overlays }).run(setOverlays.make({ preferences: overlays, solo: m.soloSurvey }),
+        setLabels.make({ layers: visibleLayers({ ...m, overlays }) }))
+    },
+    ResetSurveys: $ => {
+      const overlays = { ...$.model.overlays, surveys: defaults.surveys }
+      return $.evolve({ overlays, soloSurvey: null }).run(setOverlays.make({ preferences: overlays, solo: null }))
     },
     Layer: ($, { layer }) => {
       const m = $.model
@@ -778,18 +795,20 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         setLabels.make({ layers: visibleLayers({ ...m, overlays }) }))
     },
     ImageryChanged: ($, { statuses }) => $.evolve({ imageryStatuses: statuses }),
+    BackdropChanged: ($, { status }) => $.evolve({ backdropStatus: status }),
     Escape: $ => {
       const m = $.model
-      if (m.layersOpen || m.projectionOpen) return $.evolve({ layersOpen: false, projectionOpen: false })
-        .run(setLabels.make({ layers: visibleLayers(m) }))
-      if (m.tour !== 0) return $.evolve({ tour: 0 }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+      if (m.tour !== 0) return $.evolve({ tour: 0, inspector: null })
+        .run(saveTour.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(GuideFocus, done))
+      if (m.inspector) return $.evolve({ inspector: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
       return m
     },
     Pin: ($, { point }) => {
       const m = $.model
       if (m.phase !== "Guessing" || m.mode !== "Guess" || roomSubmitted(m) || m.pending === "lock") return m
       const command = syncAtlas.make({ point })
-      if (m.tour === 2 || m.tour === 3) return $.evolve({ pin: Option.some(point), tour: 4 }).run(command, HtmlCommand.focus(RangeFocus, done))
+      if (m.tour === 2 || m.tour === 3) return $.evolve({ pin: Option.some(point), tour: 4, inspector: "projection" })
+        .run(command, HtmlCommand.focus(GuideNext, done))
       return $.evolve({ pin: Option.some(point) }).run(command)
     },
     Range: ($, { value }) => {
@@ -800,7 +819,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const m = $.model
       if (m.phase !== "Guessing" || roomSubmitted(m) || m.pending === "lock") return m
       const range = { ...m.range, accepted: true }
-      if (m.tour === 4) return $.evolve({ range, tour: 5 }).run(HtmlCommand.focus(LockFocus, done))
+      if (m.tour === 7) return $.evolve({ range, tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
       return $.evolve({ range })
     },
     Frame: $ => {
@@ -808,7 +827,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve({ galactic }).run(updateFrame.make({ galactic }))
     },
     Hint: $ => $.evolve({ hintsOpen: true, hint: Math.min($.model.hint + 1, 2) }).run(setLabels.make({ layers: visibleLayers($.model) })),
-    ToggleHints: $ => $.evolve({ hintsOpen: !$.model.hintsOpen, layersOpen: false, projectionOpen: false })
+    ToggleHints: $ => $.evolve({ hintsOpen: !$.model.hintsOpen, inspector: null })
       .run(setLabels.make({ layers: visibleLayers($.model) })),
     Tick: $ => $.evolve({ now: Date.now() }),
     Zoom: ($, { scale }) => $.run(zoomOptics.make({ scale })),
@@ -820,21 +839,24 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     Science: $ => $.evolve({ science: !$.model.science }),
     TourStart: $ => {
       if ($.model.phase !== "Guessing") return $.model
-      return $.evolve({ mode: "Observation", tour: 1, hintsOpen: false, layersOpen: false, projectionOpen: false })
+      return $.evolve({ mode: "Observation", tour: 1, hintsOpen: false, inspector: null })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(PipFocus, done))
     },
     TourNext: $ => {
       switch ($.model.tour) {
         case 2: return $.evolve({ mode: "Guess", tour: 3, hintsOpen: false })
           .run(stopMotion.make(), setLabels.make({ layers: $.model.overlays.layers }), refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
-        case 3: return $.evolve({ tour: 4 }).run(HtmlCommand.focus(RangeFocus, done))
-        case 4: return $.evolve({ tour: 5 }).run(HtmlCommand.focus(LockFocus, done))
-        default: return $.evolve({ tour: 0 }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+        case 3: return $.evolve({ tour: 4, inspector: "projection", cameraOpen: false }).run(HtmlCommand.focus(GuideNext, done))
+        case 4: return $.evolve({ tour: 5, inspector: "overlays", hintsOpen: false }).run(HtmlCommand.focus(GuideNext, done))
+        case 5: return $.evolve({ tour: 6, inspector: "surveys", hintsOpen: false }).run(HtmlCommand.focus(GuideNext, done))
+        case 6: return $.evolve({ tour: 7, inspector: null, hintsOpen: false }).run(HtmlCommand.focus(RangeFocus, done))
+        case 7: return $.evolve({ tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
+        default: return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
       }
     },
     TourEnd: $ => {
       if ($.model.tour === 0) return $.model
-      return $.evolve({ tour: 0 }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+      return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
     },
     Submit: $ => {
       const m = $.model, round = current(m), guess = lockedGuess(m.pin, m.range), sources = selectedSources(m)
@@ -848,7 +870,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       let guesses = m.guesses
       if (guesses.length < leaderboardSampleSize) guesses = [...guesses, knownGuess]
       return $.evolve({ ...recordResult(m, round, m.index, result), phase: "Reveal", mode: "Guess", tour: 0,
-        hintsOpen: false, layersOpen: false, projectionOpen: false, cameraOpen: false, resultOpen: false, guesses })
+        hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false, guesses })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(), HtmlCommand.focus(RevealFocus, done))
     },
     Next: $ => {
@@ -862,7 +884,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const index = m.index + 1, entry = observationAt(m.catalog, m.seed, sources.value, index), round = entry.observation
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
-        tour: 0, layersOpen: false, photo: "Loading", photoRequest: request, photoAttempt: 0 })
+        tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 })
         .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }),
           decodePhoto.make(photoArgs(m, sources.value, request, index)), HtmlCommand.focus(OpticFocus, done))
     },
@@ -873,7 +895,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         if (m.pending || m.room.selfId !== m.room.hostId) return m
         return $.evolve({ pending: "finish", onlineError: "" }).run(net.make(requestArgs(m, "finish", m.room.sources)))
       }
-      return $.evolve({ phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, layersOpen: false, projectionOpen: false })
+      return $.evolve({ phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, inspector: null })
         .run(stopMotion.make(), discardPhoto.make(), HtmlCommand.focus(SummaryFocus, done))
     },
     Online: ($, { panel }) => {
@@ -924,7 +946,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         ...resetRound, ...noHistory, phase: "Select", mode: "Observation", online: "Closed", room: null, credentials: null,
         difficulty: m.preferredDifficulty,
         pending: null, onlineError: "", pollError: "", netEpoch: m.netEpoch + 1, index: 0, round: null, romanCrop: false, seed: newSeed(),
-        savedScore: false, expanded: false, layersOpen: false, tour: 0, photo: "Loading", photoAttempt: 0,
+        savedScore: false, expanded: false, tour: 0, photo: "Loading", photoAttempt: 0,
       }).run(saveRoom.make({ credentials: null }), stopMotion.make(), setLabels.make({ layers: noLayers }),
         discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
     },
@@ -966,7 +988,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const incoming = { ...updateState, round, romanCrop: entry.kind === "mosaic", sources: room.sources,
         difficulty: room.difficulty, seed: room.seed, index: room.roundIndex }
       if (room.phase === "finished") return $.evolve({ ...incoming, credentials: null, online: "Closed",
-        phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, layersOpen: false, projectionOpen: false })
+        phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, inspector: null })
         .run(saveRoom.make({ credentials: null }), stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers }),
           HtmlCommand.focus(SummaryFocus, done))
       const newRound = !m.room || m.room.phase === "lobby" || m.index !== room.roundIndex
@@ -978,7 +1000,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         const record = own && recordResult(m, round, room.roundIndex, { ...own, guessLy: own.guess.lightYears })
         const request = m.photoRequest + Number(newRound)
         const update = $.evolve({ ...incoming, ...record, pin: revealPin, phase: "Reveal", mode: "Guess", online: "Closed",
-          tour: 0, hintsOpen: false, layersOpen: false, projectionOpen: false, cameraOpen: false, resultOpen: false,
+          tour: 0, hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false,
           photo: newRound && "Loading" || m.photo, photoRequest: request, photoAttempt: 0 })
         const commands = [stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(RevealFocus, done), saveRoom.make({ credentials })]
         if (newRound) {
@@ -1023,6 +1045,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         return Result.fromOption(decodeImageryStatuses(event.detail), () => "Invalid survey status")
       }),
       Stream.map(statuses => M.ImageryChanged({ statuses })),
+    )),
+    Subscription.make("imagery-backdrop", Stream.fromEventListener(events, "imagery-backdrop").pipe(
+      Stream.filterMap(event => {
+        if (!(event instanceof CustomEvent)) return Result.fail("Expected survey backdrop status")
+        return Result.fromOption(decodeBackdropStatus(event.detail), () => "Invalid survey backdrop status")
+      }),
+      Stream.map(status => M.BackdropChanged({ status })),
     )),
     Subscription.make("survey-move", Stream.fromEventListener(events, "survey-move").pipe(
       Stream.filterMap(event => {
@@ -1096,6 +1125,10 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     }).on("click", message).children(label)
     const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
+    const inspectorButton = (label: string, inspector: NonNullable<typeof Inspector.Type>, controls: string) =>
+      h.button.ref(InspectorFocus[inspector]).class("eu-btn utility-button").attrs({
+        type: "button", "aria-expanded": yes(m.inspector === inspector), "aria-controls": controls,
+      }).on("click", M.ToggleInspector({ inspector })).children(label)
     const opacitySlider = (label: string, opacity: number, change: (value: number) => Message) => {
       const percentage = Math.round(opacity * 100)
       return h.label.class("opacity-control").children(
@@ -1105,9 +1138,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.output.children(`${percentage}%`),
       )
     }
-    const browseQuery = m.surveySearch.trim().toLowerCase()
-    const availableSurveys = m.surveyBrowse && skySurveys.filter(meta => !m.overlays.surveys.some(layer => layer.id === meta.id)
-      && `${meta.label} ${meta.band}`.toLowerCase().includes(browseQuery)) || []
+    const enabledSurveys = m.overlays.surveys.filter(layer => layer.enabled).reverse()
+    const surveyRows = [...enabledSurveys, ...skySurveys.flatMap(({ id }) => {
+      const layer = m.overlays.surveys.find(candidate => candidate.id === id) ?? defaultSurvey(id)
+      if (layer.enabled) return []
+      return [layer]
+    })]
+    const surveyIndex = (id: typeof SurveyId.Type) => m.overlays.surveys.findIndex(layer => layer.id === id)
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
     const identity = () => h.img.class("identity-lockup").attrs({
@@ -1134,15 +1171,15 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       h.div.children(h.span.children("Dec"), h.strong.children(entry.dec)),
       h.div.class("sighting-range").children(h.span.children("From Earth"), h.strong.children(lightYears(entry.rangeLy))),
     )
-    const tip = (step: Step) => {
+    const tip = (step: Step, placement = "") => {
       if (m.tour !== step || !guessing) return null
       const [title, copy] = tourCopy[step]
       let next = "Next"
-      if (step === 5) next = "Got it"
-      return h.aside.class(`eu-tooltip tour-tip tour-${step}`).attrs({
-        id: `guide-${step}`, "aria-label": `Flight guide, step ${step} of 5`, role: "region", "aria-live": "polite",
+      if (step === tourLast) next = "Got it"
+      return h.aside.class(`eu-tooltip tour-tip tour-${step} ${placement}`).attrs({
+        id: `guide-${step}`, "aria-label": `Flight guide, step ${step} of ${tourLast}`, role: "region", "aria-live": "polite",
       }).children(
-        h.span.class("tip-index").children(`FLIGHT GUIDE / ${zero(step)}`), h.strong.children(title), h.p.children(copy),
+        h.span.class("tip-index").children(`FLIGHT GUIDE / ${step} OF ${tourLast}`), h.strong.children(title), h.p.children(copy),
         h.div.class("tip-actions").children(
           h.button.class("tip-skip").attr("type", "button").on("click", M.TourEnd()).children("Skip tour"),
           step !== 1 && h.button.ref(GuideNext).class("eu-btn").attrs({ type: "button", "data-variant": "primary" }).on("click", M.TourNext()).children(next),
@@ -1265,70 +1302,86 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         button("Fit", M.Fit({ fill: false }), "fit-control").attrs({ "aria-label": "Fit image", title: "Fit image (0)" }),
         button("Fill", M.Fit({ fill: true }), "fit-control").attrs({ "aria-label": "Fill screen", title: "Fill screen", disabled: present(m.photo !== "Ready") }),
       ),
+      flight && !observation && m.inspector && h.div.class("inspector-dismiss").attr("aria-hidden", "true").on("click", M.DismissInspector()),
       flight && h.div.class("utility").children(
         musicControl(h, m.music, true),
         !observation && m.tour !== 3 && h.button.class("eu-btn utility-button camera-toggle").attrs({
           type: "button", "aria-label": cameraLabel, "aria-expanded": yes(cameraOpen), "aria-controls": "sky-camera-controls",
         }).on("click", M.ToggleCamera()).children("Camera"),
-        flight && !observation && h.button.class("eu-btn utility-button").attrs({
-          type: "button", "aria-expanded": yes(m.layersOpen), "aria-controls": "layer-drawer",
-        }).on("click", M.ToggleLayers()).children("Overlays"),
-        flight && !observation && h.button.class("eu-btn utility-button").attrs({
-          type: "button", "aria-expanded": yes(m.projectionOpen), "aria-controls": "projection-drawer",
-        }).on("click", M.ToggleProjection()).children("Projection"),
         guessing && h.button.ref(HintFocus).class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.hintsOpen), "aria-describedby": m.tour === 2 && "guide-2" || undefined,
         }).on("click", M.ToggleHints()).children("Hints", h.span.children(`${m.hint}/2`)),
         guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attr("type", "button").on("click", M.TourStart()).children("Guide"),
+        !observation && h.div.class("sky-tools").attrs({ role: "group", "aria-label": "Sky map settings" }).children(
+          inspectorButton("Surveys", "surveys", "survey-drawer"),
+          inspectorButton("Overlays", "overlays", "layer-drawer"),
+          inspectorButton("Projection", "projection", "projection-drawer"),
+        ),
         guessing && !observation && tip(2),
-        flight && !observation && m.layersOpen && h.aside.class("drawer instrument layer-drawer").attrs({
-          id: "layer-drawer", "aria-label": "Sky map overlays",
+        guessing && !observation && m.inspector !== "projection" && tip(4, "tour-inspector-anchor"),
+        guessing && !observation && m.inspector !== "overlays" && tip(5, "tour-inspector-anchor"),
+        guessing && !observation && m.inspector !== "surveys" && tip(6, "tour-inspector-anchor"),
+        flight && !observation && m.inspector === "surveys" && h.aside.class("drawer instrument layer-drawer survey-drawer").attrs({
+          id: "survey-drawer", "aria-label": "Sky surveys",
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Overlays"), tool("×", "Close sky map overlays", M.ToggleLayers())),
-          h.div.class("inspector-heading").children(h.span.class("channel").children("SURVEY STACK"), h.small.children("Top is painted last")),
+          h.div.class("drawer-title").children(h.strong.children("Surveys"), tool("×", "Close surveys", M.DismissInspector())),
+          tip(6, "tour-inspector-inline"),
+          h.p.class("surveys-intro").children("Turn on imagery and blend it with opacity. Partial surveys can be blank in this field."),
           h.div.class("inspector-actions").children(
-            button("Add survey", M.SurveyBrowse()).attrs({ "aria-expanded": yes(m.surveyBrowse), "aria-controls": "survey-browser" }),
+            button("Reset surveys", M.ResetSurveys()),
             m.soloSurvey && button("Show stack", M.CompareSurveys()),
-            button("Reset overlays", M.ResetOverlays()),
           ),
-          m.overlays.surveys.filter(layer => layer.enabled).length > lightStackLimit && h.p.class("stack-caution")
-            .children("Large stacks use more graphics memory. On reload, only DSS2 will be on; your stack order and opacity are kept."),
-          m.surveyBrowse && h.div.class("survey-browser").attr("id", "survey-browser").children(
-            h.input.attrs({ type: "search", "aria-label": "Search surveys by name or wavelength", placeholder: "Name or wavelength" })
-              .value(m.surveySearch).on("input", ({ value }) => M.SurveySearch({ value })),
-            !availableSurveys.length && h.p.children("No matching surveys to add."),
-            ...availableSurveys.map(meta => button(`Add ${meta.label} · ${meta.band}`, M.AddSurvey({ id: meta.id }))),
+          m.backdropStatus !== "off" && h.div.class("survey-backdrop").children(
+            h.p.attr("role", "status").children(backdropCopy[m.backdropStatus]),
+            m.backdropStatus === "unavailable" && button("Retry DSS2 background", M.RetrySurvey({ id: "dss2" })),
           ),
-          !m.overlays.surveys.length && h.p.children("No surveys in the stack. Add a survey to see imagery."),
-          h.ol.class("survey-stack").attr("aria-label", "Survey paint order, top first").children(
-            ...[...m.overlays.surveys].reverse().map((layer, rank) => {
+          enabledSurveys.length > lightStackLimit && h.p.class("stack-caution")
+            .children("Large stacks use more graphics memory. On reload, only DSS2 will be on; your order and opacity are kept."),
+          h.div.class("inspector-heading").children(h.span.class("channel").children("IMAGERY LAYERS"), h.small.children("Enabled layers first · top is drawn last")),
+          h.ol.class("survey-stack").attr("aria-label", "Surveys, enabled layers first").children(
+            ...surveyRows.map((layer, rank) => {
               const meta = skySurveys.find(item => item.id === layer.id)
               if (!meta) return null
-              const index = m.overlays.surveys.length - 1 - rank, status = m.imageryStatuses[layer.id]
               const active = m.soloSurvey === layer.id || !m.soloSurvey && layer.enabled
-              return h.li.class("survey-row").key(layer.id).attrs({ "data-survey-row": layer.id, "data-survey-index": String(index), "data-active": yes(active) }).children(
+              const status = active && (m.imageryStatuses[layer.id] ?? "loading") || "off"
+              const above = enabledSurveys[rank - 1], below = enabledSurveys[rank + 1]
+              return h.li.class("survey-row").key(layer.id).attrs({
+                "data-survey-row": layer.id, "data-survey-index": layer.enabled && String(surveyIndex(layer.id)) || undefined,
+                "data-status": status, "data-enabled": yes(layer.enabled),
+              }).children(
                 h.div.class("survey-row-main").children(
-                  h.span.class("survey-grip").attrs({ "aria-hidden": "true", "data-survey-grip": layer.id, title: "Drag to reorder" }).children("⠿"),
                   h.label.class("survey-name").children(
                     h.input.attrs({ type: "checkbox", "aria-label": `Show ${meta.label}` })
                       .checked(layer.enabled).on("change", M.ToggleSurvey({ id: layer.id })),
                     h.strong.children(meta.label),
                   ),
-                  h.button.class("eu-btn").attrs({ type: "button", "aria-pressed": yes(m.soloSurvey === layer.id), "aria-label": `Solo ${meta.label}` })
+                  h.small.class("survey-status").attr("role", "status").children(
+                    status === "off" && (layer.enabled && "Hidden by Solo" || "Off") || status !== "off" && imageryCopy[status]),
+                ),
+                h.p.class("survey-meta").children(meta.band, " · ", meta.coverage, " · ",
+                  h.a.attrs({ href: meta.creditUrl, target: "_blank", rel: "noreferrer", "aria-label": `${meta.label} credit: ${meta.credit}` }).children("Credit ↗")),
+                opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
+                layer.enabled && h.div.class("survey-row-controls").children(
+                  h.span.class("survey-grip").attrs({ "aria-hidden": "true", "data-survey-grip": layer.id, title: "Drag to reorder" }).children("⠿"),
+                  tool("↑", `Move ${meta.label} up`, M.MoveSurvey({ id: layer.id, index: above && surveyIndex(above.id) || 0 }))
+                    .attr("disabled", present(!above)),
+                  tool("↓", `Move ${meta.label} down`, M.MoveSurvey({ id: layer.id, index: below && surveyIndex(below.id) || 0 }))
+                    .attr("disabled", present(!below)),
+                  h.button.class("eu-btn survey-solo").attrs({ type: "button", "aria-pressed": yes(m.soloSurvey === layer.id), "aria-label": `Solo ${meta.label}` })
                     .on("click", M.SoloSurvey({ id: layer.id })).children("Solo"),
-                  tool("×", `Remove ${meta.label}`, M.RemoveSurvey({ id: layer.id })),
+                  status === "unavailable" && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
                 ),
-                h.div.class("survey-meta").children(h.span.children(meta.band, " · ", meta.coverage),
-                  h.a.attrs({ href: meta.creditUrl, target: "_blank", rel: "noreferrer" }).children(meta.credit)),
-                h.div.class("survey-row-controls").children(
-                  opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
-                  tool("↑", `Move ${meta.label} up`, M.MoveSurvey({ id: layer.id, index: index + 1 })).attr("disabled", present(rank === 0)),
-                  tool("↓", `Move ${meta.label} down`, M.MoveSurvey({ id: layer.id, index: index - 1 })).attr("disabled", present(index === 0)),
-                ),
-                h.small.class("survey-status").attr("role", "status").children(active && status && imageryCopy[status] || !active && "Hidden" || ""),
               )
             }),
           ),
+        ),
+        flight && !observation && m.inspector === "overlays" && h.aside.class("drawer instrument layer-drawer overlay-drawer").attrs({
+          id: "layer-drawer", "aria-label": "Sky map overlays",
+        }).children(
+          h.div.class("drawer-title").children(h.strong.children("Overlays"), tool("×", "Close sky map overlays", M.DismissInspector())),
+          tip(5, "tour-inspector-inline"),
+          h.p.children("Objects, labels and the coordinate grid drawn over the sky."),
+          h.div.class("inspector-actions").children(button("Reset overlays", M.ResetOverlays())),
           h.div.class("inspector-heading").children(h.span.class("channel").children("MAP MARKINGS")),
           h.div.class("layer-switches").attrs({ role: "group", "aria-label": "Map legend and overlays" }).children(
             ...LayerName.literals.map(layer => {
@@ -1342,14 +1395,14 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           opacitySlider("Coordinate grid opacity", m.overlays.gridOpacity, value => M.GridOpacity({ value })),
           h.p.attr("id", "simbad-status").attr("role", "status").children(m.overlays.layers.simbad && catalogCopy[m.catalogStatus]),
           h.p.children("Catalog markings appear while guessing and change with zoom."),
-          h.p.children("DSS is an optical survey. Colors and fine detail can differ from the observation."),
           h.a.attrs({ href: `${BASE}sky-credits.txt`, target: "_blank", rel: "noopener noreferrer" }).children("Map data credits ↗"),
           " · ", h.a.attrs({ href: "https://simbad.cds.unistra.fr/simbad/", target: "_blank", rel: "noopener noreferrer" }).children("SIMBAD · CDS ↗"),
         ),
-        flight && !observation && m.projectionOpen && h.aside.class("drawer instrument layer-drawer projection-drawer").attrs({
+        flight && !observation && m.inspector === "projection" && h.aside.class("drawer instrument layer-drawer projection-drawer").attrs({
           id: "projection-drawer", "aria-label": "Sky projection",
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Projection"), tool("×", "Close projection settings", M.ToggleProjection())),
+          h.div.class("drawer-title").children(h.strong.children("Projection"), tool("×", "Close projection settings", M.DismissInspector())),
+          tip(4, "tour-inspector-inline"),
           h.p.children("Change how the sphere is drawn. Your pin coordinates stay the same; wide fields may be limited by the projection."),
           h.div.class("projection-options").attrs({ role: "group", "aria-label": "Sky projections" }).children(
             ...skyProjections.map(({ id, label }) => h.button.class("eu-toggle projection-option").attrs({
@@ -1527,7 +1580,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
                 h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
               id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001", disabled: present(waiting),
-                "aria-valuetext": rangeReading, "aria-describedby": m.tour === 4 && "guide-4" || undefined,
+                "aria-valuetext": rangeReading, "aria-describedby": m.tour === 7 && "guide-7" || undefined,
               }).value(String(m.range.log)).on("input", ({ value }) => M.Range({ value: Number(value) })),
             )),
             h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
@@ -1545,7 +1598,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             type: "button", "data-variant": "primary", "aria-disabled": yes(!canLock), "aria-describedby": "lock-status",
           }).on("click", M.Submit()).children(waiting && "Guess locked" || "Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
         ),
-        tip(4), tip(5),
+        tip(7), tip(8),
       ),
       reveal && round && (result || m.room) && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
         h.div.class("result-header").children(
@@ -1639,6 +1692,7 @@ window.addEventListener("pagehide", event => {
   stopDetailStatus?.()
   stopCatalogStatus?.()
   stopImageryStatus?.()
+  stopBackdropStatus?.()
   cancelAnimationFrame(overlayFrame)
   clearTimeout(preferenceTimer)
   if (preferenceTimer) storeOverlays()

@@ -14,7 +14,7 @@ export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
 export type { SkyMotion } from "./sky-motion.js"
 export type { SimbadStatus } from "./simbad.js"
 export { skyProjections, type SkyProjectionId } from "./sky-geometry.js"
-export { skySurveys, type SkySurveyId, type SkyImageryLayer, type SkyImageryLayersStatus } from "./imagery-layers.js"
+export { skySurveys, type SkySurveyId, type SkyImageryLayer, type SkyImageryLayersStatus, type SkyImageryBackdropStatus } from "./imagery-layers.js"
 export type SkyDetailStatus = "idle" | "refining" | "resolution-limit"
 export interface SkyProjection {
   readonly width: number
@@ -582,6 +582,8 @@ export function startAtlas(
     },
     subscribeSimbadStatus: simbad.subscribe,
     subscribeImageryLayersStatus: imagery.subscribe,
+    subscribeImageryBackdropStatus: imagery.subscribeBackdrop,
+    retryImageryLayer: imagery.retry,
     setImageryLayers(layers: readonly SkyImageryLayer[]) {
       if (signal.aborted) return
       imagery.set(layers)

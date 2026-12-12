@@ -11,7 +11,6 @@ interface Survey {
   readonly coverage: string
   readonly fraction: number
   readonly url: string
-  readonly fallback?: string
   readonly credit: string
   readonly creditUrl: string
 }
@@ -23,7 +22,7 @@ export const skySurveys = [
   { id: "allwise", label: "AllWISE color", band: "Infrared", coverage: "All sky", fraction: 1, url: `${cds}/AllWISE/RGB-W4-W2-W1`, credit: "NASA/IPAC AllWISE; HiPS by CDS", creditUrl: "https://irsa.ipac.caltech.edu/Missions/wise.html" },
   { id: "fermi", label: "Fermi color", band: "Gamma ray", coverage: "All sky, coarse resolution", fraction: 1, url: `${cds}/Fermi/Color`, credit: "Fermi / HEASARC SkyView; HiPS by CDS", creditUrl: "https://fermi.gsfc.nasa.gov/" },
   { id: "erosita", label: "eROSITA DR1 RGB", band: "X-ray", coverage: "About half the sky", fraction: .5052, url: `${cds}/erosita/erosita_P_dr1_rate_rgb`, credit: "eROSITA / MPE and the German eROSITA consortium", creditUrl: "https://erosita.mpe.mpg.de/dr1/" },
-  { id: "chandra", label: "Chandra color", band: "X-ray", coverage: "Sparse, pointed observations", fraction: .022, url: "https://cdaftp.cfa.harvard.edu/cxc-hips", fallback: `${cds}/CHANDRA/cxc.harvard.edu_P_cda_hips_allsky_rgb`, credit: "NASA/CXC/SAO Chandra Data Archive", creditUrl: "https://cxc.cfa.harvard.edu/cda/cda_moc.html" },
+  { id: "chandra", label: "Chandra color", band: "X-ray", coverage: "Sparse, pointed observations", fraction: .022, url: `${cds}/CHANDRA/cxc.harvard.edu_P_cda_hips_allsky_rgb`, credit: "NASA/CXC/SAO Chandra Data Archive; HiPS mirror by CDS", creditUrl: "https://cxc.cfa.harvard.edu/cda/cda_moc.html" },
   { id: "xmm", label: "XMM EPIC RGB", band: "X-ray", coverage: "Sparse, pointed observations", fraction: .132, url: "https://esdchips.esac.esa.int/XMM-Newton/EPIC-RGB", credit: "ESA/XMM-Newton Science Archive", creditUrl: "https://www.cosmos.esa.int/web/esdc/esasky-skies#XMM" },
   { id: "galex", label: "GALEX GR6 AIS", band: "Ultraviolet", coverage: "About 80% of the sky; varies by band", fraction: .798, url: `${cds}/GALEX/GR6-03-2014/AIS-Color`, credit: "NASA GALEX / MAST; HiPS by CDS", creditUrl: "https://archive.stsci.edu/missions-and-data/galex" },
 ] satisfies readonly Survey[]
@@ -32,9 +31,11 @@ export interface SkyImageryLayer {
   readonly opacity: number
 }
 type LayerStatus = "loading" | "ready" | "unavailable"
+export type SkyImageryBackdropStatus = "off" | LayerStatus
 export type SkyImageryLayersStatus = Readonly<Partial<Record<SkySurveyId, LayerStatus>>>
 type LayerEntry = {
   state: LayerStatus
+  fresh?: boolean
   source?: { readonly url: string; readonly metadata: HiPSMetadata }
   layer?: HiPSLayer
   probe?: AbortController
@@ -68,34 +69,56 @@ export function parseHiPSProperties(text: string, name: string, fraction: number
   return { name, creatorDid, maxOrder, tileSize, skyFraction: fraction, cooFrame, imgFormat }
 }
 
-export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host: HTMLElement) {
+type ImageryViewer = Pick<Aladin, "removeImageLayer" | "setOverlayImageLayer" | "getStackLayers" | "view">
+export function imageryLayers(
+  api: Pick<typeof A, "HiPS">, viewer: ImageryViewer, host: EventTarget,
+  frames = { request: (callback: FrameRequestCallback) => requestAnimationFrame(callback), cancel: (id: number) => cancelAnimationFrame(id) },
+) {
   const entries = new Map<SkySurveyId, LayerEntry>()
   const listeners = new Set<(status: SkyImageryLayersStatus) => void>()
+  const backdropListeners = new Set<(status: SkyImageryBackdropStatus) => void>()
   const events = new AbortController()
   let wanted: readonly SkyImageryLayer[] = [{ id: "dss2", opacity: 1 }]
   let current: SkyImageryLayersStatus = { dss2: "loading" }
+  let backdropStatus: SkyImageryBackdropStatus = "off"
   let frame = 0
   let probes = 0
   let disposed = false
 
+  function needsBackdrop() {
+    if (disposed || wanted.some(({ id, opacity }) => id === "dss2" && opacity > 0)) return false
+    return !wanted.some(({ id, opacity }) => opacity > 0 && entries.get(id)?.state === "ready" &&
+      entries.get(id)?.source?.metadata.skyFraction === 1)
+  }
+
+  function effectiveLayers(): readonly SkyImageryLayer[] {
+    if (needsBackdrop()) return [{ id: "dss2", opacity: 1 }, ...wanted.filter(({ id }) => id !== "dss2")]
+    return wanted
+  }
+
   function publish() {
     const next: Partial<Record<SkySurveyId, LayerStatus>> = {}
     for (const { id } of wanted) next[id] = entries.get(id)?.state ?? "loading"
-    if (skySurveys.every(({ id }) => next[id] === current[id])) return
-    current = next
-    for (const listener of listeners) listener(current)
+    if (skySurveys.some(({ id }) => next[id] !== current[id])) {
+      current = next
+      for (const listener of listeners) listener(current)
+    }
+    let backdrop: SkyImageryBackdropStatus = "off"
+    if (needsBackdrop()) backdrop = entries.get("dss2")?.state ?? "loading"
+    if (backdrop !== backdropStatus) {
+      backdropStatus = backdrop
+      for (const listener of backdropListeners) listener(backdropStatus)
+    }
   }
 
   function schedule() {
-    if (!frame && !disposed) frame = requestAnimationFrame(reconcile)
+    if (!frame && !disposed) frame = frames.request(reconcile)
   }
 
   function startProbe(survey: Survey, entry: LayerEntry) {
     const probe = new AbortController()
     entry.probe = probe
     probes++
-    const roots: string[] = [survey.url]
-    if (survey.fallback) roots.push(survey.fallback)
     async function load() {
       if (survey.id === "dss2") {
         try {
@@ -106,19 +129,38 @@ export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host:
         }
         return
       }
-      for (const url of roots) {
-        if (probe.signal.aborted) return
-        try {
-          const response = await fetch(`${url}/properties`, { signal: AbortSignal.any([probe.signal, AbortSignal.timeout(5000)]) })
-          if (!response.ok) continue
+      const { url } = survey
+      try {
+        if (!probe.signal.aborted) {
+          const signal = AbortSignal.any([probe.signal, AbortSignal.timeout(5000)])
+          const cache: RequestCache = entry.fresh && "reload" || "default"
+          if (survey.id === "chandra") {
+            // A covered tile tests real browser image access without fetching
+            // the mirror's large properties file or mistaking sparse 404s for failure.
+            const response = await fetch(`${url}/Norder11/Dir0/Npix221.png`, { signal, cache })
+            if (!response.ok) throw new Error("Chandra’s covered reference tile is unavailable.")
+            const image = await createImageBitmap(await response.blob())
+            const correctSize = image.width === 512 && image.height === 512
+            image.close()
+            if (!correctSize) throw new Error("Malformed Chandra reference tile.")
+            if (!probe.signal.aborted) entry.source = {
+              url,
+              metadata: {
+                name: survey.label, creatorDid: "ivo://cxc.harvard.edu/P/cda/hips/allsky/rgb", maxOrder: 11,
+                tileSize: 512, skyFraction: survey.fraction, cooFrame: "equatorial", imgFormat: "png",
+              },
+            }
+            return
+          }
+          const response = await fetch(`${url}/properties`, { signal, cache })
+          if (!response.ok) throw new Error(`Survey properties: ${response.status}`)
           const metadata = parseHiPSProperties(await response.text(), survey.label, survey.fraction)
           if (!probe.signal.aborted) entry.source = { url, metadata }
           return
-        } catch {
-          if (probe.signal.aborted) return
         }
+      } catch {
+        if (!probe.signal.aborted) entry.state = "unavailable"
       }
-      entry.state = "unavailable"
     }
     void load().finally(() => {
       delete entry.probe
@@ -129,16 +171,18 @@ export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host:
 
   function reconcile() {
     frame = 0
-    const desired = new Map(wanted.map(({ id, opacity }) => [id, opacity]))
+    const effective = effectiveLayers()
+    const desired = new Set(effective.map(({ id }) => id))
     for (const [id, entry] of entries) {
       if (desired.has(id)) continue
+      if (id === "dss2" && entry.state === "unavailable") continue
       entry.probe?.abort()
       if (entry.layer && entry.state === "loading") continue
       if (entry.layer && entry.state === "ready") viewer.removeImageLayer(entry.layer.layer)
       entries.delete(id)
     }
     const order: string[] = []
-    for (const { id, opacity } of wanted) {
+    for (const { id, opacity } of effective) {
       const survey = skySurveys.find(candidate => candidate.id === id)
       if (!survey) continue
       let entry = entries.get(id)
@@ -197,7 +241,7 @@ export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host:
     for (const [id, entry] of entries) {
       if (entry.layer !== event.detail.layer) continue
       entry.state = "ready"
-      if ((disposed || !wanted.some(layer => layer.id === id)) && entry.layer) {
+      if ((disposed || !effectiveLayers().some(layer => layer.id === id)) && entry.layer) {
         viewer.removeImageLayer(entry.layer.layer)
         entries.delete(id)
         if (disposed && [...entries.values()].every(candidate => candidate.state !== "loading")) events.abort()
@@ -221,12 +265,24 @@ export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host:
       listener(current)
       return () => { listeners.delete(listener) }
     },
+    subscribeBackdrop(listener: (status: SkyImageryBackdropStatus) => void) {
+      if (disposed) return () => {}
+      backdropListeners.add(listener)
+      listener(backdropStatus)
+      return () => { backdropListeners.delete(listener) }
+    },
+    retry(id: SkySurveyId) {
+      if (disposed || entries.get(id)?.state !== "unavailable" || !effectiveLayers().some(layer => layer.id === id)) return
+      entries.set(id, { state: "loading", fresh: true })
+      schedule()
+    },
     sampling() {
       let finest: HiPSMetadata | undefined
       let resolution = 0
-      for (const { id, opacity } of wanted) {
-        const source = entries.get(id)?.source
-        if (!source || opacity <= 0) continue
+      for (const { id, opacity } of effectiveLayers()) {
+        const entry = entries.get(id)
+        const source = entry?.source
+        if (!entry || !source || entry.state === "unavailable" || opacity <= 0) continue
         const metadata = source.metadata
         const scale = 2 ** metadata.maxOrder * metadata.tileSize
         if (scale > resolution) {
@@ -238,7 +294,7 @@ export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host:
     },
     dispose() {
       disposed = true
-      if (frame) cancelAnimationFrame(frame)
+      if (frame) frames.cancel(frame)
       wanted = []
       for (const [id, entry] of entries) {
         entry.probe?.abort()
@@ -249,6 +305,7 @@ export function imageryLayers(api: Pick<typeof A, "HiPS">, viewer: Aladin, host:
       if (entries.size === 0) events.abort()
       publish()
       listeners.clear()
+      backdropListeners.clear()
     },
   }
 }

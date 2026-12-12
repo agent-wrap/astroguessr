@@ -18,6 +18,18 @@ export const lightStackLimit = 4
 type Survey = typeof SurveyId.Type
 type Layer = typeof SurveyLayer.Type
 
+export function defaultSurvey(id: Survey): Layer {
+  return { id, enabled: false, opacity: id === "dss2" && 1 || 0.55 }
+}
+
+export function editSurvey(layers: readonly Layer[], id: Survey, change: (layer: Layer) => Layer): readonly Layer[] {
+  if (!layers.some(layer => layer.id === id)) return [...layers, change(defaultSurvey(id))]
+  return layers.map(layer => {
+    if (layer.id === id) return change(layer)
+    return layer
+  })
+}
+
 export const defaults: typeof OverlayPreferences.Type = {
   surveys: [{ id: "dss2", enabled: true, opacity: 1 }],
   layers: { stars: true, constellations: true, galaxies: false, simbad: false, grid: true },
@@ -91,7 +103,7 @@ export function bindSurveyReorder(root: HTMLElement, move: (id: Survey, index: n
   }, { signal })
   root.addEventListener("pointermove", event => {
     if (!drag || drag.pointer !== event.pointerId) return
-    const next = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-survey-row]")
+    const next = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-survey-index]")
     if (next === drop) return
     clearDrop()
     if (next instanceof HTMLElement && next !== drag.row) {

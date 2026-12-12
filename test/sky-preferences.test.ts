@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { activeSurveys, decodePreferences, defaults, moveSurvey, storagePreferences,
+import { activeSurveys, decodePreferences, defaults, editSurvey, moveSurvey, storagePreferences,
   type SurveyLayer } from "../src/sky-preferences.js"
 
 const stack: readonly typeof SurveyLayer.Type[] = [
@@ -8,6 +8,16 @@ const stack: readonly typeof SurveyLayer.Type[] = [
   { id: "2mass", enabled: false, opacity: 0.7 },
   { id: "fermi", enabled: true, opacity: 0.3 },
 ]
+
+test("an off survey remembers opacity without joining the stack, then enables in one edit", () => {
+  const edited = editSurvey(defaults.surveys, "chandra", layer => ({ ...layer, opacity: 0.37 }))
+  assert.deepEqual(activeSurveys(edited, null), defaults.surveys)
+  const enabled = editSurvey(edited, "chandra", layer => ({ ...layer, enabled: true }))
+  assert.deepEqual(activeSurveys(enabled, null), [...defaults.surveys, { id: "chandra", opacity: 0.37, enabled: true }])
+  assert.deepEqual(editSurvey(defaults.surveys, "galex", layer => ({ ...layer, enabled: true })).at(-1),
+    { id: "galex", opacity: 0.55, enabled: true })
+  assert.deepEqual(decodePreferences(JSON.stringify({ ...defaults, surveys: enabled })).surveys, enabled)
+})
 
 test("preferences validate order, ranges and uniqueness before applying", () => {
   const value = { ...defaults, projection: "SIN", gridOpacity: 0, surveys: stack }
