@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-catalog.mjs && vite build",
+    "build": "npm run lint && npm run typecheck && tsx scripts/check-catalog.ts && vite build",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.effect-ui.json && tsc",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@effect/ui": "file:vendor/effect-ui",
@@ -14,6 +16,11 @@
     "effect": "4.1.6"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.4",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.57.1",
     "vite": "7.3.8"
   }
 }

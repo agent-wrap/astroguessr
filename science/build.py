@@ -278,6 +278,11 @@ def process(item, directory):
     output = FRAMES / (opaque + ".webp")
     webp.save(output, quality=88, method=5)
     subprocess.run(["exiftool", "-q", "-all=", "-overwrite_original", output], check=True, timeout=20)
+    compact = image.copy()
+    compact.thumbnail((960, 960), Image.Resampling.LANCZOS)
+    compact_output = FRAMES / (opaque + "-960.webp")
+    compact.save(compact_output, quality=83, method=5)
+    subprocess.run(["exiftool", "-q", "-all=", "-overwrite_original", compact_output], check=True, timeout=20)
     image.thumbnail((850, 850), Image.Resampling.LANCZOS)
     if wcs is None:
         label = "No Gaia overlay: the coronagraph suppresses the host star."
@@ -297,6 +302,7 @@ def process(item, directory):
     if item.get("ned"):
         data["distanceSource"] = f"https://ned.ipac.caltech.edu/cgi-bin/nDistance?name={item['target'].replace(' ', '+')}"
     data.update(id=opaque, image=f"frames/{opaque}.webp", center=center_deg, footprint=footprint,
+                imageWidth=webp.width, compactWidth=compact.width,
                 fovDeg=fov, distanceLy=distance, uncertaintyLy=uncertainty, astrometry=method, constellation=center.get_constellation())
     print(f"{key}: {method}; {label}", flush=True)
     return data, proof, image, dss, label, crops

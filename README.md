@@ -8,6 +8,8 @@ image and distance sources.
 ```sh
 npm ci
 npm test
+npm run lint
+npm run typecheck
 npm run build
 npm run preview
 ```
@@ -25,6 +27,9 @@ GitHub Pages and its deployment workflow are intentionally not configured.
   landmark buttons also jump the dial.
 - **Field scale** zooms in to show the observation's angular dimensions around
   the reticle without revealing its location. The hints are optional.
+- **Start guided flight** opens the first-visit walkthrough. Use **Flight
+  guide** during an observation or **Replay flight guide** from the briefing
+  to replay it. The guide can be skipped without ending the round.
 
 The daily set changes at 00:00 UTC. Direction earns 5,000 points inside the
 footprint and decays with great-circle separation outside it. Distance earns
@@ -34,7 +39,7 @@ microwave background tick follows that convention.
 
 ## Science build
 
-The generated WebP images, IAU boundary table, audit evidence and round catalog
+The generated WebP images in two sizes, IAU boundary table, audit evidence and round catalog
 are checked in, so a web build does not depend on the archive services. The
 prebuild checks the independent target position and rejects WebP metadata chunks.
 The answers are intentionally not private: a static site delivers the
@@ -81,3 +86,9 @@ The user interface is built on the pinned, unmodified Effect UI runtime in
 [`vendor/effect-ui`](vendor/effect-ui/UPSTREAM.md). Sky navigation uses
 [Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) and
 [DSS2](https://alasky.cds.unistra.fr/DSS/DSSColor) from CDS.
+
+The production build runs strict TypeScript, ESLint and the science catalog
+gate. TypeScript generates declarations from the pinned upstream source in
+`.cache/effect-ui/` before checking the application. The app's lint rules ban
+type assertions, non-null assertions, explicit `any`, ternaries and inline
+lint configuration; the unmodified dependency is outside that lint boundary.

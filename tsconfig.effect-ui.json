@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noCheck": true,
+    "rootDir": "vendor/effect-ui/src",
+    "outDir": ".cache/effect-ui"
+  },
+  "files": ["vendor/effect-ui/src/index.ts", "vendor/effect-ui/src/html/index.ts"]
+}

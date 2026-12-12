@@ -23,7 +23,7 @@ import { separation } from './src/astro.js'
 import { readFileSync } from 'node:fs'
 console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map(([a,b]) => separation(a,b))))
 """
-result = subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(pairs),
+result = subprocess.run(["node", "--import", "tsx", "--input-type=module", "-e", js], input=json.dumps(pairs),
                         text=True, check=True, capture_output=True)
 error = float(np.max(np.abs(np.array(json.loads(result.stdout)) - left.separation(right).deg)) * 3600)
 assert error < 1, f"separation error exceeded 1 arcsec: {error}"
