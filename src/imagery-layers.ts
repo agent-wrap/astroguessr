@@ -111,6 +111,7 @@ export function imageryLayers(
       if (!disposed) {
         xmmCoverage = coverage
         applyCoverage()
+        schedule()
       }
     }).catch((error: unknown) => { console.error("Unexpected XMM coverage update failure", error) })
   }
@@ -128,7 +129,10 @@ export function imageryLayers(
 
   function publish() {
     const next: Partial<Record<SkySurveyId, LayerStatus>> = {}
-    for (const { id } of wanted) next[id] = entries.get(id)?.state ?? "loading"
+    for (const { id } of wanted) {
+      const status = entries.get(id)?.state ?? "loading"
+      next[id] = id === "xmm" && xmmCoverageLoading && status === "ready" && "loading" || status
+    }
     if (skySurveys.some(({ id }) => next[id] !== current[id])) {
       current = next
       for (const listener of listeners) listener(current)

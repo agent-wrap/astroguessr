@@ -978,6 +978,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     )
     const sourceNames = m.sources.join(" · ")
     const observation = m.mode === "Observation", preview = opposite(m.mode)
+    const selectedImagery = activeSurveys(m.overlays.surveys, m.soloSurvey)
+    const pendingSky = skySurveys.filter(({ id }) => m.imageryStatuses[id] === "loading"
+      && selectedImagery.some(layer => layer.id === id)).map(({ label }) => label)
+    if (m.backdropStatus === "loading" && !pendingSky.includes("DSS2 color")) pendingSky.push("DSS2 backdrop")
+    if (visibleLayers(m).simbad && m.catalogStatus === "loading") pendingSky.unshift("SIMBAD")
+    let skyStatus = ""
+    if (pendingSky.length) skyStatus = `Loading ${pendingSky[0]}${pendingSky.length > 1 && ` +${pendingSky.length - 1}` || ""}`
+    else if (m.detailStatus === "refining") skyStatus = "Refining sky imagery…"
+    else if (m.detailStatus === "resolution-limit") skyStatus = "Survey detail limit"
     const pipGuide = observation && guessing && m.tour === 1
     const pinSet = Option.isSome(m.pin), rangeSet = m.range.accepted
     const canLock = canAttemptLock(m)
@@ -1547,10 +1556,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             || journalList(entries)),
         ),
       ),
-      flight && !observation && m.atlas && m.detailStatus !== "idle" && h.div.class("atlas-refining")
-        .attrs({ role: "status", "data-detail": m.detailStatus }).children(
-          m.detailStatus === "refining" && h.i.attr("aria-hidden", "true"),
-          h.span.children(m.detailStatus === "refining" && "Refining sky imagery…" || "Survey detail limit")),
+      flight && !observation && h.div.class("atlas-refining")
+        .attrs({ role: "status", "aria-atomic": "true", "data-detail": m.detailStatus,
+          "data-sky-loading": yes(pendingSky.length > 0), title: pendingSky.join(", ") || undefined }).children(
+          skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
+          skyStatus && h.span.children(skyStatus)),
       flight && h.a.class("survey-credit").attrs({
         href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
       }).children("ALADIN LITE · MAP CREDITS"),

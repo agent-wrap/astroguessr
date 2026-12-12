@@ -411,7 +411,11 @@ kbd {
   background: #0b0d10;
   font: 10px/1.2 var(--mono);
   pointer-events: none;
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
 }
+.atlas-refining:empty { padding: 0; }
+.atlas-refining span { overflow: hidden; text-overflow: ellipsis; }
 .atlas-refining i { width: 15px; height: 1px; background: currentColor; animation: atlas-refine 1s ease-in-out infinite alternate; }
 @keyframes atlas-refine { from { opacity: .35; } to { opacity: 1; } }
 
@@ -1232,7 +1236,7 @@ kbd {
   .flight[data-mode="Guess"] .coordinate-ribbon { right: auto; left: var(--gutter); top: calc(var(--top) + 106px); }
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 151px); }
   .survey-drawer { max-height: min(56dvh, calc(100dvh - var(--top) - 156px)); }
-  .atlas-refining + .survey-credit { bottom: calc(var(--bottom) + var(--pip-height) + 8px); }
+  .atlas-refining:not(:empty) + .survey-credit { bottom: calc(var(--bottom) + var(--pip-height) + 8px); }
 }
 @media (max-width: 370px) {
   .flight[data-mode="Guess"] .utility { top: calc(var(--top) + 105px); }
