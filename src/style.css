@@ -1098,6 +1098,9 @@ kbd {
   .flight[data-phase="Review"] .result-console { width: min(340px, calc(100% - 2 * var(--gutter) - var(--pip) - 6px)); }
   .flight[data-phase="Review"][data-result-open="true"] .result-console,
   .flight[data-phase="Review"][data-mode="Observation"] .result-console { width: min(360px, calc(100% - 2 * var(--gutter))); max-height: 48dvh; }
+  .flight[data-phase="Review"][data-mode="Observation"] .result-console {
+    bottom: calc(var(--bottom) + var(--pip-height) + 8px);
+  }
   .flight[data-phase="Review"] .result-header h1 { font-size: 20px; }
   .flight[data-phase="Review"] .review-viewpoints .eu-btn { min-height: 40px; }
 }
