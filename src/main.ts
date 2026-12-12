@@ -50,6 +50,7 @@ const Model = Schema.Struct({
   result: Schema.NullOr(RoundResult), stats: FlightStats, history: Schema.Array(HistoryRound), pin: Schema.Option(Coordinate),
   sources: Schema.Array(TelescopeSource), availableSources: Schema.Array(TelescopeSource),
   range: Schema.Struct({ log: Schema.Number, accepted: Schema.Boolean }),
+  missingGuess: Schema.Struct({ pin: Schema.Boolean, range: Schema.Boolean }),
   hint: Schema.Number, hintsOpen: Schema.Boolean, galactic: Schema.Boolean,
   started: Schema.Number, now: Schema.Number, tour: Tour,
   science: Schema.Boolean,
@@ -142,7 +143,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   return flightCache.flight.round(index)
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 }
+  missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
@@ -157,6 +158,8 @@ const SkyFocus = Html.ref("sky", "div")
 const OpticFocus = Html.ref("optic", "div")
 const HintFocus = Html.ref("hint", "button")
 const RangeFocus = Html.ref("range", "input")
+const PinCenterFocus = Html.ref("pin-center", "button")
+const SetRangeFocus = Html.ref("set-range", "button")
 const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
 const PipFocus = Html.ref("pip", "button")
@@ -310,6 +313,9 @@ const requestArgs = (m: Model, action: typeof OnlineAction.Type, sources: typeof
 })
 const roomSubmitted = (m: Model) => !!m.room?.submittedPlayerIds.includes(m.room.selfId)
 const roomReady = (m: Model) => !!m.room?.readyPlayerIds.includes(m.room.selfId)
+const guessWaiting = (m: Model) => roomSubmitted(m) || m.pending === "lock"
+const canAttemptLock = (m: Model) => m.phase === "Guessing" && m.mode === "Guess" &&
+  m.atlas && m.photo === "Ready" && !guessWaiting(m) && !(m.room && m.pending)
 
 function frameSource(round: Observation, attempt = 0) {
   const source = `${BASE}${round.image}`
@@ -559,8 +565,8 @@ const tourCopy = {
   4: ["Explore projection", "Try another projection to see the sky drawn differently. Your pin stays put."],
   5: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
   6: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
-  7: ["Confirm a range", "Choose an estimate, then select Set range. You can accept the starting estimate without moving the slider."],
-  8: ["Lock both inputs", "Once the sky pin and range are set, lock coordinates to reveal the target and your score."],
+  7: ["Estimate distance from Earth", "Choose a distance, then select Set range to confirm it. You can also set the starting estimate without moving the slider."],
+  8: ["Lock both inputs", "Lock Coordinates needs your sky pin and a confirmed distance. If either is missing, it will point you to the control."],
 }
 const tourLast = 8
 const opposite = (mode: Model["mode"]) => {
@@ -807,9 +813,10 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const m = $.model
       if (m.phase !== "Guessing" || m.mode !== "Guess" || roomSubmitted(m) || m.pending === "lock") return m
       const command = syncAtlas.make({ point })
-      if (m.tour === 2 || m.tour === 3) return $.evolve({ pin: Option.some(point), tour: 4, inspector: "projection" })
+      const placed = { pin: Option.some(point), missingGuess: { ...m.missingGuess, pin: false } }
+      if (m.tour === 2 || m.tour === 3) return $.evolve({ ...placed, tour: 4, inspector: "projection" })
         .run(command, HtmlCommand.focus(GuideNext, done))
-      return $.evolve({ pin: Option.some(point) }).run(command)
+      return $.evolve(placed).run(command)
     },
     Range: ($, { value }) => {
       if ($.model.phase !== "Guessing" || roomSubmitted($.model) || $.model.pending === "lock") return $.model
@@ -819,8 +826,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const m = $.model
       if (m.phase !== "Guessing" || roomSubmitted(m) || m.pending === "lock") return m
       const range = { ...m.range, accepted: true }
-      if (m.tour === 7) return $.evolve({ range, tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
-      return $.evolve({ range })
+      const confirmed = { range, missingGuess: { ...m.missingGuess, range: false } }
+      if (m.tour === 7) return $.evolve({ ...confirmed, tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
+      return $.evolve(confirmed)
     },
     Frame: $ => {
       const galactic = !$.model.galactic
@@ -859,11 +867,17 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
     },
     Submit: $ => {
-      const m = $.model, round = current(m), guess = lockedGuess(m.pin, m.range), sources = selectedSources(m)
-      if (m.phase !== "Guessing" || !round || !m.atlas || !guess || m.photo !== "Ready" || Option.isNone(sources)) return m
+      const m = $.model, round = current(m), sources = selectedSources(m)
+      if (!canAttemptLock(m) || !round || Option.isNone(sources)) return m
+      const guess = lockedGuess(m.pin, m.range)
+      if (!guess) {
+        const missingGuess = { pin: Option.isNone(m.pin), range: !m.range.accepted }
+        const update = $.evolve({ missingGuess, inspector: null, cameraOpen: false, hintsOpen: false })
+        if (missingGuess.pin) return update.run(HtmlCommand.focus(PinCenterFocus, done))
+        return update.run(HtmlCommand.focus(SetRangeFocus, done))
+      }
       const knownGuess = { roundId: round.id, ...guess }
       if (m.room) {
-        if (m.pending || roomSubmitted(m)) return m
         return $.evolve({ pending: "lock", onlineError: "" }).run(net.make({ ...requestArgs(m, "lock", sources.value), guess: knownGuess }))
       }
       const result = { ...score(round, guess.pin, guess.lightYears), guessLy: guess.lightYears }
@@ -1116,8 +1130,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     const observation = m.mode === "Observation", preview = opposite(m.mode)
     const pipGuide = observation && guessing && m.tour === 1
     const pinSet = Option.isSome(m.pin), rangeSet = m.range.accepted
-    const waiting = roomSubmitted(m) || m.pending === "lock"
-    const canLock = pinSet && rangeSet && m.atlas && m.photo === "Ready" && !waiting
+    const waiting = guessWaiting(m)
+    const canLock = canAttemptLock(m)
+    const fieldStatus = (set: boolean, missing: boolean) => {
+      if (set) return "provided"
+      if (missing) return "missing"
+      return "pending"
+    }
     const button = (label: string, message: Message, cls = "", variant = "secondary") => h.button
       .class(`eu-btn ${cls}`).attrs({ type: "button", "data-variant": variant }).on("click", message).children(label)
     const toggle = (label: string, selected: boolean, message: Message) => h.button.class("eu-toggle").attrs({
@@ -1160,9 +1179,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       ...room.standings.map(player => h.li.children(h.strong.children(player.nickname),
         player.id === room.selfId && h.span.children("You"), h.output.children(number.format(player.score)))),
     )
-    const badge = (label: string, set: boolean) => {
+    const badge = (label: string, status: ReturnType<typeof fieldStatus>) => {
       let variant = "amber"
-      if (set) variant = "mint"
+      if (status === "provided") variant = "mint"
       return h.span.class("eu-badge status-badge").attr("data-variant", variant).children(label)
     }
     const sighting = (label: string, entry: { ra: string; dec: string; rangeLy: number }) => h.div.class("sighting").children(
@@ -1195,12 +1214,16 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     if (round && m.hint > 0) hintText = round.hint
     if (round && m.hint > 1) hintText = `${round.hint} Constellation: ${round.constellation}.`
     const pinned = Option.map(m.pin, sexagesimal)
-    let lockCopy = "Set a sky pin and range to lock"
-    if (pinSet) lockCopy = "Confirm a range to lock"
-    if (rangeSet) lockCopy = "Place a sky pin to lock"
-    if (pinSet && rangeSet) lockCopy = "Waiting for the atlas"
-    if (pinSet && rangeSet && m.photo !== "Ready") lockCopy = "Waiting for the observation image"
-    if (canLock) lockCopy = "Both measurements ready"
+    const pinState = fieldStatus(pinSet, m.missingGuess.pin), rangeState = fieldStatus(rangeSet, m.missingGuess.range)
+    let lockCopy = "Set a sky pin and distance to lock."
+    if (pinSet) lockCopy = "Confirm a distance to lock."
+    if (rangeSet) lockCopy = "Place a sky pin to lock."
+    if (pinSet && rangeSet) lockCopy = "Sky pin and distance ready."
+    if (m.missingGuess.pin && m.missingGuess.range) lockCopy = "Sky pin and distance are missing."
+    else if (m.missingGuess.pin) lockCopy = "Sky pin is missing."
+    else if (m.missingGuess.range) lockCopy = "Distance is missing."
+    if (!m.atlas) lockCopy = "Waiting for the atlas."
+    if (m.photo !== "Ready") lockCopy = "Waiting for the observation image."
     if (m.pending === "lock") lockCopy = "Sending your guess…"
     if (roomSubmitted(m)) lockCopy = "Guess locked. Waiting for other players."
     let next = "Next observation"
@@ -1547,44 +1570,57 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       ),
       guessing && !observation && h.section.class("lock-console instrument").attr("aria-labelledby", "lock-title").children(
         h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates"), h.span.children(`0${Number(pinSet) + Number(rangeSet)} / 02`)),
-        h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Pin and range controls" }).children(h.div.class("lock-stage").children(
+        h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Pin and range controls" }).children(
+        h.div.class("lock-stage").attrs({ "data-guess-field": "pin", "data-status": pinState }).children(
           h.span.class("stage-id").children("01"),
           h.div.class("stage-content").children(
-            h.div.class("stage-head").children(h.strong.children("Sky pin"), badge(pinSet && "Pinned" || "Not pinned", pinSet)),
+            h.div.class("stage-head").children(h.strong.children("Sky pin"), badge(pinSet && "Pinned" || m.missingGuess.pin && "Missing" || "Not pinned", pinState)),
             h.div.class("pin-entry").children(
               h.div.attrs({ id: "pin-status", role: "status" }).children(
                 Option.isSome(pinned) && h.div.class("pinned-coords").attr("aria-label", "Pinned coordinates").children(
                   h.span.children(h.b.children("RA"), pinned.value[0]),
                   h.span.children(h.b.children("Dec"), pinned.value[1]),
                 ),
-                !pinSet && h.span.children("Click or tap the sky to pin."),
+                !pinSet && h.span.children(m.missingGuess.pin && "Missing. Place a sky pin." || "Click or tap the sky to pin."),
               ),
-              button("Pin center", M.Camera({ action: "pinCenter" }), "pin-command").attrs({
-                "aria-describedby": "pin-status", disabled: present(!m.atlas || waiting),
-              }),
+              h.button.ref(PinCenterFocus).class("eu-btn pin-command").attrs({
+                type: "button", "data-variant": "secondary", "aria-describedby": "pin-status", disabled: present(!m.atlas || waiting),
+              }).on("click", M.Camera({ action: "pinCenter" })).children("Pin center"),
             ),
           ),
         ),
-        h.div.class("lock-stage range-stage").children(
+        h.div.class("lock-stage range-stage").attrs({ "data-guess-field": "range", "data-status": rangeState }).children(
           h.span.class("stage-id").children("02"),
           h.div.class("stage-content").children(
-            h.div.class("stage-head").children(h.label.attr("for", "range").children("Range estimate"), badge(rangeSet && "SET" || "REQUIRED", rangeSet)),
-            h.p.class("range-instruction").children(m.romanCrop
-              && "Estimate the range to the parent system. The crop sets your sky target, not a separate distance."
-              || "Estimate how far away this target is from Earth."),
-            h.div.class("range-entry").children(h.output.attr("for", "range").children(rangeReading),
-              h.button.class("eu-btn range-set").attrs({ type: "button", "aria-pressed": yes(rangeSet), "data-variant": rangeSet && "nominal" || "secondary" })
+            h.div.class("stage-head").children(h.label.attr("for", "range").children("Range estimate"),
+              badge(rangeSet && "Set" || m.missingGuess.range && "Missing" || "Not set", rangeState)),
+            h.p.class("range-instruction").attr("id", "range-instruction").children(m.romanCrop
+              && "Distance from Earth to the parent system, not the crop itself."
+              || "Distance from Earth to the target."),
+            h.div.class("range-entry").children(
+              h.output.attrs({ id: "range-preview", for: "range", "aria-live": "off" }).children(
+                h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(rangeReading)),
+              h.button.ref(SetRangeFocus).class("eu-btn range-set").attrs({
+                type: "button", "aria-pressed": yes(rangeSet), "data-variant": rangeSet && "nominal" || "secondary",
+                "aria-describedby": "range-preview range-confirm", disabled: present(waiting),
+              })
                 .on("click", M.SetRange()).children("Set range")),
+            h.p.class("range-confirm").attr("id", "range-confirm").children(
+              rangeSet && "Moving the slider unsets this estimate." ||
+                m.missingGuess.range && "Distance missing. Select Set range." || "Select Set range to use this value."),
             h.div.class("eu-slider").children(h.div.class("eu-slider-ctrl").children(
               h.div.class("eu-slider-track").attr("aria-hidden", "true").children(
                 h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
               id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001", disabled: present(waiting),
-                "aria-valuetext": rangeReading, "aria-describedby": m.tour === 7 && "guide-7" || undefined,
+                "aria-valuetext": rangeReading, "aria-describedby": "range-instruction range-confirm range-scale" + (m.tour === 7 && " guide-7" || ""),
               }).value(String(m.range.log)).on("input", ({ value }) => M.Range({ value: Number(value) })),
             )),
+            h.div.class("range-scale").attr("id", "range-scale").children(
+              h.span.children("Moon"), h.span.attr("style", `left:${100 * -minLog / (maxLog - minLog)}%`).children("1 ly"),
+              h.span.children("46.3B ly"), h.span.class("visually-hidden").children("Log scale. Equal steps multiply distance.")),
             h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
-              h.select.attrs({ "aria-label": "Range landmarks" }).on("change", ({ value }) => M.Range({ value: Number.parseFloat(value) })).children(
+              h.select.attrs({ "aria-label": "Range landmarks", disabled: present(waiting) }).on("change", ({ value }) => M.Range({ value: Number.parseFloat(value) })).children(
                 h.option.attrs({ value: "", disabled: "", selected: "" }).children("Jump to landmark…"),
                 ...landmarks.map(([name, distance]) => h.option.attr("value", String(Math.log10(distance))).children(`${name} · ${formatDistance(distance)}`)),
               )),
@@ -1595,7 +1631,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         )),
         h.div.class("lock-commit").children(h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
           h.button.ref(LockFocus).class("eu-btn commit").attrs({
-            type: "button", "data-variant": "primary", "aria-disabled": yes(!canLock), "aria-describedby": "lock-status",
+            type: "button", "data-variant": "primary", disabled: present(!canLock), "aria-describedby": "lock-status",
           }).on("click", M.Submit()).children(waiting && "Guess locked" || "Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
         ),
         tip(7), tip(8),
@@ -1609,9 +1645,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         ),
         h.div.class("result-copy").attrs({ id: "round-result-details", tabindex: "0", role: "region", "aria-label": "Result details" }).children(
           comparison && h.div.class("result-comparison").children(
-            h.div.class("sighting-grid").children(sighting("Your pin", comparison.guess), sighting(m.romanCrop && "Crop center · parent range" || "Target", comparison.target)),
+            h.div.class("sighting-grid").children(sighting("Your guess", comparison.guess), sighting(m.romanCrop && "Crop center · parent distance" || "Target", comparison.target)),
             h.p.class("result-misses").children(h.strong.children("Angular miss: "), comparison.angularMiss),
-            h.p.class("result-misses").children(h.strong.children("Range miss: "),
+            h.p.class("result-misses").children(h.strong.children("Distance miss: "),
               comparison.rangeDeltaLy && `${lightYears(Math.abs(comparison.rangeDeltaLy))} ` || "",
               comparison.rangeDeltaLy > 0 && "farther than target" || comparison.rangeDeltaLy < 0 && "nearer than target" || "Exact match"),
             h.details.class("result-diagram").children(h.summary.children("Compare sightlines"),
