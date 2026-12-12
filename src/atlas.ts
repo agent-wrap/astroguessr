@@ -2,6 +2,7 @@ import A from "aladin-lite"
 import { Schema } from "effect"
 import { dot, offset, vector } from "./astro.js"
 import { type Point, type Observation } from "./catalog.js"
+import { dssSurvey } from "./survey.js"
 
 const Vector = Schema.Tuple([Schema.Number, Schema.Number, Schema.Number])
 const Boundaries = Schema.Struct({
@@ -13,7 +14,7 @@ const decode = Schema.decodeUnknownSync(Boundaries)
 
 export type Atlas = Awaited<ReturnType<typeof startAtlas>>
 
-export async function startAtlas(host: HTMLElement, onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void) {
+export async function prepareAtlas() {
   const [boundary] = await Promise.all([
     fetch(`${import.meta.env.BASE_URL}boundaries.json`).then(async response => {
       if (!response.ok) throw new Error("Constellation boundary table could not load.")
@@ -21,8 +22,12 @@ export async function startAtlas(host: HTMLElement, onCursor: (point: Point, con
     }),
     A.init,
   ])
+  return boundary
+}
+
+export function startAtlas(host: HTMLElement, boundary: Awaited<ReturnType<typeof prepareAtlas>>, onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void) {
   const viewer = A.aladin(host, {
-    survey: "https://alasky.cds.unistra.fr/DSS/DSSColor",
+    survey: dssSurvey,
     target: "0 +0", fov: 300, projection: "AIT", cooFrame: "ICRS",
     showCooGrid: true, showReticle: false, showCooLocation: false, showProjectionControl: false,
     gridOptions: { color: "#aec4cf", thickness: 1, opacity: 0.26, showLabels: false },
@@ -37,8 +42,9 @@ export async function startAtlas(host: HTMLElement, onCursor: (point: Point, con
   let round: Observation | undefined
   let pin: Point | undefined
   let revealed = false
-  let cursorFrame = 0
-  let fieldFrame = 0
+  let frame = 0
+  let fieldDirty = false
+  let cursorDirty = false
   let lastCursor: Point = [0, 0]
 
   function center(): Point {
@@ -61,15 +67,11 @@ export async function startAtlas(host: HTMLElement, onCursor: (point: Point, con
   function readCursor(ra: number, dec: number) {
     if (!Number.isFinite(ra) || !Number.isFinite(dec)) return
     lastCursor = [ra, dec]
-    if (cursorFrame) return
-    cursorFrame = requestAnimationFrame(() => {
-      cursorFrame = 0
-      onCursor(lastCursor, identify(lastCursor))
-    })
+    cursorDirty = true
+    scheduleFrame()
   }
 
   function drawField() {
-    fieldFrame = 0
     if (!round || revealed) return
     const [width, height] = round.fovDeg
     const w = width / 2, h = height / 2
@@ -79,7 +81,24 @@ export async function startAtlas(host: HTMLElement, onCursor: (point: Point, con
   }
 
   function scheduleField() {
-    if (!fieldFrame && !revealed) fieldFrame = requestAnimationFrame(drawField)
+    if (revealed) return
+    fieldDirty = true
+    scheduleFrame()
+  }
+
+  function scheduleFrame() {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      if (cursorDirty) {
+        cursorDirty = false
+        onCursor(lastCursor, identify(lastCursor))
+      }
+      if (fieldDirty) {
+        fieldDirty = false
+        drawField()
+      }
+    })
   }
 
   function reset() {
@@ -130,11 +149,14 @@ export async function startAtlas(host: HTMLElement, onCursor: (point: Point, con
   return {
     zoom, reset, target,
     round(value: Observation) {
+      const first = round === undefined
       round = value
       revealed = false
       pin = undefined
-      for (const layer of layers) layer.removeAll()
-      reset()
+      if (!first) {
+        for (const layer of layers) layer.removeAll()
+        reset()
+      }
       scheduleField()
     },
     place(point: Point) {

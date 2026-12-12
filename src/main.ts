@@ -4,6 +4,7 @@ import { Effect, Layer, Match, Option, Result, Schema, Stream } from "effect"
 import { type Atlas } from "./atlas.js"
 import { dailyRounds, formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal } from "./astro.js"
 import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
+import { prefetchSurvey } from "./survey.js"
 import "./style.css"
 
 const Phase = Schema.Literals(["Loading", "Briefing", "Guessing", "Reveal", "Summary", "Error"])
@@ -22,7 +23,7 @@ type Model = typeof Model.Type
 type Step = typeof TourStep.Type
 const M = UiSchema.TaggedEnum({
   Loaded: { rounds: Catalog }, Failed: { error: Schema.String }, AtlasReady: {}, Done: {},
-  Begin: {}, Next: {}, Hint: {}, Submit: {}, Tick: {}, TourStart: {}, TourNext: {}, TourEnd: {},
+  Begin: {}, Next: {}, Hint: {}, Submit: {}, Tick: {}, TourStart: {}, TourNext: {}, TourEnd: {}, WarmAtlas: {},
   Frame: { galactic: Schema.Boolean }, Pin: { point: Coordinate }, Distance: { value: Schema.Number },
   Zoom: { scale: Schema.Number },
   Nav: { action: Schema.Literals(["target", "guess", "field", "reset"]) },
@@ -110,12 +111,37 @@ const load = Command.make("Load", {}, () => Effect.promise(async () => {
     return M.Failed({ error: "The observation catalog could not load. Reload to try again." })
   }
 }))
+async function prepareSky() {
+  const { startAtlas, prepareAtlas } = await import("./atlas.js")
+  return { startAtlas, boundary: await prepareAtlas() }
+}
+let preparation: ReturnType<typeof prepareSky> | undefined
+function warmSky() {
+  prefetchSurvey()
+  preparation ??= prepareSky().catch((error: unknown) => {
+    preparation = undefined
+    throw error
+  })
+  return preparation
+}
+const warmInBackground = () => { void warmSky().catch(() => {}) }
+const warmAfterPaint = Command.make("WarmAfterPaint", {}, () => Effect.sync(() => {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (typeof window.requestIdleCallback === "function") requestIdleCallback(warmInBackground, { timeout: 1000 })
+    else setTimeout(warmInBackground, 0)
+  }))
+  return M.Done()
+}))
+const warmOnIntent = Command.make("WarmOnIntent", {}, () => Effect.sync(() => {
+  warmInBackground()
+  return M.Done()
+}))
 const boot = Command.make("Boot", { args: { round: Round } }, ({ round }) => Effect.promise(async () => {
   try {
     const host = document.getElementById("atlas")
     if (!host) throw new Error("No atlas host")
-    const { startAtlas } = await import("./atlas.js")
-    atlas = await startAtlas(host, readout, point => atlasEvents.dispatchEvent(new CustomEvent("pin", { detail: point })))
+    const { startAtlas, boundary } = await warmSky()
+    atlas = startAtlas(host, boundary, readout, point => atlasEvents.dispatchEvent(new CustomEvent("pin", { detail: point })))
     atlas.round(round)
     return M.AtlasReady()
   } catch {
@@ -172,7 +198,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     results: [], galactic: false, started: 0, now: 0, tour: 0, seen: hasSeenTour(),
   }).run(load.make()),
   update: {
-    Loaded: ($, { rounds }) => $.evolve({ phase: "Briefing", rounds }),
+    Loaded: ($, { rounds }) => $.evolve({ phase: "Briefing", rounds }).run(warmAfterPaint.make()),
+    WarmAtlas: $ => $.run(warmOnIntent.make()),
     Failed: ($, { error }) => $.evolve({ phase: "Error", error, tour: 0 }),
     AtlasReady: $ => $.evolve({ atlas: true }),
     Done: $ => $.model,
@@ -278,6 +305,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     const inFlight = m.phase === "Guessing" || m.phase === "Reveal"
     const reveal = m.phase === "Reveal"
     const button = (label: string, msg: Message, cls = "") => h.button.class(cls).attr("type", "button").on("click", msg).children(label)
+    const startButton = (label: string, msg: Message, cls = "") => h.button.class(cls).attr("type", "button")
+      .on("pointerenter", M.WarmAtlas()).on("focus", M.WarmAtlas()).on("click", msg).children(label)
     const metric = (label: string, value: string) => h.div.class("metric").children(h.span.children(label), h.strong.children(value))
     const heading = (id: string, label: string, units: string) => h.div.class("panel-heading").children(
       h.span.class("index").children(id), h.h2.children(label), h.span.class("panel-end").children(units))
@@ -350,10 +379,10 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             h.p.class("eyebrow").children("FLIGHT OPERATIONS / 01"),
             h.h1.children(briefTitle), h.p.children(briefCopy),
             m.phase === "Briefing" && h.div.class("brief-actions").children(
-              !m.seen && button("Start guided flight", M.TourStart(), "primary"),
-              !m.seen && button("Skip tour and begin", M.Begin()),
-              m.seen && button("Begin daily flight", M.Begin(), "primary"),
-              m.seen && button("Replay flight guide", M.TourStart(), "subtle"),
+              !m.seen && startButton("Start guided flight", M.TourStart(), "primary"),
+              !m.seen && startButton("Skip tour and begin", M.Begin()),
+              m.seen && startButton("Begin daily flight", M.Begin(), "primary"),
+              m.seen && startButton("Replay flight guide", M.TourStart(), "subtle"),
             ),
             h.dl.class("brief-meta").children(h.dt.children("Observations"), h.dd.children("05"),
               h.dt.children("Maximum score"), h.dd.children("50,000 pts"), h.dt.children("Next rotation"), h.dd.children("00:00 UTC")),
