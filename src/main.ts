@@ -5,15 +5,18 @@ import { type Atlas, type SkyMotion, type SkyOcclusion } from "./atlas.js"
 import { flightRounds, formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal } from "./astro.js"
 import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
 import { initialRange, lockedGuess, reviseRange } from "./lock.js"
+import { MosaicGame } from "./mosaic-game.js"
 import { bindMotionControls } from "./motion-controls.js"
-import { bindMusic, MusicState } from "./music.js"
+import { bindMusic, musicControl, MusicState } from "./music.js"
 import { createOnlineClient, Guess, Leaderboard, OnlineError, RoomCredentials, RoomState } from "./online.js"
 import { mountOptics, opticZoomStep } from "./optics.js"
+import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { difficulties } from "./sky-difficulty.js"
 import { type mountSkyLabels } from "./sky-labels.js"
 import { prefetchSurvey } from "./survey.js"
 import "../vendor/eva-modern/primitives.css"
 import "./style.css"
+import "./mosaic.css"
 
 const Mode = Schema.Literals(["Observation", "Guess"])
 const Difficulty = Schema.Literals(difficulties)
@@ -42,6 +45,7 @@ const Model = Schema.Struct({
   pending: Schema.NullOr(OnlineAction), onlineError: Schema.String, pollError: Schema.String, savedScore: Schema.Boolean,
   guesses: Schema.Array(Guess),
   music: MusicState,
+  mosaic: Schema.Boolean,
 })
 type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
@@ -55,6 +59,7 @@ const M = UiSchema.TaggedEnum({
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
+  OpenMosaic: {}, CloseMosaic: {},
   Online: { panel: OnlinePanel }, ScoreMode: { difficulty: Difficulty },
   Nickname: { value: Schema.String }, RoomCode: { value: Schema.String }, Net: { action: OnlineAction }, LeaveRoom: {},
   RoomReceived: { epoch: Schema.Number, poll: Schema.Boolean, credentials: RoomCredentials, room: RoomState },
@@ -67,6 +72,14 @@ const tourKey = "astra-tour-pip"
 const roomKey = "astra-room"
 const client = createOnlineClient(import.meta.env["VITE_ASTRAGUESSR_API_ORIGIN"] ?? "")
 const number = new Intl.NumberFormat("en-US")
+const distanceNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 })
+function lightYears(ly: number) {
+  if (ly >= 1e9) return `${distanceNumber.format(ly / 1e9)} billion light-years`
+  if (ly >= 1e6) return `${distanceNumber.format(ly / 1e6)} million light-years`
+  if (ly > 0 && ly < 0.001) return `${Number(ly.toPrecision(3)).toExponential()} light-years`
+  if (ly === 1) return "1 light-year"
+  return `${distanceNumber.format(ly)} light-years`
+}
 const zero = (n: number) => String(n).padStart(2, "0")
 function yes(value: boolean): "true" | "false" {
   if (value) return "true"
@@ -383,7 +396,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     rounds: [], index: 0, results: {}, galactic: false, tour: 0, difficulty: "Medium", seed: "",
     layers: initialLayers, layersOpen: false, expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     online: "Closed", scoreMode: "Medium", scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
-    netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, guesses: [], music: "Off",
+    netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, guesses: [], music: "Off", mosaic: false,
   }).run(load.make()),
   update: {
     Loaded: ($, { rounds, seed }) => {
@@ -454,6 +467,11 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     Done: $ => $.model,
     MusicChanged: ($, { state }) => $.evolve({ music: state }),
+    OpenMosaic: $ => {
+      if ($.model.phase !== "Select" || $.model.online !== "Closed") return $.model
+      return $.evolve({ mosaic: true }).run(stopMotion.make())
+    },
+    CloseMosaic: $ => $.evolve({ mosaic: false }).run(HtmlCommand.focus(SelectFocus, done)),
     Mode: ($, { mode }) => {
       if (!isFlight($.model) || mode === $.model.mode) return $.model
       const update = $.evolve({ mode, layersOpen: false })
@@ -697,7 +715,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       }),
       Stream.map(point => M.Pin({ point })),
     )),
-    Subscription.make("shortcuts", Stream.fromEventListener<KeyboardEvent>(window, "keydown").pipe(
+    !model.mosaic && Subscription.make("shortcuts", Stream.fromEventListener<KeyboardEvent>(window, "keydown").pipe(
       Stream.filter(event => {
         if (event.key === "Escape") return true
         const target = event.target
@@ -724,6 +742,11 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
   ],
   view: (h, m) => {
     const round = current(m), result = round && m.results[round.id]
+    const comparison = m.phase === "Reveal" && round && result && Option.isSome(m.pin) && compareReveal({
+      guess: { point: m.pin.value, rangeLy: result.guessLy },
+      target: { point: round.center, rangeLy: round.distanceLy },
+      angleDeg: result.angle, skyPoints: result.direction, rangePoints: result.distance,
+    })
     const flight = isFlight(m), reveal = m.phase === "Reveal", guessing = m.phase === "Guessing"
     const observation = m.mode === "Observation", preview = opposite(m.mode)
     const pipGuide = observation && guessing && m.tour === 1
@@ -737,21 +760,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     }).on("click", message).children(label)
     const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
-    const musicActive = m.music === "Playing"
-    const musicPending = m.music === "Starting"
-    const musicFailed = m.music === "Unavailable"
-    let musicTitle = "Play ambient music"
-    if (musicActive) musicTitle = "Mute ambient music"
-    if (musicPending) musicTitle = "Cancel music playback"
-    if (musicFailed) musicTitle = "Music unavailable. Select to retry."
-    const musicControl = (hud: boolean) => h.div.class("music-control").children(
-      h.button.class(`eu-btn music-toggle ${hud && "utility-button" || ""}`).attrs({
-        type: "button", "data-music-toggle": "", "aria-label": "Ambient music", "aria-pressed": yes(musicActive),
-        "aria-busy": yes(musicPending), title: musicTitle,
-      }).children(h.span.class("music-symbol").attr("aria-hidden", "true").children(musicFailed && "♪!" || "♪"),
-        !hud && h.span.children("Music ", musicActive && "on" || musicPending && "loading" || "off")),
-      h.span.class("music-feedback").attr("role", "status").children(musicFailed && "Music could not play. Try again."),
-    )
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
     const identity = () => h.img.class("identity-lockup").attrs({
@@ -772,6 +780,12 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       if (set) variant = "mint"
       return h.span.class("eu-badge status-badge").attr("data-variant", variant).children(label)
     }
+    const sighting = (label: string, entry: { ra: string; dec: string; rangeLy: number }) => h.div.class("sighting").children(
+      h.h2.children(label),
+      h.div.children(h.span.children("RA"), h.strong.children(entry.ra)),
+      h.div.children(h.span.children("Dec"), h.strong.children(entry.dec)),
+      h.div.class("sighting-range").children(h.span.children("From Earth"), h.strong.children(lightYears(entry.rangeLy))),
+    )
     const tip = (step: Step) => {
       if (m.tour !== step || !guessing) return null
       const [title, copy] = tourCopy[step]
@@ -819,15 +833,14 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     if (m.photo === "Error") photoLabel = "Exposure could not load"
     let fieldScale = ""
     if (round) fieldScale = `${(round.fovDeg[0] * 60).toPrecision(3)}′ × ${(round.fovDeg[1] * 60).toPrecision(3)}′`
-    let angle = ""
-    if (result) angle = `${Number(result.angle.toPrecision(4))}°`
+    const rangeReading = lightYears(10 ** m.range.log)
     let nextHint = "Read first hint"
     if (m.hint > 0) nextHint = "Read second hint"
 
-    return h.main.class("eu-shell flight").attrs({
+    const skyGame = h.main.class("eu-shell flight").attrs({
       "data-theme": "modern", "data-fui": "", "data-mode": m.mode, "data-phase": m.phase,
       "data-expanded": yes(m.expanded), "data-photo": m.photo,
-      "data-pip-guide": yes(pipGuide),
+      "data-pip-guide": yes(pipGuide), hidden: present(m.mosaic),
     }).children(
       h.div.class("view optical").attr("data-primary", yes(observation)).children(
         h.div.ref(OpticFocus).class("optic-port").attrs({
@@ -899,7 +912,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         button("Fill", M.Fit({ fill: true }), "fit-control").attrs({ "aria-label": "Fill screen", title: "Fill screen", disabled: present(m.photo !== "Ready") }),
       ),
       flight && h.div.class("utility").children(
-        musicControl(true),
+        musicControl(h, m.music, true),
         guessing && !observation && h.button.class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.layersOpen), "aria-controls": "layer-drawer",
         }).on("click", M.ToggleLayers()).children("Layers"),
@@ -984,10 +997,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             )),
           ),
           h.p.class("launch-detail").children(difficultyCopy[m.difficulty][1], " You can navigate anywhere in every mode."),
-          button(`Start ${m.difficulty} flight`, M.Start(), "launch-start", "primary"),
+          h.div.class("launch-play").children(
+            button(`Start ${m.difficulty} flight`, M.Start(), "launch-start", "primary"),
+            button("Play Roman Mosaic", M.OpenMosaic(), "mosaic-launch"),
+          ),
           h.div.class("launch-secondary").children(button("High scores", M.Online({ panel: "Scores" })),
             button("Multiplayer", M.Online({ panel: "Rooms" }))),
-          h.div.class("launch-audio").children(musicControl(false),
+          h.div.class("launch-audio").children(musicControl(h, m.music, false),
             h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer",
               title: "Hymn To The Dawn by Scott Buckley · CC BY 4.0" }).children("Music credits ↗")),
         ),
@@ -1065,7 +1081,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           h.span.class("stage-id").children("02"),
           h.div.class("stage-content").children(
             h.div.class("stage-head").children(h.label.attr("for", "range").children("Range estimate"), badge(rangeSet && "SET" || "REQUIRED", rangeSet)),
-            h.div.class("range-entry").children(h.output.attr("for", "range").children(formatDistance(10 ** m.range.log)),
+            h.p.class("range-instruction").children("Estimate how far away this target is from Earth."),
+            h.div.class("range-entry").children(h.output.attr("for", "range").children(rangeReading),
               h.button.class("eu-btn range-set").attrs({ type: "button", "aria-pressed": yes(rangeSet), "data-variant": rangeSet && "nominal" || "secondary" })
                 .on("click", M.SetRange()).children("Set range")),
             h.div.class("eu-slider").children(h.div.class("eu-slider-ctrl").children(
@@ -1073,7 +1090,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
                 h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
               id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001", disabled: present(waiting),
-                "aria-valuetext": formatDistance(10 ** m.range.log), "aria-describedby": m.tour === 4 && "guide-4" || undefined,
+                "aria-valuetext": rangeReading, "aria-describedby": m.tour === 4 && "guide-4" || undefined,
               }).value(String(m.range.log)).on("input", ({ value }) => M.Range({ value: Number(value) })),
             )),
             h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
@@ -1081,6 +1098,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
                 h.option.attrs({ value: "", disabled: "", selected: "" }).children("Jump to landmark…"),
                 ...landmarks.map(([name, distance]) => h.option.attr("value", String(Math.log10(distance))).children(`${name} · ${formatDistance(distance)}`)),
               )),
+            h.details.class("range-help").children(h.summary.children("Scale & examples"),
+              h.p.class("instrument").children("The slider multiplies distance as you move right. Each equal step is a bigger jump in light-years. ",
+                "Proxima Centauri is about 4.25 light-years away; the center of our galaxy is about 26,700, and Andromeda is about 2.54 million.")),
             tip(4),
           ),
         ),
@@ -1095,12 +1115,16 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.class("result-copy").children(
           h.span.class("channel").children("TARGET VERIFIED"),
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
-          result && h.div.class("result-measures").children(
-            h.div.children(h.span.children("ANGULAR MISS"), h.strong.children(angle)),
-            h.div.children(h.span.children("ACTUAL RANGE"), h.strong.children(formatDistance(round.distanceLy))),
-            h.div.children(h.span.children("ROUND SCORE"), h.strong.children(number.format(result.direction + result.distance))),
+          comparison && h.div.class("result-comparison").children(
+            h.p.class("result-points").children(`Points: ${comparison.points}`),
+            h.div.class("sighting-grid").children(sighting("Your pin", comparison.guess), sighting("Target", comparison.target)),
+            h.p.class("result-misses").children(h.strong.children("Angular miss: "), comparison.angularMiss),
+            h.p.class("result-misses").children(h.strong.children("Range miss: "),
+              comparison.rangeDeltaLy && `${lightYears(Math.abs(comparison.rangeDeltaLy))} ` || "",
+              comparison.rangeDeltaLy > 0 && "farther than target" || comparison.rangeDeltaLy < 0 && "nearer than target" || "Exact match"),
+            h.details.class("result-diagram").children(h.summary.children("Compare sightlines"),
+              renderRangeDiagram(h, comparison), h.p.children(comparison.rangeFactor, ". ", comparison.rangeExplanation)),
           ),
-          result && h.p.class("result-breakdown").children(`Sky ${number.format(result.direction)} / 5,000 · Range ${number.format(result.distance)} / 5,000`),
           result?.within && h.span.class("within").children("Inside the footprint"),
           !result && h.p.class("result-breakdown").children("No guess was recorded for you this round."),
           m.room && standings(m.room),
@@ -1140,6 +1164,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
       }).children("DSS2 · CDS ALADIN LITE"),
     )
+    return h.div.children(skyGame, m.mosaic && MosaicGame(h, { props: { music: m.music }, onEmit: () => M.CloseMosaic() }))
   },
 })
 

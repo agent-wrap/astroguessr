@@ -1,8 +1,25 @@
+import type { Html } from "@effect/ui/html"
 import { Schema } from "effect"
 
 export const MusicState = Schema.Literals(["Off", "Starting", "Playing", "Unavailable"])
 type State = typeof MusicState.Type
 const key = "astra-music"
+
+export function musicControl<Msg>(h: Html.H<Msg>, state: State, compact: boolean) {
+  const active = state === "Playing", pending = state === "Starting", failed = state === "Unavailable"
+  let title = "Play ambient music"
+  if (active) title = "Mute ambient music"
+  if (pending) title = "Cancel music playback"
+  if (failed) title = "Music unavailable. Select to retry."
+  return h.div.class("music-control").children(
+    h.button.class(`eu-btn music-toggle ${compact && "utility-button" || ""}`).attrs({
+      type: "button", "data-music-toggle": "", "aria-label": "Ambient music", "aria-pressed": active && "true" || "false",
+      "aria-busy": pending && "true" || "false", title,
+    }).children(h.span.class("music-symbol").attr("aria-hidden", "true").children(failed && "♪!" || "♪"),
+      !compact && h.span.children("Music ", active && "on" || pending && "loading" || "off")),
+    h.span.class("music-feedback").attr("role", "status").children(failed && "Music could not play. Try again."),
+  )
+}
 
 function storedPreference() {
   try {

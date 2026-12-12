@@ -43,10 +43,12 @@ GitHub Pages and its deployment workflow are intentionally not configured.
   (or `Enter` or `Space` with the atlas focused) pins the center. Lock
   Coordinates shows the pinned RA and Dec separately from live coordinates.
 - **Field** zooms to the observation's angular scale without revealing its location.
-- Change the range using the slider, its arrow keys, or a landmark. Select
-  **Set range** to confirm it, even if you want the starting value. Editing a
-  confirmed range requires confirmation again. **Lock Coordinates** needs both
-  a sky pin and a confirmed range.
+- Estimate the target's distance from Earth in light-years. Equal moves on
+  the slider multiply the distance; use **Scale & examples** or pick a range
+  landmark for a starting point. **Set range** confirms the estimate.
+  Editing it requires confirmation again. **Lock Coordinates** needs both
+  a sky pin and a confirmed range. The result compares the pinned and target
+  coordinates, distances, errors and points in both views.
 - **Hints** gives up to two optional clues. The five-step guide opens on the
   first visit and points to the **Guess** preview. Select **Guide** to replay
   it or press `Escape` to skip it.
@@ -59,6 +61,18 @@ footprint and decays with great-circle separation outside it. Distance earns
 up to 5,000 points based on absolute log-ratio error. For redshift-based
 distances the catalog uses the Planck18 comoving convention; the cosmic
 microwave background tick follows that convention.
+
+## Roman Mosaic
+
+Choose **Play Roman Mosaic** to find a close-up on a published Roman Space
+Telescope simulation of the Large Magellanic Cloud or the Galactic Center.
+Only the selected board's image is downloaded. The clue and zoomable board
+use the exact same image. Click or tap the matching spot, or use **Pin center**,
+then **Lock pin**. A pin inside the crop earns all 5,000 points; the result
+shows the miss in source-image pixels from the crop center. Select **Next crop**
+to continue, **New run** to reshuffle on that board, or **Change board** to
+switch. Mosaic is a static solo mode with no range estimate or online scores.
+Image credits and source links appear both when selecting a board and in play.
 
 ## Optional online play
 

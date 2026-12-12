@@ -1,0 +1,135 @@
+import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
+import test from "node:test"
+import { decodeMosaicBoards, type MosaicRound, sampleMosaicRound, scoreMosaic } from "../src/mosaic"
+
+const url = new URL("../public/mosaics/boards.json", import.meta.url)
+const text = await readFile(url, "utf8")
+const boards = decodeMosaicBoards(JSON.parse(text))
+
+test("version, unique board IDs and the packaged crop geometry are checked", () => {
+  assert.throws(() => decodeMosaicBoards({ version: 2, boards }))
+  const [first, ...rest] = boards
+  assert.ok(first)
+  assert.throws(() => decodeMosaicBoards({ version: 1, boards: [first, first] }))
+  assert.throws(() => decodeMosaicBoards({
+    version: 1, boards: [{ ...first, imagePath: "../escape.webp" }, ...rest],
+  }))
+  assert.throws(() => decodeMosaicBoards({
+    version: 1, boards: [{ ...first, crops: [[first.width, 0, 400, 300], ...first.crops.slice(1)] }, ...rest],
+  }))
+  assert.throws(() => decodeMosaicBoards({
+    version: 1, boards: [{ ...first, crops: first.crops.concat(first.crops.slice(0, 1)) }, ...rest],
+  }))
+})
+
+test("manifest and each independently loadable WebP stay within the asset budget", async () => {
+  assert.ok(Buffer.byteLength(text) < 12 * 1024)
+  for (const board of boards) {
+    const file = await readFile(new URL(`../public/${board.imagePath}`, import.meta.url))
+    assert.ok(file.length < 5 * 1024 ** 2)
+    assert.equal(file.toString("ascii", 8, 12), "WEBP")
+    assert.equal(file.toString("ascii", 12, 16), "VP8 ")
+    assert.equal(file.readUInt16LE(26) & 0x3fff, board.width)
+    assert.equal(file.readUInt16LE(28) & 0x3fff, board.height)
+  }
+})
+
+test("seeds span the photographed field and sample without replacement through each cycle", () => {
+  for (const board of boards) {
+    const n = board.crops.length
+    const sample = (seed: string, i: number) => sampleMosaicRound(board, seed, i)
+    for (const seed of ["roman", "other-seed", "✨", ""]) {
+      const rounds = Array.from({ length: n * 3 }, (_, i) => sample(seed, i))
+      assert.deepEqual(sample(seed, n + 3), rounds[n + 3])
+      for (let cycle = 0; cycle < 3; cycle++) {
+        const slice = rounds.slice(cycle * n, (cycle + 1) * n)
+        assert.equal(new Set(slice.map(r => r.id)).size, n)
+        assert.ok(new Set(slice.map(r => r.crop.width)).size >= 3)
+        assert.ok(slice.some(r => r.center[0] < .3))
+        assert.ok(slice.some(r => r.center[0] > .7))
+        assert.ok(slice.some(r => r.center[1] < .3))
+        assert.ok(slice.some(r => r.center[1] > .7))
+        if (cycle > 0) assert.notEqual(rounds[cycle * n - 1]?.id, slice[0]?.id)
+      }
+    }
+    assert.ok(new Set(Array.from({ length: 32 }, (_, i) => sample(`run-${i}`, 0).id)).size >= 20)
+    assert.throws(() => sample("seed", -1), RangeError)
+    assert.throws(() => sample("seed", 1.5), RangeError)
+  }
+})
+
+test("exact image-pixel bounds map to the hit area, with isotropic pixel misses", () => {
+  for (const board of boards) {
+    const round = sampleMosaicRound(board, "geometry-check", 7)
+    const { x, y, width, height } = round.crop
+    const cx = x + width / 2
+    const cy = y + height / 2
+    const score = (px: number, py: number) => scoreMosaic(round, [px / board.width, py / board.height])
+    assert.deepEqual(round.center, [cx / board.width, cy / board.height])
+    assert.deepEqual(Object.values(round.bounds), [x / board.width, y / board.height, width / board.width, height / board.height])
+    assert.deepEqual(score(cx, cy), { inside: true, points: 5000, missInCrops: 0, missPixels: 0 })
+    for (const px of [x, x + width]) {
+      for (const py of [y, y + height]) assert.equal(score(px, py).points, 5000)
+    }
+    assert.equal(score(x - 1, cy).inside, false)
+    assert.equal(score(x + width + 1, cy).inside, false)
+    assert.equal(score(cx, y - 1).inside, false)
+    assert.equal(score(cx, y + height + 1).inside, false)
+    const near = score(x - 1, cy)
+    const far = score(0, cy)
+    assert.ok(near.points < 5000 && near.points > far.points && far.points >= 0)
+    assert.ok(Math.abs(near.missPixels - (width / 2 + 1)) < 1e-8)
+    assert.ok(Math.abs(score(cx, y).missPixels - height / 2) < 1e-8)
+    assert.ok(Math.abs(near.missInCrops - (width / 2 + 1) / Math.sqrt(width * height)) < 1e-8)
+    assert.throws(() => scoreMosaic(round, [NaN, 0]), RangeError)
+    assert.throws(() => scoreMosaic(round, [1, -0.01]), RangeError)
+  }
+})
+
+test("the same safe windows produce distinct inset clues across later cycles and seeds", () => {
+  for (const board of boards) {
+    const count = board.crops.length
+    const sampleCycle = (seed: string, cycle: number) => {
+      const shifted = new Map<number, MosaicRound>()
+      for (let offset = 0; offset < count; offset++) {
+        const round = sampleMosaicRound(board, seed, cycle * count + offset)
+        const { x, y, width, height } = round.crop
+        const windows = board.crops.flatMap(([wx, wy, ww, wh], index) => {
+          if (x >= wx && y >= wy && x + width <= wx + ww && y + height <= wy + wh) return [{ index, ww }]
+          return []
+        })
+        assert.equal(windows.length, 1)
+        const [window] = windows
+        assert.ok(window)
+        assert.ok(!shifted.has(window.index), "each window appears only once in the cycle")
+        shifted.set(window.index, round)
+        assert.ok(width >= 0.86 * window.ww && width <= 0.96 * window.ww)
+        assert.ok([x, y, width, height].every(Number.isInteger))
+        assert.equal(width * 3, height * 4)
+        assert.deepEqual(round.bounds, {
+          x: x / board.width, y: y / board.height, width: width / board.width, height: height / board.height,
+        })
+        assert.equal(scoreMosaic(round, round.center).points, 5000)
+        assert.equal(scoreMosaic(round, [(x - 1) / board.width, round.center[1]]).inside, false)
+      }
+      return shifted
+    }
+
+    const later = sampleCycle("inset-replay", 3)
+    assert.deepEqual(sampleCycle("inset-replay", 3), later)
+    for (const comparison of [sampleCycle("inset-replay", 4), sampleCycle("new-run", 3)]) {
+      let shiftedX = 0
+      let shiftedY = 0
+      let resized = 0
+      for (const [index, { crop }] of later) {
+        const next = comparison.get(index)
+        assert.ok(next)
+        if (Math.abs(next.crop.x - crop.x) >= 4) shiftedX++
+        if (Math.abs(next.crop.y - crop.y) >= 4) shiftedY++
+        if (Math.abs(next.crop.width - crop.width) >= 4) resized++
+      }
+      assert.ok(shiftedX > count / 2 && shiftedY > count / 2 && resized > count / 2)
+    }
+  }
+})

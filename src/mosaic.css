@@ -1,0 +1,84 @@
+.mosaic-flight { background: #070a0f; }
+.mosaic-flight:has(.mosaic-choose) {
+  background: radial-gradient(ellipse at 62% 30%, #182330, #0a1018 56%, #070a0f);
+  display: grid;
+  place-items: center;
+}
+.mosaic-choose {
+  width: min(500px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 2 * var(--gutter));
+  overflow: auto;
+  padding: clamp(16px, 4vw, 32px);
+  border-top-color: var(--edge-strong);
+}
+.mosaic-choose h1 { font-size: clamp(27px, 5vw, 44px); letter-spacing: -.055em; line-height: 1.1; margin: 5px 0 8px; }
+.mosaic-choose p, .mosaic-console p { color: var(--dim); font-size: 12px; line-height: 1.4; }
+.mosaic-choose progress { width: 100%; margin-top: 10px; accent-color: var(--mint); }
+.mosaic-options { display: grid; gap: 6px; margin: 12px 0 16px; }
+.mosaic-board-option { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mosaic-board-option .eu-btn { flex: 1; }
+.mosaic-credit summary { color: var(--mint); cursor: pointer; white-space: nowrap; font: 10px var(--mono); }
+.mosaic-credit[open] { width: 100%; }
+.mosaic-credit p { margin-top: 4px; }
+.launch-play { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.flight[data-fui] .mosaic-launch { color: var(--mint); border-color: var(--edge-strong); background: var(--plate); }
+.mosaic-surface { position: absolute; overflow: hidden; background: #070a0f; }
+.mosaic-surface canvas { display: block; width: 100%; height: 100%; }
+.mosaic-board canvas { touch-action: none; cursor: crosshair; }
+.mosaic-board canvas:active { cursor: grabbing; }
+[data-mosaic-view="Board"] .mosaic-board, [data-mosaic-view="Clue"] .mosaic-clue { inset: 0; }
+[data-mosaic-view="Clue"] .mosaic-board, [data-mosaic-view="Board"] .mosaic-clue {
+  z-index: 4;
+  right: var(--gutter);
+  bottom: var(--bottom);
+  width: var(--pip);
+  height: var(--pip-height);
+  pointer-events: none;
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%);
+}
+.mosaic-head {
+  position: absolute;
+  z-index: 5;
+  top: var(--top);
+  inset-inline: var(--gutter);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+.mosaic-ident { display: grid; align-content: center; gap: 2px; min-width: 0; padding: 5px 10px; }
+.mosaic-ident strong { font-size: 14px; line-height: 1.15; }
+.mosaic-nav { display: flex; align-items: start; justify-content: end; gap: 4px; pointer-events: auto; }
+.mosaic-console {
+  position: absolute;
+  z-index: 5;
+  bottom: var(--bottom);
+  left: var(--gutter);
+  width: min(325px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px));
+  max-height: calc(100% - var(--top) - var(--bottom) - 62px);
+  overflow: auto;
+  border-left-color: var(--edge-strong);
+  padding: 8px 10px 10px;
+}
+.mosaic-tools { top: calc(var(--top) + 56px); left: auto; right: var(--gutter); bottom: auto; }
+.mosaic-meta, .mosaic-pin, .mosaic-panel-actions, .mosaic-legend { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; }
+.mosaic-meta, .mosaic-pin { justify-content: space-between; font: 10px var(--mono); color: var(--dim); }
+.mosaic-console h2 { margin: 3px 0; font-size: clamp(15px, 3vw, 22px); line-height: 1.16; letter-spacing: -.03em; }
+.mosaic-panel-actions, .mosaic-pin { margin-top: 6px; }
+.mosaic-console .mosaic-score { color: var(--mint); font-weight: 650; }
+.mosaic-console .mosaic-legend { margin-top: 4px; font: 10px var(--mono); color: var(--mint); }
+.mosaic-legend span:first-child { color: var(--pin); }
+.mosaic-flight[data-fui] :is(.mosaic-panel-actions, .mosaic-tools, .mosaic-pin, .mosaic-nav) .eu-btn {
+  min-height: 34px;
+  padding-inline: 7px;
+  font-size: 10px;
+  letter-spacing: .025em;
+}
+.mosaic-flight[data-fui] .mosaic-tools .tool { font-size: 16px; padding-inline: 0; }
+@media (max-width: 520px) {
+  .mosaic-ident { padding-inline: 6px; }
+  .mosaic-ident strong { font-size: 12px; max-width: 105px; }
+  .mosaic-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .mosaic-flight[data-fui][data-fui] .mosaic-nav .eu-btn { padding-inline: 5px; font-size: 9px; }
+  .mosaic-console { padding: 7px 8px 8px; }
+}

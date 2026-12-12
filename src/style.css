@@ -417,7 +417,19 @@ kbd {
 .pinned-coords { display: flex; flex-wrap: wrap; gap: 1px 10px; color: var(--pin); }
 .pinned-coords span { display: grid; grid-template-columns: 3ch auto; gap: 3px; white-space: nowrap; }
 .pinned-coords b { color: var(--dim); font-weight: 500; }
-.range-entry > output { color: var(--fx-yellow); font: 650 17px var(--mono); }
+.range-entry > output { color: var(--fx-yellow); font: 650 14px/1.15 var(--mono); }
+.range-instruction { margin-top: 3px; color: var(--dim); font-size: 11px; line-height: 1.25; }
+.range-help { margin-top: 4px; color: var(--dim); font: 10px/1.35 var(--mono); }
+.range-help summary, .result-diagram summary { width: fit-content; cursor: pointer; color: var(--mint); }
+.range-help p {
+  position: absolute;
+  z-index: 2;
+  width: min(290px, calc(100vw - 2 * var(--gutter) - 16px));
+  bottom: calc(100% - 16px);
+  left: 10px;
+  padding: 10px;
+  font: 12px/1.45 var(--eva-geist), sans-serif;
+}
 .flight[data-fui] .eu-btn:is(.range-set, .pin-command) { min-height: 31px; padding: 0 8px; letter-spacing: .03em; }
 .flight[data-fui] .eu-btn.range-set[aria-pressed="true"] { color: var(--mint); border-color: var(--edge-strong); }
 .eu-slider-ctrl { display: grid; align-items: center; position: relative; min-height: 30px; padding: 0 3px; }
@@ -460,7 +472,10 @@ kbd {
 
 .result-console {
   --result-inset: 12px;
-  width: min(365px, calc(100vw - 2 * var(--gutter) - var(--pip) - 8px));
+  width: min(410px, calc(100vw - 2 * var(--gutter) - var(--pip) - 8px));
+  max-height: min(520px, 57dvh);
+  display: flex;
+  flex-direction: column;
 }
 .flight[data-mode="Observation"][data-phase="Reveal"] .result-console {
   bottom: calc(var(--bottom) + 54px);
@@ -468,17 +483,27 @@ kbd {
   overflow: auto;
 }
 .flight[data-mode="Observation"][data-phase="Reveal"] .result-console::before { top: 0; left: 0; }
-.result-copy { padding: 10px var(--result-inset) 8px; }
+.result-copy { padding: 10px var(--result-inset) 8px; overflow: auto; }
 .result-copy h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
-.result-measures { display: flex; gap: 11px; }
-.result-measures div { display: grid; gap: 2px; }
-.result-measures span { font: 9px var(--mono); letter-spacing: .045em; color: var(--dim); }
-.result-measures strong { font: 600 15px var(--mono); color: var(--mint); white-space: nowrap; }
+.result-comparison { display: grid; gap: 5px; }
+.sighting-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.sighting { border: 1px solid var(--edge); padding: 6px 8px; min-width: 0; }
+.sighting h2 { font: 650 12px/1.15 var(--mono); text-transform: uppercase; color: var(--target); margin: 0 0 5px; }
+.sighting:first-child h2 { color: var(--pin); }
+.sighting div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 5px; font: 11px/1.35 var(--mono); }
+.sighting span { color: var(--dim); min-width: 3ch; }
+.sighting strong { font-weight: 550; }
+.sighting-range { margin-top: 2px; }
+.result-misses, .result-points, .result-diagram { font: 11px/1.35 var(--mono); color: var(--dim); }
+.result-misses strong { color: var(--eu-ink); }
+.result-points { color: var(--mint); font-weight: 600; }
+.result-diagram svg { display: block; width: 100%; margin: 4px auto; }
+.result-diagram p { margin-top: 5px; }
 .result-breakdown, .within { margin-top: 6px; color: var(--dim); font: 10px/1.35 var(--mono); }
 .within { display: block; color: var(--mint); }
 .result-actions, .comparison-controls { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .comparison-controls { margin-top: 7px; }
-.result-actions { padding: 8px var(--result-inset) 10px; border-top: 1px solid var(--edge); }
+.result-actions { flex: none; padding: 8px var(--result-inset) 10px; border-top: 1px solid var(--edge); }
 .flight[data-fui] :is(.result-actions, .comparison-controls) .eu-btn {
   min-height: 32px;
   min-width: 0;
@@ -606,7 +631,7 @@ kbd {
   .lock-commit { padding: 6px 7px; }
   .pin-entry > div { font-size: 10px; }
   .landmark-picker { font-size: 9px; }
-  .range-entry > output { font-size: 15px; }
+  .range-entry > output { font-size: 12px; }
   .landmark-picker > span { display: none; }
   .landmark-picker select { width: 100%; }
   .flight[data-fui] .eu-btn:is(.range-set, .pin-command) { min-height: 35px; padding-inline: 5px; }
@@ -614,9 +639,9 @@ kbd {
   .tour-3 { top: calc(100% + 7px); right: 0; }
   .tour-4, .tour-5 { position: fixed !important; bottom: auto; left: var(--gutter); top: max(65px, min(34dvh, calc(100% - 450px))); }
   .result-console { --result-inset: 8px; }
-  .result-measures { gap: 7px; flex-wrap: wrap; }
-  .result-measures span { font-size: 8px; }
-  .result-measures strong { font-size: 13px; }
+  .sighting { padding: 4px; }
+  .sighting h2, .sighting div { font-size: 10px; }
+  .result-misses, .result-points, .result-diagram { font-size: 10px; }
   .flight[data-fui][data-fui] :is(.result-actions, .comparison-controls) .eu-btn { min-height: 34px; padding-inline: 3px; font-size: 9px; }
   .flight[data-phase="Reveal"] .optics-caption { top: calc(var(--top) + 118px); }
 }
@@ -637,13 +662,17 @@ kbd {
   }
   .lock-console .pin-entry { display: grid; }
   .pin-entry .pin-command { justify-self: start; }
+  .stage-id { display: none; }
+  .sighting div { gap: 1px 3px; font-size: 9px; }
+  .sighting div:not(.sighting-range) strong { white-space: nowrap; }
 }
 @media (max-width: 370px) {
   .flight { --pip: 89px; }
 }
 @media (max-height: 620px) {
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 102px); translate: 0; }
-  .lock-console, .result-console { max-height: calc(100% - var(--top) - 65px); }
+  .lock-console { max-height: calc(100% - var(--top) - 65px); }
+  .result-console { max-height: min(66dvh, calc(100% - var(--top) - 65px)); }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .flight { --top: 7px; --bottom: 16px; --gutter: 10px; --pip: 100px; }
@@ -653,6 +682,15 @@ kbd {
 }
 @media (max-width: 780px) and (orientation: portrait) {
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 136px); }
+}
+@media (max-width: 415px) and (orientation: portrait) {
+  .flight[data-mode="Guess"][data-phase="Reveal"] .pilot {
+    width: min(246px, calc(100% - 2 * var(--gutter)));
+    grid-template-columns: 1fr 1fr;
+  }
+  .flight[data-phase="Reveal"] .pilot-head { display: none; }
+  .flight[data-phase="Reveal"] .pilot-group + .pilot-group { border-left: 1px solid var(--edge); }
+  .flight[data-mode="Guess"][data-phase="Reveal"] .result-console { max-height: min(56dvh, calc(100% - var(--top) - var(--bottom) - 210px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }
@@ -805,8 +843,6 @@ kbd {
   padding: 8px;
   font: 11px var(--mono);
 }
-.flight:has(.standings) .result-console { overflow: auto; }
-
 @media (max-width: 780px) {
   .flight[data-expanded="true"] { --pip: clamp(124px, 30vw, 205px); }
   .flight[data-fui] .pip-size { right: calc(var(--gutter) + 5px); bottom: calc(var(--bottom) + var(--pip-height) - 37px); }
