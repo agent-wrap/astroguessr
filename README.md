@@ -5,6 +5,8 @@ observation, mark the photographed direction and confirm an estimated range.
 The reveal connects your pin to the target along a great circle, shows the angle
 between them, and records the separate direction and range scores.
 
+Use Node.js 22.19 or newer to run the tools below.
+
 ```sh
 npm ci
 npm test

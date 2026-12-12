@@ -1,5 +1,6 @@
 import type { Html } from "@effect/ui/html"
 import { Schema } from "effect"
+import type { BrowserPreferences } from "./browser-preferences.js"
 
 export const MusicState = Schema.Literals(["Off", "Starting", "Playing", "Unavailable"])
 type State = typeof MusicState.Type
@@ -21,17 +22,9 @@ export function musicControl<Msg>(h: Html.H<Msg>, state: State, compact: boolean
   )
 }
 
-function storedPreference() {
-  try {
-    return localStorage.getItem(key) === "1"
-  } catch {
-    return false
-  }
-}
-
-export function bindMusic(root: HTMLElement, source: string, notify: (state: State) => void) {
+export function bindMusic(root: HTMLElement, source: string, notify: (state: State) => void, preferences: BrowserPreferences["Service"]) {
   const lifecycle = new AbortController()
-  let resumeOnGesture = storedPreference()
+  let resumeOnGesture = preferences.getItem(key) === "1"
   let audio: HTMLAudioElement | undefined
   let state: State = "Off"
   let attempt = 0
@@ -41,11 +34,7 @@ export function bindMusic(root: HTMLElement, source: string, notify: (state: Sta
     notify(next)
   }
   function remember(enabled: boolean) {
-    try {
-      localStorage.setItem(key, enabled && "1" || "0")
-    } catch {
-      // Playback remains available without storage.
-    }
+    preferences.setItem(key, enabled && "1" || "0")
   }
   function unload() {
     if (!audio) return
@@ -74,11 +63,11 @@ export function bindMusic(root: HTMLElement, source: string, notify: (state: Sta
       audio = player
     }
     setState("Starting")
-    void audio.play().then(() => {
+    audio.play().then(() => {
       if (request !== attempt) return
       remember(true)
       setState("Playing")
-    }, () => {
+    }).catch(() => {
       if (request === attempt) failed()
     })
   }

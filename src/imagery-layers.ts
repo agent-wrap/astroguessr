@@ -1,6 +1,6 @@
 import type A from "aladin-lite"
 import type { Aladin, HiPSLayer, HiPSMetadata } from "aladin-lite"
-import { dssMetadata, prepareSurvey } from "./survey.js"
+import { dssMetadata, surveyReader, type SurveyReader } from "./survey.js"
 
 const cds = "https://alasky.cds.unistra.fr"
 export type SkySurveyId = "dss2" | "panstarrs" | "sdss9" | "2mass" | "allwise" | "fermi" | "erosita" | "chandra" | "xmm" | "galex"
@@ -73,6 +73,7 @@ type ImageryViewer = Pick<Aladin, "removeImageLayer" | "setOverlayImageLayer" | 
 export function imageryLayers(
   api: Pick<typeof A, "HiPS">, viewer: ImageryViewer, host: EventTarget,
   frames = { request: (callback: FrameRequestCallback) => requestAnimationFrame(callback), cancel: (id: number) => cancelAnimationFrame(id) },
+  surveys: SurveyReader["Service"] = surveyReader(),
 ) {
   const entries = new Map<SkySurveyId, LayerEntry>()
   const listeners = new Set<(status: SkyImageryLayersStatus) => void>()
@@ -122,7 +123,7 @@ export function imageryLayers(
     async function load() {
       if (survey.id === "dss2") {
         try {
-          const url = await prepareSurvey()
+          const url = await surveys.prepareDss()
           if (!probe.signal.aborted) entry.source = { url, metadata: dssMetadata }
         } catch {
           if (!probe.signal.aborted) entry.state = "unavailable"
@@ -137,7 +138,7 @@ export function imageryLayers(
           if (survey.id === "chandra") {
             // A covered tile tests real browser image access without fetching
             // the mirror's large properties file or mistaking sparse 404s for failure.
-            const response = await fetch(`${url}/Norder11/Dir0/Npix221.png`, { signal, cache })
+            const response = await surveys.fetch(`${url}/Norder11/Dir0/Npix221.png`, { signal, cache })
             if (!response.ok) throw new Error("Chandra’s covered reference tile is unavailable.")
             const image = await createImageBitmap(await response.blob())
             const correctSize = image.width === 512 && image.height === 512
@@ -152,7 +153,7 @@ export function imageryLayers(
             }
             return
           }
-          const response = await fetch(`${url}/properties`, { signal, cache })
+          const response = await surveys.fetch(`${url}/properties`, { signal, cache })
           if (!response.ok) throw new Error(`Survey properties: ${response.status}`)
           const metadata = parseHiPSProperties(await response.text(), survey.label, survey.fraction)
           if (!probe.signal.aborted) entry.source = { url, metadata }

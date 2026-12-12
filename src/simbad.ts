@@ -31,14 +31,14 @@ export function simbadSources(tsv: string) {
   return { sources: sources.slice(0, limit), limited: sources.length > limit }
 }
 
-async function requestSimbad({ center: [ra, dec], radius }: Cone, signal: AbortSignal) {
+async function requestSimbad({ center: [ra, dec], radius }: Cone, signal: AbortSignal, transport: typeof fetch) {
   const query = `SELECT TOP ${limit + 1} main_id, ra, dec FROM basic WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', ${ra.toFixed(6)}, ${dec.toFixed(6)}, ${radius.toFixed(6)}))`
   for (const mirror of mirrors) {
     signal.throwIfAborted()
     try {
       const url = new URL(mirror)
       url.search = new URLSearchParams({ request: "doQuery", lang: "adql", format: "tsv", query }).toString()
-      const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(2600)]) })
+      const response = await transport(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(2600)]) })
       if (response.ok) return simbadSources(await response.text())
     } catch {
       // An aborted viewport must not spend another request on the fallback.
@@ -54,6 +54,7 @@ function covers(outer: Cone | undefined, inner: Cone) {
 
 export function simbadOverlay(
   api: Pick<typeof A, "catalog" | "source">, viewer: Aladin, center: () => Point, project: (point: Point) => Point | undefined,
+  transport: typeof fetch = fetch,
 ) {
   const listeners = new Set<(status: SimbadStatus) => void>()
   let status: SimbadStatus = "off"
@@ -130,7 +131,7 @@ export function simbadOverlay(
       const controller = new AbortController()
       request = controller
       requested = cone
-      void requestSimbad(cone, controller.signal).then(({ sources, limited }) => {
+      requestSimbad(cone, controller.signal, transport).then(({ sources, limited }) => {
         if (controller.signal.aborted || !covers(cone, viewport())) return
         settled = cone
         result = limited && "limited" || sources.length > 0 && "ready" || "empty"
@@ -147,7 +148,7 @@ export function simbadOverlay(
           request = undefined
           requested = undefined
         }
-      })
+      }).catch((error: unknown) => { console.error("Unexpected SIMBAD update failure", error) })
     }, 300)
   }
 

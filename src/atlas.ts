@@ -6,7 +6,7 @@ import { greatCircle, openingFov, signedRoll, projectionFov, targetImageRoll, ty
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
-import { fieldFraming, nativeSurveyFov, surveyOrder, type SurveySampling } from "./survey.js"
+import { fieldFraming, nativeSurveyFov, surveyOrder, type SurveyReader, type SurveySampling } from "./survey.js"
 import { simbadOverlay } from "./simbad.js"
 import { imageryLayers, layerOpacity, type SkyImageryLayer } from "./imagery-layers.js"
 
@@ -37,6 +37,7 @@ export function startAtlas(
   host: HTMLElement, boundary: Awaited<ReturnType<typeof prepareAtlas>>,
   onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void,
   onRoll?: (degrees: number) => void, onFov?: (fov: Point) => void,
+  surveys?: SurveyReader["Service"],
 ) {
   const viewport = (): Point => [window.visualViewport?.width ?? window.innerWidth, window.visualViewport?.height ?? window.innerHeight]
   function viewportFov() {
@@ -61,8 +62,8 @@ export function startAtlas(
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
   const detailListeners = new Set<(status: SkyDetailStatus) => void>()
-  const simbad = simbadOverlay(A, viewer, center, overlay.project)
-  const imagery = imageryLayers(A, viewer, host)
+  const simbad = simbadOverlay(A, viewer, center, overlay.project, surveys?.fetch)
+  const imagery = imageryLayers(A, viewer, host, undefined, surveys)
   let round: Observation | undefined
   let region: SkyCap | undefined
   let pin: Point | undefined

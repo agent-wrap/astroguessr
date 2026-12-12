@@ -47,7 +47,7 @@ function assetUrl(path: string) {
   return `${import.meta.env?.BASE_URL ?? "/"}${path}`
 }
 
-export function decodeMosaicBoards(value: unknown): readonly MosaicBoard[] {
+export function decodeMosaicBoards(value: unknown, resolveAsset = assetUrl): readonly MosaicBoard[] {
   const { boards } = decodeManifest(value)
   if (boards.length < 2 || new Set(boards.map(board => board.id)).size !== boards.length) {
     throw new Error("The mosaic catalog needs at least two distinct boards.")
@@ -69,21 +69,23 @@ export function decodeMosaicBoards(value: unknown): readonly MosaicBoard[] {
         3 * w !== 4 * h || x + w > width || y + h > height)) {
       throw new Error("A mosaic board failed its integrity check.")
     }
-    return { ...board, imageUrl: assetUrl(imagePath) }
+    return { ...board, imageUrl: resolveAsset(imagePath) }
   })
 }
 
-export async function loadMosaicBoards(): Promise<readonly MosaicBoard[]> {
-  const response = await fetch(assetUrl("mosaics/boards.json"))
-  if (!response.ok) throw new Error(`Unable to load mosaic catalog (HTTP ${response.status}).`)
-  return decodeMosaicBoards(await response.json())
-}
-
-export async function loadMosaicImage(board: MosaicBoard): Promise<HTMLImageElement> {
+export async function loadMosaicImage(board: MosaicBoard, signal?: AbortSignal): Promise<HTMLImageElement> {
+  signal?.throwIfAborted()
   const image = new Image()
   image.decoding = "async"
   image.src = board.imageUrl
-  await image.decode()
+  const clear = () => image.removeAttribute("src")
+  signal?.addEventListener("abort", clear, { once: true })
+  try {
+    await image.decode()
+    signal?.throwIfAborted()
+  } finally {
+    signal?.removeEventListener("abort", clear)
+  }
   if (image.naturalWidth !== board.overview.width || image.naturalHeight !== board.overview.height) {
     throw new Error("The mosaic bitmap dimensions do not match its catalog.")
   }

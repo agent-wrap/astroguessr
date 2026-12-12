@@ -1,4 +1,5 @@
 import type { HiPSMetadata } from "aladin-lite"
+import { Context, Effect, Layer } from "effect"
 
 const irsa = "https://irsa.ipac.caltech.edu/data/hips/CDS/DSS2/color"
 const cds = "https://alasky.cds.unistra.fr/DSS/DSSColor"
@@ -32,25 +33,42 @@ export async function selectDssSurvey(probe: (root: string) => Promise<boolean>)
   throw new Error("Neither DSS2 mirror is available.")
 }
 
-let warmed: Promise<string> | undefined
-export function prepareSurvey() {
-  warmed ??= selectDssSurvey(async root => {
-    try {
-      const response = await fetch(`${root}/properties`, { signal: AbortSignal.timeout(2200) })
-      if (!response.ok) return false
-      const properties = await response.text()
-      return /^creator_did\s*=\s*ivo:\/\/CDS\/P\/DSS2\/color\s*$/m.test(properties) &&
-        /^hips_order\s*=\s*9\s*$/m.test(properties) && /^hips_tile_width\s*=\s*512\s*$/m.test(properties)
-    } catch {
-      return false
-    }
-  }).catch((error: unknown) => {
-    warmed = undefined
-    throw error
-  })
-  return warmed
+export function surveyReader(transport: typeof fetch = fetch, lifetime?: AbortSignal) {
+  let warmed: Promise<string> | undefined
+  return {
+    fetch: transport,
+    prepareDss() {
+      warmed ??= selectDssSurvey(async root => {
+        lifetime?.throwIfAborted()
+        const timeout = AbortSignal.timeout(2200)
+        try {
+          const response = await transport(`${root}/properties`, {
+            signal: lifetime && AbortSignal.any([lifetime, timeout]) || timeout,
+          })
+          if (!response.ok) return false
+          const properties = await response.text()
+          return /^creator_did\s*=\s*ivo:\/\/CDS\/P\/DSS2\/color\s*$/m.test(properties) &&
+            /^hips_order\s*=\s*9\s*$/m.test(properties) && /^hips_tile_width\s*=\s*512\s*$/m.test(properties)
+        } catch {
+          lifetime?.throwIfAborted()
+          return false
+        }
+      }).catch((error: unknown) => {
+        warmed = undefined
+        throw error
+      })
+      return warmed
+    },
+  }
 }
 
-export function prefetchSurvey() {
-  void prepareSurvey().catch(() => undefined)
+export class SurveyReader extends Context.Service<SurveyReader, ReturnType<typeof surveyReader>>()("astraguessr/SurveyReader") {
+  static layer(transport: typeof fetch = fetch) {
+    return Layer.effect(SurveyReader, Effect.gen(function*() {
+      const session = yield* Effect.acquireRelease(
+        Effect.sync(() => new AbortController()), controller => Effect.sync(() => controller.abort()),
+      )
+      return surveyReader(transport, session.signal)
+    }))
+  }
 }

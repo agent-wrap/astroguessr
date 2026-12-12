@@ -1,21 +1,23 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { BrowserHost, Html, HtmlCommand } from "@effect/ui/html"
-import { Effect, Fiber, Layer, Option, Result, Schema, Stream } from "effect"
+import { Effect, Layer, Option, Result, Schema, Stream } from "effect"
 import { type Atlas, type SkyDetailStatus, type SkyMotion, type SkyOcclusion } from "./atlas.js"
 import type { SimbadStatus } from "./simbad.js"
 import { formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal } from "./astro.js"
-import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
+import { Catalog, Coordinate, Round, type Observation, type Point } from "./catalog.js"
 import { createFlight, listSources, normalizeSources, TelescopeSource, TelescopeSources } from "./flight.js"
 import { skySurveys, type SkyImageryBackdropStatus } from "./imagery-layers.js"
 import { journalCard } from "./journal-view.js"
 import { initialRange, lockedGuess, reviseRange } from "./lock.js"
-import { mountMosaicClue } from "./mosaic-clue.js"
-import { loadMosaicBoards, loadMosaicImage, type MosaicBoard } from "./mosaic.js"
+import { BrowserPreferences } from "./browser-preferences.js"
+import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
+import { CatalogReader } from "./catalog-reader.js"
+import type { MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
-import { bindMusic, musicControl, MusicState } from "./music.js"
+import { musicControl, MusicState } from "./music.js"
 import { groupJournal, JournalEntry, JournalReveal, JournalSort, JournalThumbnail, journalThumbnail,
   ObservationJournal, ObservationJournalLive } from "./observation-journal.js"
-import { drawOpticBackdrop, imageOpticalSource, mountOptics, opticZoomStep } from "./optics.js"
+import { opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { DifficultySchema as Difficulty, difficultyLabels } from "./sky-difficulty.js"
 import { skyProjections } from "./sky-geometry.js"
@@ -23,8 +25,7 @@ import { type mountSkyLabels } from "./sky-labels.js"
 import { activeSurveys, bindSurveyReorder, decodePreferences, defaults, defaultSurvey, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
   moveSurvey, noCatalogLayers, Opacity, OverlayPreferences, projectionCopy, ProjectionId, SkyLayers, storagePreferences,
   SurveyId, surveySettingsKey } from "./sky-preferences.js"
-import { prefetchSurvey } from "./survey.js"
-import { mergeSupplementalCatalog } from "./supplemental-catalog.js"
+import { SurveyReader } from "./survey.js"
 import "../vendor/eva-modern/primitives.css"
 import "./style.css"
 
@@ -131,6 +132,9 @@ function recordResult(m: Model, round: Observation, index: number, result: typeo
     history: [...m.history.slice(-19), { name: round.name, index, score: points }],
   }
 }
+function mountGame(app: HTMLElement, reader: CatalogReader["Service"], preferences: BrowserPreferences["Service"],
+  sky: SkySession["Service"], clueView: ClueView["Service"], audio: AudioBinding["Service"],
+  journal: ObservationJournal["Service"]) {
 let boards: readonly MosaicBoard[] = []
 let flightCache: { catalog: Model["catalog"]; key: string; flight: ReturnType<typeof createFlight> } | undefined
 function observationAt(catalog: Model["catalog"], seed: string, sources: typeof TelescopeSources.Type, index: number) {
@@ -173,21 +177,13 @@ const SelectFocus = Html.ref("select", "h1")
 const JournalFocus = Html.ref("journal", "h1")
 const LaunchJournalFocus = Html.ref("launch-journal", "button")
 const ReportJournalFocus = Html.ref("report-journal", "button")
-let atlas: Atlas | undefined
-let stopDetailStatus: (() => void) | undefined
-let stopCatalogStatus: (() => void) | undefined
-let stopImageryStatus: (() => void) | undefined
-let stopBackdropStatus: (() => void) | undefined
 let labels: ReturnType<typeof mountSkyLabels> | undefined
 let labelLayout: ResizeObserver | undefined
 let wantedLayers = noLayers
 let wantedOverlays = defaults
 let soloSurvey: typeof SurveyId.Type | null = null
-let overlayFrame = 0, preferenceTimer = 0
+let overlayFrame = 0, labelFrame = 0, preferenceTimer = 0
 let controls: ReturnType<typeof bindMotionControls> | undefined
-let optics: ReturnType<typeof mountOptics> | undefined
-let clue: ReturnType<typeof mountMosaicClue> | undefined
-let activeOptic: HTMLImageElement | HTMLCanvasElement | undefined
 let useGalactic = false
 let lastPoint: Point = [0, 0]
 let lastRegion = "—"
@@ -212,22 +208,11 @@ function readout(point: Point, region: string) {
 }
 
 function hasSeenTour() {
-  try {
-    return localStorage.getItem(tourKey) === "1"
-  } catch {
-    return false
-  }
-}
-function savedOverlays() {
-  try {
-    return decodePreferences(localStorage.getItem(surveySettingsKey))
-  } catch {
-    return defaults
-  }
+  return preferences.getItem(tourKey) === "1"
 }
 function savedSources(available: typeof TelescopeSources.Type) {
   try {
-    const saved = Schema.decodeUnknownSync(TelescopeSources)(JSON.parse(localStorage.getItem(sourcesKey) ?? "null"))
+    const saved = Schema.decodeUnknownSync(TelescopeSources)(JSON.parse(preferences.getItem(sourcesKey) ?? "null"))
     const matching = available.filter(source => saved.includes(source))
     if (matching.length) return matching
   } catch {
@@ -235,37 +220,26 @@ function savedSources(available: typeof TelescopeSources.Type) {
   }
   return available
 }
-function savedDifficulty() {
-  try {
-    const decode = Schema.decodeUnknownOption(Difficulty)
-    const saved = decode(localStorage.getItem(difficultyKey))
-    if (Option.isSome(saved)) return saved.value
-    const legacy = decode(localStorage.getItem(legacyDifficultyKey))
-    if (Option.isSome(legacy) && legacy.value !== "Easy") return legacy.value
-  } catch {
-    // Play does not depend on remembering the selection.
-  }
+function savedDifficulty(): typeof Difficulty.Type {
+  const decode = Schema.decodeUnknownOption(Difficulty)
+  const saved = decode(preferences.getItem(difficultyKey))
+  if (Option.isSome(saved)) return saved.value
+  const legacy = decode(preferences.getItem(legacyDifficultyKey))
+  if (Option.isSome(legacy) && legacy.value !== "Easy") return legacy.value
   return defaultDifficulty
 }
 const saveDifficulty = Command.make("SaveDifficulty", { args: { difficulty: Difficulty } },
   ({ difficulty }) => Effect.sync(() => {
-    try {
-      localStorage.setItem(difficultyKey, difficulty)
-    } catch {
-      // An explicit selection still works without storage.
-    }
+    preferences.setItem(difficultyKey, difficulty)
     return M.Done()
   }))
 const saveSources = Command.make("SaveSources", { args: { sources: Schema.Array(TelescopeSource), all: Schema.Boolean } },
   ({ sources, all }) => Effect.sync(() => {
-    try {
-      if (all) localStorage.removeItem(sourcesKey)
-      else if (sources.length) localStorage.setItem(sourcesKey, JSON.stringify(sources))
-    } catch {
-      // Play does not depend on remembering the selection.
-    }
+    if (all) preferences.removeItem(sourcesKey)
+    else if (sources.length) preferences.setItem(sourcesKey, JSON.stringify(sources))
     return M.Done()
   }))
+
 const canAttemptLock = (m: Model) => m.phase === "Guessing" && m.mode === "Guess" &&
   m.atlas && m.photo === "Ready"
 
@@ -279,36 +253,13 @@ function frameSet(round: Observation, attempt = 0) {
   return `${source.replace(".webp", "-960.webp")} ${round.compactWidth}w, ${source} ${round.imageWidth}w`
 }
 
-const load = Command.make("Load", {}, () => Effect.promise(async () => {
-  try {
-    const [response, supplemental, mosaics] = await Promise.all([
-      fetch(`${BASE}rounds.json`), fetch(`${BASE}supplemental-rounds.json`), loadMosaicBoards(),
-    ])
-    if (!response.ok) throw new Error(`Catalog request returned ${response.status}`)
-    if (!supplemental.ok) throw new Error(`Supplemental catalog request returned ${supplemental.status}`)
-    const rounds = mergeSupplementalCatalog(await supplemental.json(), decodeCatalog(await response.json()))
+const load = Command.make("Load", {}, () => reader.load.pipe(
+  Effect.map(({ observations, boards: mosaics }) => {
     boards = mosaics
-    const seed = newSeed()
-    return M.Loaded({ rounds, seed })
-  } catch {
-    return M.Failed({ error: "The observation catalog could not load. Reload to try again." })
-  }
-}))
-async function prepareSky() {
-  const [{ startAtlas, prepareAtlas }, { mountSkyLabels: mountLabels }] = await Promise.all([
-    import("./atlas.js"), import("./sky-labels.js"),
-  ])
-  return { startAtlas, boundary: await prepareAtlas(), mountLabels }
-}
-let preparation: ReturnType<typeof prepareSky> | undefined
-function warmSky() {
-  prefetchSurvey()
-  preparation ??= prepareSky().catch((error: unknown) => {
-    preparation = undefined
-    throw error
-  })
-  return preparation
-}
+    return M.Loaded({ rounds: observations, seed: newSeed() })
+  }),
+  Effect.catch(error => Effect.succeed(M.Failed({ error: error.message }))),
+))
 const occlusionSelector = ".pip-hit, .pip-size, .pilot, .coordinate-ribbon, .flight-head > *, .utility > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip"
 function labelExclusions() {
   const host = document.getElementById("sky-labels")
@@ -329,8 +280,11 @@ function watchLabelLayout() {
 const setLabels = Command.make("SetLabels", { args: { layers: SkyLayers } }, ({ layers }) => Effect.sync(() => {
   wantedLayers = layers
   labels?.setLayers(layers)
-  atlas?.setSimbadVisible(layers.simbad)
-  requestAnimationFrame(watchLabelLayout)
+  sky.current()?.setSimbadVisible(layers.simbad)
+  if (!labelFrame) labelFrame = requestAnimationFrame(() => {
+    labelFrame = 0
+    watchLabelLayout()
+  })
   return M.Done()
 }))
 function applyOverlays(target: Atlas) {
@@ -348,149 +302,108 @@ const setOverlays = Command.make("SetOverlays", { args: { preferences: OverlayPr
     soloSurvey = solo
     if (!overlayFrame) overlayFrame = requestAnimationFrame(() => {
       overlayFrame = 0
+      const atlas = sky.current()
       if (atlas) applyOverlays(atlas)
     })
     return M.Done()
   }))
 const retrySurvey = Command.make("RetrySurvey", { args: { id: SurveyId } }, ({ id }) => Effect.sync(() => {
-  atlas?.retryImageryLayer(id)
+  sky.current()?.retryImageryLayer(id)
   return M.Done()
 }))
 function storeOverlays() {
   preferenceTimer = 0
-  try {
-    localStorage.setItem(surveySettingsKey, JSON.stringify(storagePreferences(wantedOverlays)))
-  } catch {
-    // Preferences are optional when storage is blocked.
-  }
+  preferences.setItem(surveySettingsKey, JSON.stringify(storagePreferences(wantedOverlays)))
 }
-const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty, seed: Schema.String } }, ({ round, difficulty, seed }) => Effect.promise(async () => {
-  try {
+const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty, seed: Schema.String } }, ({ round, difficulty, seed }) =>
+  sky.mount(({ startAtlas, boundary, mountLabels }) => {
     const host = document.getElementById("atlas")
-    if (!host) return M.AtlasFailed()
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    const { startAtlas, boundary, mountLabels } = await warmSky()
-    atlas = startAtlas(host, boundary, readout, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })),
+    if (!host) throw new Error("Missing sky mount.")
+    const atlas = startAtlas(host, boundary, readout, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })),
       degrees => writeReading("roll-reading", `${degrees.toFixed(0)}°`),
       ([width]) => writeReading("fov-reading", `${Number(width.toPrecision(3))}°`))
-    stopDetailStatus = atlas.subscribeDetailStatus(status => events.dispatchEvent(new CustomEvent("sky-detail", { detail: status })))
-    stopCatalogStatus = atlas.subscribeSimbadStatus(status => events.dispatchEvent(new CustomEvent("simbad-status", { detail: status })))
-    stopImageryStatus = atlas.subscribeImageryLayersStatus(status => events.dispatchEvent(new CustomEvent("imagery-status", { detail: status })))
-    stopBackdropStatus = atlas.subscribeImageryBackdropStatus(status => events.dispatchEvent(new CustomEvent("imagery-backdrop", { detail: status })))
-    applyOverlays(atlas)
-    atlas.round(round, { difficulty, seed })
-    atlas.setSimbadVisible(wantedLayers.simbad)
-    const labelHost = document.getElementById("sky-labels")
-    if (labelHost) {
-      labels = mountLabels(labelHost, atlas)
-      labels.setLayers(wantedLayers)
-      labelLayout = new ResizeObserver(labelExclusions)
-      watchLabelLayout()
+    const stops: Array<() => void> = []
+    function dispose() {
+      controls?.stop()
+      labelLayout?.disconnect()
+      labelLayout = undefined
+      labels?.destroy()
+      labels = undefined
+      for (const stop of stops) stop()
+      atlas.dispose()
     }
-    return M.AtlasReady()
-  } catch {
-    stopDetailStatus?.()
-    stopDetailStatus = undefined
-    stopCatalogStatus?.()
-    stopCatalogStatus = undefined
-    stopImageryStatus?.()
-    stopImageryStatus = undefined
-    stopBackdropStatus?.()
-    stopBackdropStatus = undefined
-    labelLayout?.disconnect()
-    labels?.destroy()
-    labels = undefined
-    atlas?.dispose()
-    atlas = undefined
-    return M.AtlasFailed()
-  }
-}))
-function unmountOptics() {
-  activeOptic = undefined
-  clue?.destroy()
-  clue = undefined
-  optics?.destroy()
-  optics = undefined
-}
-let latestPhoto = 0
+    try {
+      stops.push(atlas.subscribeDetailStatus(status => events.dispatchEvent(new CustomEvent("sky-detail", { detail: status }))))
+      stops.push(atlas.subscribeSimbadStatus(status => events.dispatchEvent(new CustomEvent("simbad-status", { detail: status }))))
+      stops.push(atlas.subscribeImageryLayersStatus(status => events.dispatchEvent(new CustomEvent("imagery-status", { detail: status }))))
+      stops.push(atlas.subscribeImageryBackdropStatus(status => events.dispatchEvent(new CustomEvent("imagery-backdrop", { detail: status }))))
+      applyOverlays(atlas)
+      atlas.round(round, { difficulty, seed })
+      atlas.setSimbadVisible(wantedLayers.simbad)
+      const labelHost = document.getElementById("sky-labels")
+      if (labelHost) {
+        labels = mountLabels(labelHost, atlas)
+        labels.setLayers(wantedLayers)
+        labelLayout = new ResizeObserver(labelExclusions)
+        watchLabelLayout()
+      }
+      return { atlas, dispose }
+    } catch (error) {
+      dispose()
+      throw error
+    }
+  }).pipe(
+    Effect.map(ready => ready && M.AtlasReady() || M.Done()),
+    Effect.catch(() => Effect.succeed(M.AtlasFailed())),
+  ))
 const decodePhoto = Command.make("DecodePhoto", { args: {
   request: Schema.Number, catalog: Catalog, seed: Schema.String, sources: TelescopeSources, index: Schema.Number,
-} }, ({ request, catalog, seed, sources, index }) => Effect.promise(async () => {
-  latestPhoto = request
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  try {
-    if (request !== latestPhoto) return M.Done()
-    const port = document.getElementById("optics"), surface = document.getElementById("observation-image")
-    const backdrop = document.getElementById("observation-backdrop")
-    if (!port) return M.Photo({ request, ready: false })
-    if (surface instanceof HTMLCanvasElement) {
-      unmountOptics()
-      const round = observationAt(catalog, seed, sources, index)
-      if (round.kind !== "mosaic") return M.Photo({ request, ready: false })
-      const image = await loadMosaicImage(round.board)
-      if (request !== latestPhoto || !surface.isConnected) return M.Done()
-      if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, image, round.crop.bounds)
-      clue = mountMosaicClue(surface, round.board, round.crop, image)
-      optics = mountOptics(port, clue)
-      activeOptic = surface
-    } else if (surface instanceof HTMLImageElement) {
-      if (activeOptic !== surface) unmountOptics()
-      await surface.decode()
-      if (request !== latestPhoto || !surface.isConnected) return M.Done()
-      if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, surface)
-      if (activeOptic !== surface) {
-        optics = mountOptics(port, imageOpticalSource(surface))
-        activeOptic = surface
-      } else optics?.fit()
-    } else return M.Photo({ request, ready: false })
-    return M.Photo({ request, ready: true })
-  } catch {
-    return M.Photo({ request, ready: false })
-  }
-}))
+} }, ({ request, catalog, seed, sources, index }) =>
+  clueView.show(request, () => observationAt(catalog, seed, sources, index)).pipe(
+    Effect.map(ready => ready && M.Photo({ request, ready }) || M.Done()),
+    Effect.catch(() => Effect.succeed(M.Photo({ request, ready: false }))),
+  ))
 const discardPhoto = Command.make("DiscardPhoto", {}, () => Effect.sync(() => {
-  latestPhoto++
-  unmountOptics()
+  clueView.discard()
   return M.Done()
 }))
 const photoArgs = (m: Model, sources: typeof TelescopeSources.Type, request: number, index = m.index, seed = m.seed) =>
   ({ request, catalog: m.catalog, seed, sources, index })
 const fitOptics = Command.make("FitOptics", { args: { fill: Schema.Boolean } }, ({ fill }) => Effect.sync(() => {
-  optics?.fit(fill)
+  clueView.fit(fill)
   return M.Done()
 }))
 const steer = Command.make("Steer", { args: {
   action: Camera,
-} }, ({ action }) => Effect.promise(async () => {
+} }, ({ action }) => Effect.gen(function*() {
+  const atlas = sky.current()
   if (action === "north") atlas?.resetOrientation()
   else if (action === "reveal") {
-    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    yield* nextBrowserFrame
     const blocks: SkyOcclusion[] = []
     for (const panel of document.querySelectorAll(occlusionSelector)) {
       const r = panel.getBoundingClientRect()
       if (r.width && r.height) blocks.push([r.left - 16, r.top - 16, r.right + 16, r.bottom + 16])
     }
-    atlas?.reveal(blocks)
+    if (atlas === sky.current()) atlas?.reveal(blocks)
   }
   else atlas?.[action]()
   return M.Done()
 }))
 const zoomOptics = Command.make("ZoomOptics", { args: { scale: Schema.Number } }, ({ scale }) => Effect.sync(() => {
-  optics?.magnify(scale)
+  clueView.magnify(scale)
   return M.Done()
 }))
 const stopMotion = Command.make("StopMotion", {}, () => Effect.sync(() => {
   controls?.stop()
-  optics?.stop()
+  clueView.stop()
   return M.Done()
 }))
-const warmCamera = Command.make("WarmCamera", {}, () => Effect.sync(() => {
-  if (!atlas) void warmSky().catch(() => undefined)
-  return M.Done()
-}))
+const warmCamera = Command.make("WarmCamera", {}, () => sky.warm.pipe(Effect.ignore, Effect.as(M.Done())))
 const syncAtlas = Command.make("SyncAtlas", { args: {
   round: Schema.optionalKey(Round), point: Schema.optionalKey(Coordinate), difficulty: Schema.optionalKey(Difficulty), seed: Schema.optionalKey(Schema.String),
 } }, ({ round, point, difficulty, seed }) => Effect.sync(() => {
+  const atlas = sky.current()
   if (round && difficulty && seed) atlas?.round(round, { difficulty, seed })
   if (point) atlas?.place(point)
   return M.Done()
@@ -501,18 +414,13 @@ const updateFrame = Command.make("UpdateFrame", { args: { galactic: Schema.Boole
   return M.Done()
 }))
 const refreshReadings = Command.make("RefreshReadings", {}, () => Effect.sync(() => {
-  atlas?.refreshReadings()
+  sky.current()?.refreshReadings()
   return M.Done()
 }))
 const saveTour = Command.make("SaveTour", {}, () => Effect.sync(() => {
-  try {
-    localStorage.setItem(tourKey, "1")
-  } catch {
-    // Storage is optional; the guide still closes.
-  }
+  preferences.setItem(tourKey, "1")
   return M.Done()
 }))
-
 const tourCopy = {
   1: ["Tap Guess to place your pin", "Open the sky map using this preview."],
   2: ["Read the clues", "Open Hints for up to two clues, including the constellation."],
@@ -578,7 +486,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     })))
   return Html.component({ name: "AstraGuessr", model: Model, message: M }).make({
   init: $ => {
-    wantedOverlays = savedOverlays()
+    wantedOverlays = decodePreferences(preferences.getItem(surveySettingsKey))
     const difficulty = savedDifficulty()
     return $.set({
     ...resetRound, phase: "Loading", mode: "Observation", error: "", atlas: false, atlasError: false,
@@ -1552,32 +1460,48 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
 })
 }
 
+return Effect.gen(function*() {
+  controls = yield* Effect.acquireRelease(
+    Effect.sync(() => bindMotionControls(app, sky.current)),
+    binding => Effect.sync(binding.destroy),
+  )
+  yield* audio.bind(app, `${BASE}audio/hymn-to-the-dawn-loop.mp3`, state => events.dispatchEvent(new CustomEvent("music", { detail: state })))
+  yield* Effect.acquireRelease(
+    Effect.sync(() => bindSurveyReorder(app, (id, index) => events.dispatchEvent(new CustomEvent("survey-move", { detail: { id, index } })))),
+    stop => Effect.sync(stop),
+  )
+  yield* Effect.addFinalizer(() => Effect.sync(() => {
+    cancelAnimationFrame(labelFrame)
+    cancelAnimationFrame(overlayFrame)
+    if (preferenceTimer) {
+      clearTimeout(preferenceTimer)
+      storeOverlays()
+    }
+  }))
+  const pageExit = Effect.callback<void>((resume, signal) => {
+    function onHide(event: PageTransitionEvent) {
+      controls?.stop()
+      clueView.stop()
+      if (event.persisted) return
+      window.removeEventListener("pagehide", onHide)
+      resume(Effect.void)
+    }
+    window.addEventListener("pagehide", onHide, { signal })
+  })
+  yield* Effect.raceFirst(Layer.launch(BrowserHost.mount(makeGame(journal), {}, app)), pageExit)
+})
+}
+
 const app = document.getElementById("app")
 if (!app) throw new Error("The application root is missing.")
-controls = bindMotionControls(app, () => atlas)
-const stopMusic = bindMusic(app, `${BASE}audio/hymn-to-the-dawn-loop.mp3`, state => events.dispatchEvent(new CustomEvent("music", { detail: state })))
-const stopSurveyReorder = bindSurveyReorder(app, (id, index) => events.dispatchEvent(new CustomEvent("survey-move", { detail: { id, index } })))
-const game = Effect.gen(function*() {
-  const journal = yield* ObservationJournal
-  return yield* Layer.launch(BrowserHost.mount(makeGame(journal), {}, app))
-}).pipe(Effect.provide(ObservationJournalLive), Effect.runFork)
-window.addEventListener("pagehide", event => {
-  controls?.stop()
-  optics?.stop()
-  if (event.persisted) return
-  stopMusic()
-  stopSurveyReorder()
-  controls?.destroy()
-  unmountOptics()
-  labelLayout?.disconnect()
-  labels?.destroy()
-  stopDetailStatus?.()
-  stopCatalogStatus?.()
-  stopImageryStatus?.()
-  stopBackdropStatus?.()
-  cancelAnimationFrame(overlayFrame)
-  clearTimeout(preferenceTimer)
-  if (preferenceTimer) storeOverlays()
-  atlas?.dispose()
-  Effect.runFork(Fiber.interrupt(game))
-})
+const dependencies = Layer.mergeAll(
+  CatalogReader.browser(BASE),
+  SkySession.layer().pipe(Layer.provide(SurveyReader.layer())),
+  ClueView.live,
+  AudioBinding.live.pipe(Layer.provideMerge(BrowserPreferences.live)),
+  ObservationJournalLive,
+)
+Effect.gen(function*() {
+  yield* mountGame(app, yield* CatalogReader, yield* BrowserPreferences, yield* SkySession,
+    yield* ClueView, yield* AudioBinding, yield* ObservationJournal)
+}).pipe(Effect.scoped, Effect.provide(dependencies), Effect.runFork)
