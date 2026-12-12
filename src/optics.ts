@@ -3,6 +3,20 @@ type Gesture = { center: ScreenPoint; span: number }
 
 export const opticZoomStep = 1.3
 
+export function drawOpticBackdrop(
+  canvas: HTMLCanvasElement, image: HTMLImageElement,
+  bounds = { x: 0, y: 0, width: 1, height: 1 },
+) {
+  const context = canvas.getContext("2d")
+  if (!context) return
+  const width = bounds.width * image.naturalWidth, height = bounds.height * image.naturalHeight
+  const scale = Math.min(1, 256 / Math.max(width, height))
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
+  context.drawImage(image, bounds.x * image.naturalWidth, bounds.y * image.naturalHeight,
+    width, height, 0, 0, canvas.width, canvas.height)
+}
+
 export type OpticalView = Readonly<{ w: number; h: number; width: number; height: number; left: number; top: number }>
 type OpticalSource = Readonly<{
   width: () => number

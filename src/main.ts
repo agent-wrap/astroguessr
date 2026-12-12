@@ -13,7 +13,7 @@ import { loadMosaicBoards, loadMosaicImage, type MosaicBoard } from "./mosaic.js
 import { bindMotionControls } from "./motion-controls.js"
 import { bindMusic, musicControl, MusicState } from "./music.js"
 import { createOnlineClient, Guess, Leaderboard, leaderboardSampleSize, OnlineError, RoomCredentials, RoomState } from "./online.js"
-import { imageOpticalSource, mountOptics, opticZoomStep } from "./optics.js"
+import { drawOpticBackdrop, imageOpticalSource, mountOptics, opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { difficulties } from "./sky-difficulty.js"
 import { skyProjections } from "./sky-geometry.js"
@@ -469,6 +469,7 @@ const decodePhoto = Command.make("DecodePhoto", { args: {
   try {
     if (request !== latestPhoto) return M.Done()
     const port = document.getElementById("optics"), surface = document.getElementById("observation-image")
+    const backdrop = document.getElementById("observation-backdrop")
     if (!port) return M.Photo({ request, ready: false })
     if (surface instanceof HTMLCanvasElement) {
       unmountOptics()
@@ -476,6 +477,7 @@ const decodePhoto = Command.make("DecodePhoto", { args: {
       if (round.kind !== "mosaic") return M.Photo({ request, ready: false })
       const image = await loadMosaicImage(round.board)
       if (request !== latestPhoto || !surface.isConnected) return M.Done()
+      if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, image, round.crop.bounds)
       clue = mountMosaicClue(surface, round.board, round.crop, image)
       optics = mountOptics(port, clue)
       activeOptic = surface
@@ -483,6 +485,7 @@ const decodePhoto = Command.make("DecodePhoto", { args: {
       if (activeOptic !== surface) unmountOptics()
       await surface.decode()
       if (request !== latestPhoto || !surface.isConnected) return M.Done()
+      if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, surface)
       if (activeOptic !== surface) {
         optics = mountOptics(port, imageOpticalSource(surface))
         activeOptic = surface
@@ -1257,7 +1260,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           id: "optics", tabindex: observation && flight && "0" || "-1", role: "region",
           "aria-label": "Telescope image. Drag or use arrow keys to pan. Pinch, scroll or use plus and minus to zoom.",
           "aria-hidden": yes(!observation),
-        }).children(round && m.romanCrop && h.canvas.class("optic-image optic-clue").attrs({
+        }).children(round && h.canvas.class("optic-backdrop").attrs({ id: "observation-backdrop", "aria-hidden": "true" }),
+          round && m.romanCrop && h.canvas.class("optic-image optic-clue").attrs({
           id: "observation-image", role: "img", "aria-label": alt,
         }), round && !m.romanCrop && h.img.class("optic-image").attrs({
           id: "observation-image", src: frameSource(round, m.photoAttempt), srcset: frameSet(round, m.photoAttempt),
@@ -1485,6 +1489,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         m.photo === "Error" && button("Retry exposure", M.RetryPhoto()),
       ),
       m.phase === "Select" && m.online === "Closed" && h.section.class("launch").attr("aria-labelledby", "launch-title").children(
+        h.div.class("launch-art").attr("aria-hidden", "true"),
         h.div.class("launch-inner").children(
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
           h.h1.ref(SelectFocus).attrs({ id: "launch-title", tabindex: "-1" }).children(identity()),

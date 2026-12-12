@@ -76,6 +76,17 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 #atlas .aladin-logo-container { display: none; }
 .optic-port { cursor: grab; overflow: hidden; }
 .optic-port.dragging { cursor: grabbing; }
+.optic-backdrop {
+  position: absolute;
+  inset: -38px;
+  width: calc(100% + 76px);
+  height: calc(100% + 76px);
+  object-fit: cover;
+  filter: blur(18px) brightness(.55);
+  opacity: .78;
+  pointer-events: none;
+}
+.flight:not([data-photo="Ready"]) .optic-backdrop { visibility: hidden; }
 .optic-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
 .optical .optic-image { inset: 0 auto auto 0; }
 .optical .optic-clue { width: 100%; height: 100%; }
@@ -891,9 +902,20 @@ kbd {
   align-items: safe center;
   padding: clamp(26px, 7vw, 120px);
   overflow: auto;
-  background: linear-gradient(90deg, #060a10f0, #080d14db 38%, #090d143b 72%, #090d1419),
-    #090f16 url("/frames/4c3c6aa26233-960.webp") center / cover no-repeat;
+  isolation: isolate;
+  background: #090f16;
+  --launch-exposure: url("/frames/4c3c6aa26233-960.webp");
+  --launch-scrim: linear-gradient(90deg, #060a10f0, #080d14db 38%, #090d143b 72%, #090d1419);
 }
+.launch-art { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.launch-art::before, .launch-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--launch-exposure) center / cover no-repeat;
+}
+.launch-art::before { inset: -38px; filter: blur(18px) brightness(.55); }
+.launch::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--launch-scrim); pointer-events: none; }
 .launch-inner { width: min(100%, 480px); --launch-gap: 6px; }
 .launch-kicker { color: var(--mint); font: 10px var(--mono); letter-spacing: .16em; }
 .launch h1 { margin: 15px 0; }
@@ -1000,9 +1022,9 @@ kbd {
 }
 @media (max-width: 520px) {
   .launch {
-    background-image: linear-gradient(0deg, #060a10f2 5%, #080d14d9 56%, #080d1466), url("/frames/4c3c6aa26233-960.webp");
-    background-position: center, 64% center;
+    --launch-scrim: linear-gradient(0deg, #060a10f2 5%, #080d14d9 56%, #080d1466);
   }
+  .launch-art::after { background-position: 64% center; }
   .launch-inner { margin-top: 38px; }
   .online-form { grid-template-columns: 1fr; }
   .flight[data-pip-guide="true"] .optics-caption {
@@ -1012,6 +1034,12 @@ kbd {
   .flight[data-expanded="true"][data-mode="Observation"][data-phase="Reveal"] .result-console {
     width: min(350px, calc(100% - 2 * var(--gutter)));
     bottom: calc(var(--bottom) + max(54px, var(--pip-height) + 8px));
+  }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  .launch-art::after {
+    inset-block: 9% 20%;
+    mask-image: linear-gradient(transparent, #000 16%, #000 85%, transparent);
   }
 }
 @media (max-width: 550px) and (orientation: portrait) {
