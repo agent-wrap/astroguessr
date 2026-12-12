@@ -1325,22 +1325,29 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         button("Fit", M.Fit({ fill: false }), "fit-control").attrs({ "aria-label": "Fit image", title: "Fit image (0)" }),
         button("Fill", M.Fit({ fill: true }), "fit-control").attrs({ "aria-label": "Fill screen", title: "Fill screen", disabled: present(m.photo !== "Ready") }),
       ),
-      flight && !observation && m.inspector && h.div.class("inspector-dismiss").attr("aria-hidden", "true").on("click", M.DismissInspector()),
-      flight && h.div.class("utility").children(
+      flight && h.div.class("help-tools").attrs({ role: "group", "aria-label": "Flight help" }).children(
         musicControl(h, m.music, true),
-        !observation && m.tour !== 3 && h.button.class("eu-btn utility-button camera-toggle").attrs({
-          type: "button", "aria-label": cameraLabel, "aria-expanded": yes(cameraOpen), "aria-controls": "sky-camera-controls",
-        }).on("click", M.ToggleCamera()).children("Camera"),
         guessing && h.button.ref(HintFocus).class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.hintsOpen), "aria-describedby": m.tour === 2 && "guide-2" || undefined,
         }).on("click", M.ToggleHints()).children("Hints", h.span.children(`${m.hint}/2`)),
-        guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attr("type", "button").on("click", M.TourStart()).children("Guide"),
+        guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attr("type", "button").on("click", M.TourStart()).children("Tutorial"),
+        guessing && !observation && tip(2),
+        m.hintsOpen && guessing && h.aside.class("drawer instrument hint-drawer").attr("aria-label", "Observation hints").children(
+          h.div.class("drawer-title").children(h.strong.children("Observation hints"), tool("×", "Close hints", M.ToggleHints())),
+          h.p.attr("aria-live", "polite").children(hintText),
+          m.hint < 2 && button(nextHint, M.Hint()),
+        ),
+      ),
+      flight && !observation && m.inspector && h.div.class("inspector-dismiss").attr("aria-hidden", "true").on("click", M.DismissInspector()),
+      flight && !observation && h.div.class("utility").children(
         !observation && h.div.class("sky-tools").attrs({ role: "group", "aria-label": "Sky map settings" }).children(
+          inspectorButton("Projection", "projection", "projection-drawer"),
           inspectorButton("Surveys", "surveys", "survey-drawer"),
           inspectorButton("Overlays", "overlays", "layer-drawer"),
-          inspectorButton("Projection", "projection", "projection-drawer"),
         ),
-        guessing && !observation && tip(2),
+        m.tour !== 3 && h.button.class("eu-btn utility-button camera-toggle").attrs({
+          type: "button", "aria-label": cameraLabel, "aria-expanded": yes(cameraOpen), "aria-controls": "sky-camera-controls",
+        }).on("click", M.ToggleCamera()).children("Camera"),
         guessing && !observation && m.inspector !== "projection" && tip(4, "tour-inspector-anchor"),
         guessing && !observation && m.inspector !== "overlays" && tip(5, "tour-inspector-anchor"),
         guessing && !observation && m.inspector !== "surveys" && tip(6, "tour-inspector-anchor"),
@@ -1433,11 +1440,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             }).on("click", M.ChooseProjection({ id })).children(h.strong.children(`${label} · ${id}`), h.span.children(projectionCopy[id]))),
           ),
           button("Restore default (AIT)", M.ChooseProjection({ id: "AIT" })).attr("disabled", present(m.overlays.projection === "AIT")),
-        ),
-        m.hintsOpen && guessing && h.aside.class("drawer instrument hint-drawer").attr("aria-label", "Observation hints").children(
-          h.div.class("drawer-title").children(h.strong.children("Observation hints"), tool("×", "Close hints", M.ToggleHints())),
-          h.p.attr("aria-live", "polite").children(hintText),
-          m.hint < 2 && button(nextHint, M.Hint()),
         ),
       ),
       flight && h.div.class("coordinate-ribbon instrument").attrs({

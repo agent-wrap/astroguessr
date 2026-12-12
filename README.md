@@ -65,7 +65,7 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
   a sky pin and a confirmed range. The result compares the pinned and target
   coordinates, distances, errors and points in both views.
 - **Hints** gives up to two optional clues. The eight-step guide opens on the
-  first visit and points to the **Guess** preview. Select **Guide** to replay
+  first visit and points to the **Guess** preview. Select **Tutorial** to replay
   it or press `Escape` to skip it. It walks through Projection, Overlays,
   and Surveys with optional actions on the live controls.
 - **Ambient music** is optional and off by default. The player remembers
