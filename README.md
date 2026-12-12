@@ -20,12 +20,14 @@ GitHub Pages and its deployment workflow are intentionally not configured.
 
 ## Controls
 
-- Choose **Easy** (3°), **Medium** (15°), **Hard** (45°), or **Hardcore**
-  (all-sky, no outline). The outline guides the search without restricting
-  navigation. Every flight shuffles all 15 exposures without repeats. Each
+- Choose **Easy**, **Medium**, **Hard**, or **Hardcore** (all-sky, no outline).
+  The first three modes start with successively wider search outlines that
+  grow with the field size. They never restrict navigation. Every flight
+  shuffles all 15 exposures without repeats. Each
   mode uses the same scoring, for up to 150,000 points per flight.
-- Each exposure opens in **Observation**. Drag, pinch, or scroll to inspect the image.
-  **Fit image** shows the entire exposure without distorting it.
+- Each exposure opens in **Observation**, fitted to show the whole image
+  without distortion. Use **+** and **−**, pinch, or scroll to zoom.
+  Drag to pan, **Fill** to fill the view, or **Fit** to reset it.
   The **Source** link opens the original image release, which can name the target.
 - Select **Guess**, click the bottom-right preview, or press `V` to swap
   between the full-screen views without resetting either camera. Use the
@@ -37,8 +39,9 @@ GitHub Pages and its deployment workflow are intentionally not configured.
   and [map data credits](public/sky-credits.txt) are available in that menu.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
   movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
-  Click the sky or press `Enter` or `Space` to place a pin. **Pin center**
-  also works on touch and keyboard.
+  Click or tap the sky without dragging to pin that point. **Pin center**
+  (or `Enter` or `Space` with the atlas focused) pins the center. Lock
+  Coordinates shows the pinned RA and Dec separately from live coordinates.
 - **Field** zooms to the observation's angular scale without revealing its location.
 - Change the range using the slider, its arrow keys, or a landmark. Select
   **Set range** to confirm it, even if you want the starting value. Editing a
@@ -47,6 +50,9 @@ GitHub Pages and its deployment workflow are intentionally not configured.
 - **Hints** gives up to two optional clues. The five-step guide opens on the
   first visit and points to the **Guess** preview. Select **Guide** to replay
   it or press `Escape` to skip it.
+- **Ambient music** is optional and off by default. The player remembers
+  your choice and starts only after a click or tap. The flight HUD's music
+  button can mute it, and the selector links to the music credit.
 
 Direction earns 5,000 points inside the
 footprint and decays with great-circle separation outside it. Distance earns

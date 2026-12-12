@@ -6,8 +6,9 @@ import { flightRounds, formatDistance, galactic, landmarks, maxLog, minLog, scor
 import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
 import { initialRange, lockedGuess, reviseRange } from "./lock.js"
 import { bindMotionControls } from "./motion-controls.js"
+import { bindMusic, MusicState } from "./music.js"
 import { createOnlineClient, Guess, Leaderboard, OnlineError, RoomCredentials, RoomState } from "./online.js"
-import { mountOptics } from "./optics.js"
+import { mountOptics, opticZoomStep } from "./optics.js"
 import { difficulties } from "./sky-difficulty.js"
 import { type mountSkyLabels } from "./sky-labels.js"
 import { prefetchSurvey } from "./survey.js"
@@ -33,13 +34,14 @@ const Model = Schema.Struct({
   range: Schema.Struct({ log: Schema.Number, accepted: Schema.Boolean }),
   hint: Schema.Number, hintsOpen: Schema.Boolean, galactic: Schema.Boolean,
   started: Schema.Number, now: Schema.Number, tour: Tour,
-  fitted: Schema.Boolean, science: Schema.Boolean,
+  science: Schema.Boolean,
   difficulty: Difficulty, seed: Schema.String, layers: SkyLayers, layersOpen: Schema.Boolean, expanded: Schema.Boolean,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   online: OnlinePanel, scoreMode: Difficulty, scores: Leaderboard, nickname: Schema.String, roomCode: Schema.String,
   credentials: Schema.NullOr(RoomCredentials), room: Schema.NullOr(RoomState), netEpoch: Schema.Number,
   pending: Schema.NullOr(OnlineAction), onlineError: Schema.String, pollError: Schema.String, savedScore: Schema.Boolean,
   guesses: Schema.Array(Guess),
+  music: MusicState,
 })
 type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
@@ -51,7 +53,8 @@ const M = UiSchema.TaggedEnum({
   Mode: { mode: Mode }, Swap: {}, Frame: {}, Pin: { point: Coordinate },
   Range: { value: Schema.Number }, SetRange: {},
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
-  Fit: {}, Science: {},
+  Fit: { fill: Schema.Boolean }, Science: {},
+  MusicChanged: { state: MusicState },
   Online: { panel: OnlinePanel }, ScoreMode: { difficulty: Difficulty },
   Nickname: { value: Schema.String }, RoomCode: { value: Schema.String }, Net: { action: OnlineAction }, LeaveRoom: {},
   RoomReceived: { epoch: Schema.Number, poll: Schema.Boolean, credentials: RoomCredentials, room: RoomState },
@@ -79,11 +82,12 @@ const newSeed = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), val
 const current = (m: Model) => m.rounds[m.index]
 const total = (m: Model) => number.format(m.room?.standings.find(player => player.id === m.room?.selfId)?.score
   ?? Object.values(m.results).reduce((n, r) => n + r.direction + r.distance, 0))
-const resetRound = { pin: Option.none<Point>(), range: initialRange, hint: 0, hintsOpen: false, fitted: false, science: false, started: 0, now: 0 }
+const resetRound = { pin: Option.none<Point>(), range: initialRange, hint: 0, hintsOpen: false, science: false, started: 0, now: 0 }
 const initialLayers = { stars: true, constellations: true, galaxies: false }
 const noLayers = { stars: false, constellations: false, galaxies: false }
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
+const decodeMusic = Schema.decodeUnknownOption(MusicState)
 const SkyFocus = Html.ref("sky", "div")
 const OpticFocus = Html.ref("optic", "div")
 const HintFocus = Html.ref("hint", "button")
@@ -280,14 +284,13 @@ const decodePhoto = Command.make("DecodePhoto", { args: { request: Schema.Number
     return M.Photo({ request, ready: false })
   }
 }))
-const fitOptics = Command.make("FitOptics", { args: { fit: Schema.Boolean, frame: Schema.optionalKey(Schema.String) } }, ({ fit, frame }) => Effect.promise(async () => {
-  if (frame) {
+const fitOptics = Command.make("FitOptics", { args: { fill: Schema.Boolean } }, ({ fill }) => Effect.promise(async () => {
+  if (!optics) {
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-    optics?.destroy()
     const port = document.getElementById("optics"), image = document.getElementById("observation-image")
-    if (port && image instanceof HTMLImageElement) optics = mountOptics(port, image, frame)
+    if (!optics && port && image instanceof HTMLImageElement) optics = mountOptics(port, image)
   }
-  optics?.fit(fit)
+  optics?.fit(fill)
   return M.Done()
 }))
 const steer = Command.make("Steer", { args: {
@@ -368,9 +371,9 @@ const visibleLayers = (m: Model) => {
   return noLayers
 }
 const difficultyCopy = {
-  Easy: ["3° search radius", "Start with a tight outline around a small patch of sky."],
-  Medium: ["15° search radius", "Start with a wider outline and more sky to explore."],
-  Hard: ["45° search radius", "Search a broad region with a faint outline to guide you."],
+  Easy: ["Tight search region", "Start with a tight outline that grows for wider exposures."],
+  Medium: ["Wider search region", "Search more sky around each exposure, with more room for wider fields."],
+  Hard: ["Broad search region", "Search a broad region that grows with the field size."],
   Hardcore: ["Entire sky", "Start all-sky without an outline. Use the image and its clues to find your bearings."],
 }
 
@@ -380,13 +383,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     rounds: [], index: 0, results: {}, galactic: false, tour: 0, difficulty: "Medium", seed: "",
     layers: initialLayers, layersOpen: false, expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     online: "Closed", scoreMode: "Medium", scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
-    netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, guesses: [],
+    netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, guesses: [], music: "Off",
   }).run(load.make()),
   update: {
     Loaded: ($, { rounds, seed }) => {
       const round = rounds[0]
       if (!round) return $.evolve({ phase: "Error", error: "No telescope observations were available." })
-      return $.evolve({ phase: "Select", rounds, seed }).run(fitOptics.make({ fit: false, frame: round.id }),
+      return $.evolve({ phase: "Select", rounds, seed }).run(fitOptics.make({ fill: false }),
         decodePhoto.make({ request: $.model.photoRequest }), HtmlCommand.focus(SelectFocus, done))
     },
     Difficulty: ($, { difficulty }) => {
@@ -402,7 +405,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       if (m.photo === "Ready") started = Date.now()
       const update = $.evolve({ phase: "Guessing", started, now: started, tour })
       const roundArgs = { round, difficulty: m.difficulty, seed: m.seed }
-      const commands = [m.atlas && syncAtlas.make(roundArgs) || boot.make(roundArgs)]
+      const commands = [m.atlas && syncAtlas.make(roundArgs) || boot.make(roundArgs), fitOptics.make({ fill: false })]
       if (upcoming && started) commands.push(preload.make({ round: upcoming }))
       if (tour === 1) return update.run(...commands, HtmlCommand.focus(PipFocus, done))
       return update.run(...commands, HtmlCommand.focus(OpticFocus, done))
@@ -417,7 +420,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         ...resetRound, phase: "Select", mode: "Observation", results: {}, guesses: [], index: 0, expanded: false, rounds, seed,
         online: "Closed", room: null, pending: null, onlineError: "", pollError: "", netEpoch: m.netEpoch + 1, savedScore: false,
         photo: "Loading", photoRequest: request, photoAttempt: 0,
-      }).run(fitOptics.make({ fit: false, frame: round.id }), decodePhoto.make({ request }), HtmlCommand.focus(SelectFocus, done))
+      }).run(fitOptics.make({ fill: false }), decodePhoto.make({ request }), HtmlCommand.focus(SelectFocus, done))
     },
     Photo: ($, { request, ready }) => {
       const m = $.model
@@ -450,6 +453,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve({ atlasError: false }).run(boot.make({ round, difficulty: $.model.difficulty, seed: $.model.seed }))
     },
     Done: $ => $.model,
+    MusicChanged: ($, { state }) => $.evolve({ music: state }),
     Mode: ($, { mode }) => {
       if (!isFlight($.model) || mode === $.model.mode) return $.model
       const update = $.evolve({ mode, layersOpen: false })
@@ -507,10 +511,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       if ($.model.mode !== "Guess" || !$.model.atlas) return $.model
       return $.run(steer.make({ action }))
     },
-    Fit: $ => {
-      const fitted = !$.model.fitted
-      return $.evolve({ fitted }).run(fitOptics.make({ fit: fitted }))
-    },
+    Fit: ($, { fill }) => $.run(fitOptics.make({ fill })),
     Science: $ => $.evolve({ science: !$.model.science }),
     TourStart: $ => {
       if ($.model.phase !== "Guessing") return $.model
@@ -555,7 +556,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         .run(stopMotion.make(), HtmlCommand.focus(SummaryFocus, done))
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 })
-        .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }), fitOptics.make({ fit: false, frame: round.id }),
+        .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }), fitOptics.make({ fill: false }),
           decodePhoto.make({ request }), HtmlCommand.focus(OpticFocus, done))
     },
     Online: ($, { panel }) => {
@@ -604,7 +605,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         results: {}, guesses: [], savedScore: false, expanded: false, layersOpen: false, tour: 0,
         photo: "Loading", photoRequest: request, photoAttempt: 0,
       }).run(saveRoom.make({ credentials: null }), stopMotion.make(), setLabels.make({ layers: noLayers }),
-        fitOptics.make({ fit: false, frame: round.id }), decodePhoto.make({ request }), HtmlCommand.focus(SelectFocus, done))
+        fitOptics.make({ fill: false }), decodePhoto.make({ request }), HtmlCommand.focus(SelectFocus, done))
     },
     ScoresReceived: ($, { epoch, scores, submitted }) => {
       const m = $.model
@@ -660,7 +661,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           tour: 0, hintsOpen: false, layersOpen: false, photo: newRound && "Loading" || m.photo, photoRequest: request, photoAttempt: 0 })
         const commands = [stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(RevealFocus, done), saveRoom.make({ credentials })]
         if (newRound) {
-          commands.push(fitOptics.make({ fit: false, frame: round.id }))
+          commands.push(fitOptics.make({ fill: false }))
           const photoCommand = decodePhoto.make({ request })
           if (!m.atlas) return update.run(...commands, photoCommand, boot.make(args))
           if (own) commands.push(syncAtlas.make({ ...args, point: own.guess.pin }))
@@ -677,11 +678,18 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const update = $.evolve({ ...resetRound, ...incoming, mode: "Observation", phase: "Guessing", online: "Closed",
         tour, photo: "Loading", photoRequest: request, photoAttempt: 0 })
       return update.run(saveRoom.make({ credentials }), stopMotion.make(), setLabels.make({ layers: noLayers }),
-        m.atlas && syncAtlas.make(args) || boot.make(args), fitOptics.make({ fit: false, frame: round.id }),
+        m.atlas && syncAtlas.make(args) || boot.make(args), fitOptics.make({ fill: false }),
         decodePhoto.make({ request }), HtmlCommand.focus(OpticFocus, done))
     },
   },
   subscriptions: ({ model }) => [
+    Subscription.make("music", Stream.fromEventListener(events, "music").pipe(
+      Stream.filterMap(event => {
+        if (event instanceof CustomEvent) return Result.fromOption(decodeMusic(event.detail), () => "Invalid music state")
+        return Result.fail("Expected a music state")
+      }),
+      Stream.map(state => M.MusicChanged({ state })),
+    )),
     Subscription.make("pin", Stream.fromEventListener(events, "pin").pipe(
       Stream.filterMap(event => {
         if (event instanceof CustomEvent) return Result.fromOption(decodePoint(event.detail), () => "Invalid pin position")
@@ -729,6 +737,21 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     }).on("click", message).children(label)
     const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
+    const musicActive = m.music === "Playing"
+    const musicPending = m.music === "Starting"
+    const musicFailed = m.music === "Unavailable"
+    let musicTitle = "Play ambient music"
+    if (musicActive) musicTitle = "Mute ambient music"
+    if (musicPending) musicTitle = "Cancel music playback"
+    if (musicFailed) musicTitle = "Music unavailable. Select to retry."
+    const musicControl = (hud: boolean) => h.div.class("music-control").children(
+      h.button.class(`eu-btn music-toggle ${hud && "utility-button" || ""}`).attrs({
+        type: "button", "data-music-toggle": "", "aria-label": "Ambient music", "aria-pressed": yes(musicActive),
+        "aria-busy": yes(musicPending), title: musicTitle,
+      }).children(h.span.class("music-symbol").attr("aria-hidden", "true").children(musicFailed && "♪!" || "♪"),
+        !hud && h.span.children("Music ", musicActive && "on" || musicPending && "loading" || "off")),
+      h.span.class("music-feedback").attr("role", "status").children(musicFailed && "Music could not play. Try again."),
+    )
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
     const identity = () => h.img.class("identity-lockup").attrs({
@@ -772,8 +795,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     let hintText = "Two clues are available for this observation."
     if (round && m.hint > 0) hintText = round.hint
     if (round && m.hint > 1) hintText = `${round.hint} Constellation: ${round.constellation}.`
-    let pinText = "Tap the sky or pin the center"
-    if (Option.isSome(m.pin)) pinText = sexagesimal(m.pin.value).join(" / ")
+    const pinned = Option.map(m.pin, sexagesimal)
     let lockCopy = "Set a sky pin and range to lock"
     if (pinSet) lockCopy = "Confirm a range to lock"
     if (rangeSet) lockCopy = "Place a sky pin to lock"
@@ -787,8 +809,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     if (m.room) next = "Ready for next round"
     if (m.room && m.index + 1 === m.rounds.length) next = "Ready for final report"
     if (roomReady(m)) next = "Waiting for other players"
-    let fitLabel = "Fit image"
-    if (m.fitted) fitLabel = "Fill screen"
     let surveyLabel = "Starting atlas"
     if (m.atlasError) surveyLabel = "Atlas unavailable"
     let pipSize = "Expand preview", pipGlyph = "⛶"
@@ -873,11 +893,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           h.span.class("optic-spec").children(`${round.instrument}  /  ${fieldScale}`)),
       ),
       flight && observation && h.div.class("optic-tools instrument").children(
-        tool("−", "Zoom observation out", M.Zoom({ scale: 1.6 })),
-        tool("+", "Zoom observation in", M.Zoom({ scale: 0.625 })),
-        button(fitLabel, M.Fit(), "fit-control"),
+        tool("−", "Zoom observation out", M.Zoom({ scale: 1 / opticZoomStep })),
+        tool("+", "Zoom observation in", M.Zoom({ scale: opticZoomStep })),
+        button("Fit", M.Fit({ fill: false }), "fit-control").attrs({ "aria-label": "Fit image", title: "Fit image (0)" }),
+        button("Fill", M.Fit({ fill: true }), "fit-control").attrs({ "aria-label": "Fill screen", title: "Fill screen", disabled: present(m.photo !== "Ready") }),
       ),
       flight && h.div.class("utility").children(
+        musicControl(true),
         guessing && !observation && h.button.class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.layersOpen), "aria-controls": "layer-drawer",
         }).on("click", M.ToggleLayers()).children("Layers"),
@@ -908,7 +930,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           m.hint < 2 && button(nextHint, M.Hint()),
         ),
       ),
-      flight && h.div.class("coordinate-ribbon instrument").attrs({ hidden: present(observation) }).children(
+      flight && h.div.class("coordinate-ribbon instrument").attrs({
+        hidden: present(observation), role: "group", "aria-label": "Live sky coordinates",
+      }).children(
         button(frameLabel, M.Frame(), "frame-toggle"),
         h.div.children(h.span.children(frameA), h.output.attr("id", "coord-a")),
         h.div.children(h.span.children(frameB), h.output.attr("id", "coord-b")),
@@ -963,6 +987,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           button(`Start ${m.difficulty} flight`, M.Start(), "launch-start", "primary"),
           h.div.class("launch-secondary").children(button("High scores", M.Online({ panel: "Scores" })),
             button("Multiplayer", M.Online({ panel: "Rooms" }))),
+          h.div.class("launch-audio").children(musicControl(false),
+            h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer",
+              title: "Hymn To The Dawn by Scott Buckley · CC BY 4.0" }).children("Music credits ↗")),
         ),
       ),
       m.phase === "Loading" && h.div.class("system-message").attr("role", "status").children("Loading observation catalog…"),
@@ -1019,9 +1046,18 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.class("lock-stage").children(
           h.span.class("stage-id").children("01"),
           h.div.class("stage-content").children(
-            h.div.class("stage-head").children(h.strong.children("Sky pin"), badge(pinSet && "SET" || "REQUIRED", pinSet)),
-            h.div.class("pin-entry").children(h.span.attr("id", "pin-status").children(pinText),
-              button("Pin center", M.Camera({ action: "pinCenter" }), "pin-command"),
+            h.div.class("stage-head").children(h.strong.children("Sky pin"), badge(pinSet && "Pinned" || "Not pinned", pinSet)),
+            h.div.class("pin-entry").children(
+              h.div.attrs({ id: "pin-status", role: "status" }).children(
+                Option.isSome(pinned) && h.div.class("pinned-coords").attr("aria-label", "Pinned coordinates").children(
+                  h.span.children(h.b.children("RA"), pinned.value[0]),
+                  h.span.children(h.b.children("Dec"), pinned.value[1]),
+                ),
+                !pinSet && h.span.children("Click or tap the sky to pin."),
+              ),
+              button("Pin center", M.Camera({ action: "pinCenter" }), "pin-command").attrs({
+                "aria-describedby": "pin-status", disabled: present(!m.atlas || waiting),
+              }),
             ),
           ),
         ),
@@ -1073,10 +1109,10 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             result && button("◇ Your Pin", M.Camera({ action: "guess" }), "pin-action"),
             button("⊙ Target", M.Camera({ action: "target" }), "target-action"),
           ),
-          h.div.class("result-actions").children(result && button("Science & credits", M.Science(), "science-action"),
-            h.button.class("eu-btn").attrs({ type: "button", "data-variant": "primary", disabled: present(roomReady(m) || m.pending === "advance") })
-              .on("click", M.Next()).children(next)),
         ),
+        h.div.class("result-actions").children(result && button("Science & credits", M.Science(), "science-action"),
+          h.button.class("eu-btn next-action").attrs({ type: "button", "data-variant": "primary", disabled: present(roomReady(m) || m.pending === "advance") })
+            .on("click", M.Next()).children(next)),
       ),
       reveal && round && result && m.science && h.aside.class("drawer science-drawer instrument").attr("aria-label", "Science and credits").children(
         h.div.class("drawer-title").children(h.strong.children("Science & credits"), tool("×", "Close science and credits", M.Science())),
@@ -1110,11 +1146,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
 const app = document.getElementById("app")
 if (!app) throw new Error("The application root is missing.")
 controls = bindMotionControls(app, () => atlas)
+const stopMusic = bindMusic(app, `${BASE}audio/hymn-to-the-dawn-loop.mp3`, state => events.dispatchEvent(new CustomEvent("music", { detail: state })))
 const game = Layer.launch(BrowserHost.mount(Game, {}, app)).pipe(Effect.runFork)
 window.addEventListener("pagehide", event => {
   controls?.stop()
   optics?.stop()
   if (event.persisted) return
+  stopMusic()
   controls?.destroy()
   optics?.destroy()
   labelLayout?.disconnect()

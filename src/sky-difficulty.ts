@@ -1,4 +1,4 @@
-import { wrap, vector, type Vector } from "./astro.js"
+import { separation, wrap, vector, type Vector } from "./astro.js"
 import type { Point } from "./catalog.js"
 
 export const difficulties: readonly ["Easy", "Medium", "Hard", "Hardcore"] = ["Easy", "Medium", "Hard", "Hardcore"]
@@ -35,15 +35,24 @@ function seeded(material: string) {
   }
 }
 
-const radiusFor = { Easy: 3, Medium: 15, Hard: 45 }
+const radiusPolicy = {
+  Easy: { floor: 3, growth: 4, room: 3.6 },
+  Medium: { floor: 15, growth: 7, room: 4.2 },
+  Hard: { floor: 45, growth: 8, room: 5 },
+}
 
-export function searchCap({ difficulty, seed }: SkyDifficulty, roundId: string, target: Point): SkyCap | undefined {
+export function searchCap({ difficulty, seed }: SkyDifficulty, roundId: string, target: Point, footprint: readonly Point[] = []): SkyCap | undefined {
   if (difficulty === "Hardcore") return
-  const radius = radiusFor[difficulty]
+  const fieldRadius = footprint.reduce((furthest, corner) => Math.max(furthest, separation(target, corner)), 0)
+  const { floor, growth, room } = radiusPolicy[difficulty]
+  const radius = Math.max(floor + growth * Math.sqrt(fieldRadius), room * fieldRadius)
   const random = seeded(JSON.stringify([seed, roundId, difficulty]))
   const bearing = random() * 2 * Math.PI
+  // By the spherical triangle inequality the whole footprint stays inside,
+  // even when its longest diagonal points away from the new center.
+  const maxOffset = Math.min(radius * 0.78, radius * 0.9 - fieldRadius)
   const inner = Math.cos(radius * rad * 0.2)
-  const outer = Math.cos(radius * rad * 0.78)
+  const outer = Math.cos(maxOffset * rad)
   const distance = Math.acos(inner + random() * (outer - inner))
   const center = skyPoint(target, bearing, distance)
   return { center, radius, at: fraction => skyPoint(center, fraction * 2 * Math.PI, radius * rad) }

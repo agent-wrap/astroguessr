@@ -83,6 +83,8 @@ export function startAtlas(
   let lastFov: Point | undefined
   let pendingRoll = 0
   let rollDrag: { id: number; x: number } | undefined
+  let pinTap: { id: number; x: number; y: number } | undefined
+  const touches = new Set<number>()
   let settling = 0
   const surface = host.querySelector("canvas.aladin-imageCanvas")
   function renderSize(): Point {
@@ -112,6 +114,7 @@ export function startAtlas(
   function stopMotion() {
     motion.stop()
     pendingRoll = 0
+    pinTap = undefined
     if (!rollDrag) return
     const { id } = rollDrag
     rollDrag = undefined
@@ -329,17 +332,54 @@ export function startAtlas(
     ["q", "roll-left"], ["e", "roll-right"], ["+", "zoom-in"], ["=", "zoom-in"], ["-", "zoom-out"],
   ])
   const keyboard = new Set<string>()
-  let suppressClick = false
+  const pointerTracking = { capture: true, signal }
+  // Aladin can report both the touchend and synthesized mouseup for one tap.
+  // Own pin eligibility with Pointer Events; Aladin still owns motion.
+  window.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return
+    touches.add(event.pointerId)
+    if (touches.size > 1) pinTap = undefined
+  }, pointerTracking)
   host.addEventListener("pointerdown", event => {
     if (event.button !== 0) return
     stopMotion()
-    suppressClick = event.pointerType === "mouse" && event.shiftKey
-    if (!suppressClick) return
+    if (event.pointerType !== "mouse" || !event.shiftKey) {
+      const node = event.target
+      if (!revealed && event.isPrimary && touches.size <= 1 && node instanceof HTMLCanvasElement &&
+        (node.classList.contains("aladin-catalogCanvas") || node.classList.contains("aladin-imageCanvas"))) {
+        pinTap = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      }
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     rollDrag = { id: event.pointerId, x: event.clientX }
     host.setPointerCapture(event.pointerId)
   }, { capture: true, signal })
+  const moved = (event: PointerEvent, tap: { x: number; y: number }) =>
+    (event.clientX - tap.x) ** 2 + (event.clientY - tap.y) ** 2 > 25
+  window.addEventListener("pointermove", event => {
+    const tap = pinTap
+    if (tap?.id === event.pointerId &&
+      (moved(event, tap) || event.getCoalescedEvents?.().some(sample => moved(sample, tap)))) pinTap = undefined
+  }, pointerTracking)
+  window.addEventListener("pointerup", event => {
+    touches.delete(event.pointerId)
+    const tap = pinTap
+    if (tap?.id !== event.pointerId) return
+    pinTap = undefined
+    if (revealed || event.button !== 0 || moved(event, tap)) return
+    const bounds = host.getBoundingClientRect()
+    const x = event.clientX - bounds.left, y = event.clientY - bounds.top
+    if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) return
+    const point = viewer.pix2world(x, y, "icrs")
+    if (point?.every(Number.isFinite)) onPin(point)
+  }, pointerTracking)
+  window.addEventListener("pointercancel", event => {
+    touches.delete(event.pointerId)
+    if (pinTap?.id === event.pointerId) pinTap = undefined
+  }, pointerTracking)
+  host.addEventListener("wheel", () => { pinTap = undefined }, { passive: true, signal })
   host.addEventListener("pointermove", event => {
     if (event.pointerType === "mouse" || event.pointerType === "pen") {
       mouse = [event.clientX, event.clientY]
@@ -354,6 +394,9 @@ export function startAtlas(
   const endRoll = (event: PointerEvent) => {
     if (rollDrag?.id === event.pointerId) rollDrag = undefined
   }
+  host.addEventListener("lostpointercapture", event => {
+    if (pinTap?.id === event.pointerId) pinTap = undefined
+  }, { signal })
   host.addEventListener("lostpointercapture", endRoll, { signal })
   host.addEventListener("pointerup", endRoll, { signal })
   host.addEventListener("pointercancel", endRoll, { signal })
@@ -361,10 +404,6 @@ export function startAtlas(
     mouse = undefined
     readCursor(...center())
   }, { signal })
-  viewer.on("click", ({ ra, dec, isDragging }) => {
-    if (suppressClick || isDragging || revealed || !Number.isFinite(ra) || !Number.isFinite(dec)) return
-    onPin([ra, dec])
-  })
   viewer.on("positionChanged", ({ dragging }) => {
     // Aladin only reports its inertial motion through the throttled callback.
     if (!dragging) settling = 3
@@ -399,9 +438,9 @@ export function startAtlas(
     keyboard.clear()
   }
   window.addEventListener("keyup", releaseKey, { signal })
-  window.addEventListener("blur", () => { releaseKeys(); stopMotion() }, { signal })
+  window.addEventListener("blur", () => { releaseKeys(); stopMotion(); touches.clear() }, { signal })
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { releaseKeys(); stopMotion() }
+    if (document.hidden) { releaseKeys(); stopMotion(); touches.clear() }
   }, { signal })
   host.addEventListener("blur", releaseKeys, { signal })
   host.addEventListener("keydown", event => {
@@ -442,7 +481,6 @@ export function startAtlas(
       controls.abort()
       if (frame) cancelAnimationFrame(frame)
       projections.clear()
-      viewer.on("click", undefined)
       viewer.on("positionChanged", undefined)
       viewer.on("rotationChanged", undefined)
       overlay.dispose()
@@ -459,7 +497,7 @@ export function startAtlas(
       revealed = false
       pin = undefined
       comparison = undefined
-      region = difficulty && searchCap(difficulty, value.id, value.center)
+      region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
       fieldActive = !region
       if (!first || region) reset()
       boxLayer.removeAll()

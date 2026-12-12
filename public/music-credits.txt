@@ -1,0 +1,7 @@
+"Hymn To The Dawn" by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+
+Original track: https://www.scottbuckley.com.au/library/hymn-to-the-dawn/
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+AstraGuessr modifications: excerpted 0:06–2:06 of the original, crossfaded the last 4 seconds back into the first 4 seconds of the excerpt for looping, reduced gain by 7 dB, and re-encoded as a stereo 96 kbps MP3. The output begins at original 0:10 and lasts 1:56.

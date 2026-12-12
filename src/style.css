@@ -73,7 +73,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 #atlas .aladin-logo-container { display: none; }
 .optic-port { cursor: grab; overflow: hidden; }
 .optic-port.dragging { cursor: grabbing; }
-.optic-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.optic-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
 .optical .optic-image { inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
 .atlas:focus-visible, .optic-port:focus-visible { outline-offset: -4px; }
 .atlas-signal {
@@ -216,6 +216,14 @@ kbd {
 }
 .flight[data-fui] .eu-btn.utility-button { min-height: 36px; padding: 0 11px; background: var(--plate); color: var(--eu-ink); }
 .utility-button span { color: var(--mint); font: 10px var(--mono); }
+.music-control { position: relative; }
+.flight[data-fui] .eu-btn.music-toggle { display: flex; gap: 6px; align-items: center; min-height: 34px; padding: 0 8px; }
+.flight[data-fui] .music-toggle .music-symbol { color: var(--dim); font: 16px/1 var(--mono); }
+.flight[data-fui] .music-toggle[aria-pressed="true"] .music-symbol { color: var(--mint); }
+.flight[data-fui] .utility .music-toggle { min-width: 36px; min-height: 36px; }
+.music-feedback { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.launch-audio { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.launch-audio a { color: var(--dim); font: 10px var(--mono); }
 
 .pip-hit {
   position: absolute;
@@ -405,7 +413,10 @@ kbd {
 .status-badge::before { content: ""; width: 5px; height: 5px; rotate: 45deg; margin-right: 5px; border: 1px solid currentColor; }
 .status-badge[data-variant="mint"]::before { background: currentColor; }
 .pin-entry, .range-entry { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
-.pin-entry > span { color: var(--dim); font: 10px/1.35 var(--mono); }
+.pin-entry > div { color: var(--dim); font: 11px/1.35 var(--mono); min-width: 0; }
+.pinned-coords { display: flex; flex-wrap: wrap; gap: 1px 10px; color: var(--pin); }
+.pinned-coords span { display: grid; grid-template-columns: 3ch auto; gap: 3px; white-space: nowrap; }
+.pinned-coords b { color: var(--dim); font-weight: 500; }
 .range-entry > output { color: var(--fx-yellow); font: 650 17px var(--mono); }
 .flight[data-fui] .eu-btn:is(.range-set, .pin-command) { min-height: 31px; padding: 0 8px; letter-spacing: .03em; }
 .flight[data-fui] .eu-btn.range-set[aria-pressed="true"] { color: var(--mint); border-color: var(--edge-strong); }
@@ -447,14 +458,17 @@ kbd {
 .lock-commit > span { font: 10px var(--mono); color: var(--dim); }
 .flight[data-fui] .eu-btn.commit { justify-content: space-between; min-height: 40px; padding-inline: 10px; }
 
-.result-console { width: min(365px, calc(100vw - 2 * var(--gutter) - var(--pip) - 8px)); }
+.result-console {
+  --result-inset: 12px;
+  width: min(365px, calc(100vw - 2 * var(--gutter) - var(--pip) - 8px));
+}
 .flight[data-mode="Observation"][data-phase="Reveal"] .result-console {
   bottom: calc(var(--bottom) + 54px);
   max-height: calc(100dvh - var(--top) - var(--bottom) - 120px);
   overflow: auto;
 }
 .flight[data-mode="Observation"][data-phase="Reveal"] .result-console::before { top: 0; left: 0; }
-.result-copy { padding: 10px 12px; }
+.result-copy { padding: 10px var(--result-inset) 8px; }
 .result-copy h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
 .result-measures { display: flex; gap: 11px; }
 .result-measures div { display: grid; gap: 2px; }
@@ -462,9 +476,17 @@ kbd {
 .result-measures strong { font: 600 15px var(--mono); color: var(--mint); white-space: nowrap; }
 .result-breakdown, .within { margin-top: 6px; color: var(--dim); font: 10px/1.35 var(--mono); }
 .within { display: block; color: var(--mint); }
-.result-actions, .comparison-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 7px; }
-.result-actions { justify-content: space-between; }
-.flight[data-fui] :is(.result-actions, .comparison-controls) .eu-btn { min-height: 32px; padding: 0 8px; letter-spacing: .035em; }
+.result-actions, .comparison-controls { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.comparison-controls { margin-top: 7px; }
+.result-actions { padding: 8px var(--result-inset) 10px; border-top: 1px solid var(--edge); }
+.flight[data-fui] :is(.result-actions, .comparison-controls) .eu-btn {
+  min-height: 32px;
+  min-width: 0;
+  padding: 4px 6px;
+  text-align: center;
+  white-space: normal;
+  letter-spacing: .035em;
+}
 .flight[data-fui] .comparison-controls .pin-action { color: var(--pin); }
 .flight[data-fui] .comparison-controls .target-action { color: var(--target); }
 
@@ -582,7 +604,8 @@ kbd {
   .lock-heading h1 { font-size: 18px; }
   .lock-stage { padding: 6px 7px; gap: 4px; }
   .lock-commit { padding: 6px 7px; }
-  .pin-entry > span, .landmark-picker { font-size: 9px; }
+  .pin-entry > div { font-size: 10px; }
+  .landmark-picker { font-size: 9px; }
   .range-entry > output { font-size: 15px; }
   .landmark-picker > span { display: none; }
   .landmark-picker select { width: 100%; }
@@ -590,14 +613,15 @@ kbd {
   .flight[data-fui][data-fui] .eu-btn:is(.range-set, .pin-command) { font-size: 10px; }
   .tour-3 { top: calc(100% + 7px); right: 0; }
   .tour-4, .tour-5 { position: fixed !important; bottom: auto; left: var(--gutter); top: max(65px, min(34dvh, calc(100% - 450px))); }
-  .result-copy { padding: 8px; }
+  .result-console { --result-inset: 8px; }
   .result-measures { gap: 7px; flex-wrap: wrap; }
   .result-measures span { font-size: 8px; }
   .result-measures strong { font-size: 13px; }
-  .flight[data-fui][data-fui] :is(.result-actions, .comparison-controls) .eu-btn { min-height: 31px; padding-inline: 5px; font-size: 9px; }
+  .flight[data-fui][data-fui] :is(.result-actions, .comparison-controls) .eu-btn { min-height: 34px; padding-inline: 3px; font-size: 9px; }
   .flight[data-phase="Reveal"] .optics-caption { top: calc(var(--top) + 118px); }
 }
 @media (max-width: 415px) {
+  .flight { --pilot-width: 130px; }
   .identity-lockup { width: clamp(80px, calc(100vw - 240px), 112px); }
   .flight-head { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; }
   .flight[data-fui][data-fui][data-fui] .view-select .eu-toggle { padding-inline: 5px; font-size: 9px; }
@@ -605,6 +629,14 @@ kbd {
   .flight-data > .flight-stat:not(.elapsed) { display: flex; gap: 4px; align-items: center; justify-content: space-between; padding: 2px 4px; border-left: 0; }
   .flight-data > .flight-stat > span { font-size: 7px; }
   .flight-data > .flight-stat > strong { font-size: 10px; }
+  .flight[data-fui][data-fui] .utility-button { font-size: 10px; padding-inline: 6px; }
+  .pilot-group { padding-inline: 4px; }
+  .gesture-cue { display: none; }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console {
+    width: calc(100% - 2 * var(--gutter) - max(var(--pip), var(--pilot-width)) - 7px);
+  }
+  .lock-console .pin-entry { display: grid; }
+  .pin-entry .pin-command { justify-self: start; }
 }
 @media (max-width: 370px) {
   .flight { --pip: 89px; }
@@ -618,6 +650,9 @@ kbd {
   .field-label { display: none; }
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 89px); }
   .tour-4, .tour-5 { position: absolute !important; left: calc(100% + 5px); top: auto; bottom: 0; }
+}
+@media (max-width: 780px) and (orientation: portrait) {
+  .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 136px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }
