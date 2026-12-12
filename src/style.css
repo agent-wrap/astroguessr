@@ -33,6 +33,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   --top: max(24px, env(safe-area-inset-top));
   --pip: clamp(142px, 15vw, 212px);
   --pip-height: calc(var(--pip) * .65);
+  --pilot-width: 179px;
   --plate: rgba(11, 13, 16, .94);
   --edge: rgba(204, 245, 229, .26);
   --edge-strong: rgba(204, 245, 229, .56);
@@ -316,7 +317,7 @@ kbd {
   right: var(--gutter);
   translate: 0 -50%;
   display: grid;
-  width: 179px;
+  width: var(--pilot-width);
   gap: 0;
   border-right-color: var(--edge-strong);
 }
@@ -523,7 +524,7 @@ kbd {
 .flight-report p { color: var(--dim); font-size: 12px; }
 
 @media (max-width: 780px) {
-  .flight { --gutter: 11px; --top: max(10px, env(safe-area-inset-top)); --bottom: max(22px, env(safe-area-inset-bottom)); --pip: 102px; }
+  .flight { --gutter: 11px; --top: max(10px, env(safe-area-inset-top)); --bottom: max(22px, env(safe-area-inset-bottom)); --pip: 102px; --pilot-width: 162px; }
   .sight-frame { inset: 5px; }
   .flight-head { grid-template-columns: auto 1fr auto; gap: 5px; }
   .identity { min-height: 43px; padding: 7px 5px; }
@@ -545,7 +546,7 @@ kbd {
   .coordinate-ribbon { left: auto; right: var(--gutter); top: calc(var(--top) + 95px); transform: none; }
   .coordinate-ribbon > div { padding-inline: 5px; }
   .coordinate-region { display: none !important; }
-  .pilot { top: calc(var(--top) + 137px); translate: 0; width: 162px; }
+  .pilot { top: calc(var(--top) + 137px); translate: 0; }
   .flight[data-fui] .pilot .tool { min-height: 32px; }
   .optic-tools { padding: 2px; gap: 2px; }
   .flight[data-fui] .optic-tools .tool { min-width: 28px; }
@@ -628,6 +629,11 @@ kbd {
   right: 0;
   top: calc(100% + 7px);
   width: min(254px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - var(--top) - 119px);
+  overflow: auto;
+}
+@media (min-width: 781px) {
+  .layer-drawer { right: calc(var(--pilot-width) + 12px); }
 }
 .layer-drawer a { font: 11px var(--mono); }
 .layer-switches { display: grid; gap: 4px; margin-top: 8px; }
@@ -694,6 +700,7 @@ kbd {
   text-align: left;
   text-transform: none;
   letter-spacing: .035em;
+  color: var(--eu-ink);
   background: #080c12ba;
   border: 1px solid var(--edge);
 }
