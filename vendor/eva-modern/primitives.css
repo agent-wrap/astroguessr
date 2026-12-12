@@ -1,0 +1,262 @@
+/* Excerpts from the MIT-licensed EVA-UI registry. See LICENSE and UPSTREAM.md. */
+
+.eu-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1.5px solid var(--eu-accent);
+  background: var(--eu-surface);
+  color: var(--eu-accent);
+  font: 700 12px/1 var(--eva-telop), sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.eu-badge[data-variant="blue"] { border-color: var(--eu-blue); color: #7cc0ff; background: rgba(58, 114, 216, 0.16); }
+.eu-badge[data-variant="mint"] { border-color: var(--eu-mint); color: var(--eu-mint); }
+.eu-badge[data-variant="emergency"] { border-color: var(--eu-alert); color: var(--eu-alert); box-shadow: var(--eu-alert-glow); }
+.eu-badge[data-variant="red-plate"] { border-color: var(--eu-alert); background: var(--eu-alert); color: var(--eu-alert-lift); }
+.eu-badge[data-variant="monolith"] { border-color: #e6e4de; background: #050505; color: #e6e4de; }
+
+/* 05 · Button */
+.eu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 2px solid var(--eu-accent);
+  background: var(--eu-surface);
+  color: var(--eu-accent);
+  font: 700 13px/1 var(--eva-telop), sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 100ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.eu-btn[data-variant="primary"] { background: var(--eu-accent); color: var(--eu-accent-ink); box-shadow: var(--eu-glow); }
+.eu-btn[data-variant="nominal"] { border-color: var(--eu-mint); color: var(--eu-mint); }
+.eu-btn[data-variant="emergency"] { border-color: var(--eu-alert); background: var(--eu-alert); color: var(--eu-alert-lift); box-shadow: var(--eu-alert-glow); }
+.eu-btn[data-variant="monolith"] { border-color: #f4f1ea; background: #050505; color: #f4f1ea; font-family: var(--eva-serif), Georgia, serif; }
+.eu-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+.eu-btn:not(:disabled):active { transform: scale(0.97); }
+
+.eu-popover,
+.eu-tooltip {
+  z-index: 80;
+  max-width: 280px;
+  padding: 12px 14px;
+  border: 2px solid var(--eu-accent);
+  background: var(--eu-surface);
+  color: var(--eu-ink);
+  box-shadow: var(--eu-glow);
+  transform-origin: var(--transform-origin, center);
+  transition: transform 130ms cubic-bezier(0.23, 1, 0.32, 1), opacity 130ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.eu-popover[data-starting-style],
+.eu-popover[data-ending-style],
+.eu-tooltip[data-starting-style],
+.eu-tooltip[data-ending-style] { opacity: 0; transform: scale(0.95); }
+.eu-tooltip { padding: 7px 10px; font: 400 11.5px/1.4 var(--eva-mono), monospace; }
+
+/* 18 · Slider */
+.eu-slider { flex: 1 1 auto; display: flex; align-items: center; }
+.eu-slider-ctrl { width: 100%; padding: 8px 0; cursor: ew-resize; touch-action: none; }
+.eu-slider-track { position: relative; width: 100%; height: 5px; background: var(--eu-border-soft); }
+.eu-slider-fill { position: absolute; top: 0; bottom: 0; background: var(--eu-accent); box-shadow: var(--eu-glow); }
+.eu-slider-thumb {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  background: var(--eu-ink);
+  border: 2px solid var(--eu-accent);
+  cursor: ew-resize;
+}
+
+/* 23 · Toggle & Toggle Group */
+.eu-toggle-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.eu-toggle {
+  padding: 7px 11px;
+  border: 1.5px solid var(--eu-border);
+  background: var(--eu-surface);
+  color: var(--eu-accent);
+  font: 700 12px/1 var(--eva-telop), sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.eu-toggle[data-pressed],
+.eu-toggle[aria-pressed="true"] {
+  border-color: var(--eu-mint);
+  background: var(--eu-mint);
+  color: #050a07;
+}
+
+.eu-shell[data-fui] {
+  --fx-ink: #09090b;        /* background  oklch(0.141 0.005 285.823) */
+  --fx-white: #fafafa;      /* foreground  oklch(0.985 0 0) */
+  --fx-grey: #9f9fa9;       /* muted-foreground oklch(0.705 0.015 286.067) */
+  --fx-grey-mid: #71717b;   /* ring oklch(0.552 0.016 285.938) */
+  --fx-grey-dim: #27272a;
+  --fx-off: #1f1f23;
+  --fx-plate: #09090b;
+  /* data */
+  --fx-yellow: #d5b465;
+  --fx-yellow-mid: #8a733f;
+  --fx-yellow-dim: #372d17;
+  --fx-red: #e0361c;
+  --fx-red-fill: #7e1f10;
+  --fx-frame: #e8441f;
+  --fx-frame-mid: #8c2810;
+  --fx-frame-dim: #331007;
+  --fx-blue: #5a69c4;
+  --fx-blue-lit: #8f9bdc;
+
+  --eu-bg: var(--fx-ink);
+  --eu-surface: #0f0f12;
+  --eu-surface-2: #18181b;
+  --eu-accent: var(--fx-yellow);
+  --eu-accent-ink: var(--fx-ink);
+  /* surfaces: card and popover oklch(0.21 0.006 285.885), muted/secondary/
+     accent oklch(0.274 0.006 286.033), border white 10%, input white 15%.
+     Sera cards carry no border, no radius and no shadow. */
+  --fx-card: #18181b;
+  --fx-card-2: #27272a;
+  --fx-card-border: transparent;
+  --fx-card-blur: none;
+  --fx-line: rgba(255, 255, 255, 0.1);
+  --fx-line-2: rgba(255, 255, 255, 0.15);
+  --fx-overlay: #18181b;
+  --fx-radius: 0px;
+  --fx-radius-card: 0px;
+  --fx-shadow: none;
+
+  /* one family: Geist for everything, Geist Mono where the original is mono */
+  --eva-wide: var(--eva-geist), ui-sans-serif, system-ui;
+  --eva-telop: var(--eva-geist), ui-sans-serif, system-ui;
+  --eva-display: var(--eva-geist), ui-sans-serif, system-ui;
+  --eva-serif: var(--eva-geist), ui-sans-serif, system-ui;
+  --eva-mono: var(--eva-geist-mono), ui-monospace;
+  --eva-type: var(--eva-geist-mono), ui-monospace;
+  font-family: var(--eva-geist), ui-sans-serif, system-ui, sans-serif;
+
+  --eu-border: var(--fx-line-2);
+  --eu-border-soft: var(--fx-line);
+  --eu-ink: var(--fx-white);
+  --eu-muted: #9f9fa9;
+  --eu-mint: var(--fx-grey);
+  --eu-alert: var(--fx-red);
+  --eu-alert-lift: var(--fx-ink);
+  --eu-blue: var(--fx-blue);
+  --eu-glow: none;
+  --eu-alert-glow: none;
+}
+
+.eu-shell[data-fui][data-fui][data-fui] :is(.eu-btn, .eu-seg-item, .eu-tab, .eu-doc-tab, .eu-toggle) {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.eu-shell[data-fui][data-fui][data-fui] .eu-btn {
+  letter-spacing: 0.1em;
+}
+.eu-shell[data-fui][data-fui][data-fui] .eu-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.eu-shell[data-fui] :is(.eu-popover, .eu-tooltip, .eu-select-content, .eu-dialog, .eu-toast) {
+  border-color: var(--fx-line);
+  border-radius: max(0px, calc(var(--fx-radius-card) - 4px));
+  background: var(--fx-overlay);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
+}
+
+/* buttons: Sera's 40px uppercase blocks. Default is secondary, primary is
+   the light block, nominal is the outline, emergency is destructive. */
+.eu-shell[data-fui] .eu-btn {
+  min-height: 40px;
+  padding: 0 24px;
+  border-color: transparent;
+  background: var(--fx-card-2);
+  color: var(--fx-white);
+}
+.eu-shell[data-fui] .eu-btn[data-variant="primary"] {
+  border-color: transparent;
+  background: var(--fx-yellow);
+  color: var(--fx-card);
+  box-shadow: none;
+}
+.eu-shell[data-fui] .eu-btn[data-variant="nominal"] {
+  border-color: var(--fx-line-2);
+  background: transparent;
+  color: var(--fx-white);
+}
+.eu-shell[data-fui] .eu-btn[data-variant="emergency"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--fx-red) 20%, transparent);
+  color: var(--fx-red);
+  box-shadow: none;
+}
+.eu-shell[data-fui] .eu-btn[data-variant="monolith"] {
+  border-color: var(--fx-line-2);
+  background: transparent;
+  color: var(--fx-white);
+  font-family: var(--eva-wide), sans-serif;
+}
+
+/* badges: Sera's are bare uppercase text, coloured by state */
+.eu-shell[data-fui] .eu-badge {
+  border-color: transparent;
+  background: transparent;
+  color: var(--fx-yellow);
+  padding: 0;
+}
+.eu-shell[data-fui] .eu-badge[data-variant="blue"] {
+  color: var(--fx-blue-lit);
+}
+.eu-shell[data-fui] .eu-badge[data-variant="mint"] {
+  color: var(--eu-muted);
+}
+.eu-shell[data-fui] .eu-badge[data-variant="emergency"],
+.eu-shell[data-fui] .eu-badge[data-variant="red-plate"] {
+  color: var(--fx-red);
+}
+.eu-shell[data-fui] .eu-badge[data-variant="monolith"] {
+  color: var(--fx-white);
+}
+
+.eu-shell[data-fui] .eu-toggle {
+  background: transparent;
+  color: var(--fx-yellow-mid);
+}
+.eu-shell[data-fui] .eu-toggle[data-pressed],
+.eu-shell[data-fui] .eu-toggle[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--fx-yellow) 38%, transparent);
+  background: color-mix(in srgb, var(--fx-yellow) 8%, transparent);
+  color: var(--fx-yellow);
+}
+
+/* slider: a hairline, a yellow run, and the same thumb in outline */
+.eu-shell[data-fui] .eu-slider-track {
+  height: 1px;
+  background: var(--fx-yellow-dim);
+}
+.eu-shell[data-fui] .eu-slider-fill {
+  top: -1px;
+  bottom: -1px;
+  background: var(--fx-yellow);
+  box-shadow: none;
+}
+/* a solid tab with a dark core line: an outlined box at this size read as
+   a missing-glyph box */
+.eu-shell[data-fui] .eu-slider-thumb {
+  width: 6px;
+  height: 18px;
+  border: 0;
+  background: var(--fx-yellow);
+  box-shadow: 0 0 0 2px var(--fx-ink);
+}

@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@effect/ui": "file:vendor/effect-ui",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "aladin-lite": "3.9.5",
     "effect": "4.1.6"
   },

@@ -1,9 +1,9 @@
 # AstraGuessr
 
 A daily flight through real Roman, Webb and Hubble observations. For each of five
-frames, pin the photographed direction in ICRS and estimate the distance on the
-logarithmic warp dial. The reveal shows the actual footprint, scoring, and the
-image and distance sources.
+exposures, mark the photographed direction and confirm an estimated range.
+The reveal connects your pin to the target along a great circle, shows the angle
+between them, and records the separate direction and range scores.
 
 ```sh
 npm ci
@@ -20,16 +20,23 @@ GitHub Pages and its deployment workflow are intentionally not configured.
 
 ## Controls
 
-- Click the sky to drop a pin, drag to pan, and scroll to zoom.
-- With the sky chart focused, use the arrow keys to steer, `Shift` + arrow
-  for fine movement, `+` / `−` to zoom, and `Enter` or `Space` to pin.
-- The native range input supports the arrow keys, `Home` and `End`. Distance
-  landmark buttons also jump the dial.
-- **Field scale** zooms in to show the observation's angular dimensions around
-  the reticle without revealing its location. The hints are optional.
-- **Start guided flight** opens the first-visit walkthrough. Use **Flight
-  guide** during an observation or **Replay flight guide** from the briefing
-  to replay it. The guide can be skipped without ending the round.
+- The game opens in **Observation**. Drag, pinch, or scroll to inspect the image.
+  **Fit image** shows the entire exposure without distorting it.
+- Select **Guess**, click the bottom-right preview, or press `V` to swap
+  between the full-screen views without resetting either camera.
+- In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
+  drag or the roll controls to rotate around the line of sight. **N** resets north.
+- With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
+  movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
+  Click the sky or press `Enter` or `Space` to place a pin. **Pin center**
+  also works on touch and keyboard.
+- **Field** zooms to the observation's angular scale without revealing its location.
+- Change the range using the slider, its arrow keys, or a landmark. Select
+  **Set range** to confirm it, even if you want the starting value. Editing a
+  confirmed range requires confirmation again. **Lock Coordinates** needs both
+  a sky pin and a confirmed range.
+- **Hints** gives up to two optional clues. The five-step guide opens on the
+  first visit. Select **Guide** to replay it or press `Escape` to skip it.
 
 The daily set changes at 00:00 UTC. Direction earns 5,000 points inside the
 footprint and decays with great-circle separation outside it. Distance earns
@@ -83,7 +90,8 @@ assignments and license information are in each reveal. This is an independent
 game, not an agency product or endorsement.
 
 The user interface is built on the pinned, unmodified Effect UI runtime in
-[`vendor/effect-ui`](vendor/effect-ui/UPSTREAM.md). Sky navigation uses
+[`vendor/effect-ui`](vendor/effect-ui/UPSTREAM.md) using the
+[EVA-UI Modern primitives](vendor/eva-modern/UPSTREAM.md). Sky navigation uses
 [Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) and
 [DSS2](https://alasky.cds.unistra.fr/DSS/DSSColor) from CDS.
 

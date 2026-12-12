@@ -13,11 +13,16 @@ declare module "aladin-lite" {
     addOverlay(layer: Overlay): void
     getRaDec(): Iterable<number>
     getFov(): Point
+    getSize(): Point
+    getRotation(): number
     gotoRaDec(ra: number, dec: number): void
     setFoV(width: number): void
+    setRotation(degrees: number): void
+    pix2world(x: number, y: number, frame: "icrs"): Point | undefined
+    world2pix(ra: number, dec: number, frame: "icrs"): Point | undefined
     on(event: "click", listener: (position: SkyEvent & { readonly isDragging: boolean }) => void): void
-    on(event: "mouseMove" | "positionChanged", listener: (position: SkyEvent) => void): void
-    on(event: "zoomChanged", listener: () => void): void
+    on(event: "positionChanged", listener: (position: SkyEvent & { readonly dragging: boolean }) => void): void
+    on(event: "rotationChanged", listener: () => void): void
   }
   const A: {
     readonly init: Promise<void>
