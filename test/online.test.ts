@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -31,6 +31,21 @@ async function start(folder: string) {
   assert.ok(address && typeof address !== "string")
   return { base: `http://127.0.0.1:${address.port}`, close: online.close }
 }
+
+test("the online server serves the checked-in ambient soundtrack", async t => {
+  const folder = await mkdtemp(join(tmpdir(), "astraguessr-audio-"))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const name = "hymn-to-the-dawn-loop.mp3"
+  const source = new URL(`../public/audio/${name}`, import.meta.url)
+  await mkdir(join(folder, "audio"))
+  await copyFile(source, join(folder, "audio", name))
+  const server = await start(folder)
+  t.after(server.close)
+  const response = await fetch(`${server.base}/astraguessr/audio/${name}`)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get("Content-Type"), "audio/mpeg")
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(source))
+})
 
 test("two live clients play past round 15, finish, and preserve separate current and legacy scores", async t => {
   const folder = await mkdtemp(join(tmpdir(), "astraguessr-online-"))
