@@ -36,7 +36,9 @@ export async function selectDssSurvey(probe: (root: string) => Promise<boolean>)
 export function surveyReader(transport: typeof fetch = fetch, lifetime?: AbortSignal) {
   let warmed: Promise<string> | undefined
   return {
-    fetch: transport,
+    fetch(input: RequestInfo | URL, init?: RequestInit) {
+      return transport(input, init)
+    },
     prepareDss() {
       warmed ??= selectDssSurvey(async root => {
         lifetime?.throwIfAborted()
