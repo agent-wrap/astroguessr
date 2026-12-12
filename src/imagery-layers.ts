@@ -1,6 +1,8 @@
 import type A from "aladin-lite"
 import type { Aladin, HiPSLayer, HiPSMetadata } from "aladin-lite"
+import type { Point } from "./catalog.js"
 import { dssMetadata, surveyReader, type SurveyReader } from "./survey.js"
+import { loadXmmCoverage, xmmOutside } from "./xmm-coverage.js"
 
 const cds = "https://alasky.cds.unistra.fr"
 export type SkySurveyId = "dss2" | "panstarrs" | "sdss9" | "2mass" | "allwise" | "fermi" | "erosita" | "chandra" | "xmm" | "galex"
@@ -17,7 +19,7 @@ interface Survey {
 export const skySurveys = [
   { id: "dss2", label: "DSS2 color", band: "Optical", coverage: "All sky", fraction: 1, url: `${cds}/DSS/DSSColor`, credit: "STScI/NASA; color HiPS by CDS", creditUrl: "https://archive.stsci.edu/dss/" },
   { id: "panstarrs", label: "PanSTARRS irg", band: "Optical / near-infrared", coverage: "About 76% of the sky", fraction: .764, url: `${cds}/Pan-STARRS/DR1/color-i-r-g`, credit: "Pan-STARRS1; HiPS by CDS", creditUrl: "https://outerspace.stsci.edu/display/PANSTARRS" },
-  { id: "sdss9", label: "SDSS9 color", band: "Optical", coverage: "About 36% of the sky", fraction: .356, url: `${cds}/SDSS/DR9/color`, credit: "Sloan Digital Sky Survey; HiPS by CDS", creditUrl: "https://www.sdss.org/dr9/" },
+  { id: "sdss9", label: "SDSS9 color (CDS)", band: "Optical", coverage: "About 36% of the sky", fraction: .356, url: `${cds}/SDSS/DR9/color-alt`, credit: "Sloan Digital Sky Survey; g/r/i color composite and HiPS by CDS", creditUrl: "https://www.sdss.org/dr9/" },
   { id: "2mass", label: "2MASS color", band: "Near-infrared", coverage: "All sky", fraction: 1, url: `${cds}/2MASS/Color`, credit: "2MASS / IPAC; HiPS by CDS", creditUrl: "https://irsa.ipac.caltech.edu/Missions/2mass.html" },
   { id: "allwise", label: "AllWISE color", band: "Infrared", coverage: "All sky", fraction: 1, url: `${cds}/AllWISE/RGB-W4-W2-W1`, credit: "NASA/IPAC AllWISE; HiPS by CDS", creditUrl: "https://irsa.ipac.caltech.edu/Missions/wise.html" },
   { id: "fermi", label: "Fermi color", band: "Gamma ray", coverage: "All sky, coarse resolution", fraction: 1, url: `${cds}/Fermi/Color`, credit: "Fermi / HEASARC SkyView; HiPS by CDS", creditUrl: "https://fermi.gsfc.nasa.gov/" },
@@ -85,6 +87,33 @@ export function imageryLayers(
   let frame = 0
   let probes = 0
   let disposed = false
+  let xmmCoverage: Uint8Array | undefined
+  let xmmCoverageRequested = false
+  let xmmCoverageLoading = false
+  let xmmHidden = false
+  let viewport: { readonly center: Point; readonly radius: number } | undefined
+
+  function applyCoverage() {
+    const hidden = !!(xmmCoverage && viewport && xmmOutside(xmmCoverage, viewport.center, viewport.radius))
+    if (hidden !== xmmHidden) {
+      xmmHidden = hidden
+      schedule()
+    }
+  }
+
+  function probeXmmCoverage(url: string) {
+    if (xmmCoverageRequested) return
+    xmmCoverageRequested = true
+    xmmCoverageLoading = true
+    const signal = AbortSignal.any([events.signal, AbortSignal.timeout(6000)])
+    loadXmmCoverage(surveys.fetch, url, `${import.meta.env.BASE_URL}xmm-coverage.bin`, signal).then(coverage => {
+      xmmCoverageLoading = false
+      if (!disposed) {
+        xmmCoverage = coverage
+        applyCoverage()
+      }
+    }).catch((error: unknown) => { console.error("Unexpected XMM coverage update failure", error) })
+  }
 
   function needsBackdrop() {
     if (disposed || wanted.some(({ id, opacity }) => id === "dss2" && opacity > 0)) return false
@@ -156,7 +185,10 @@ export function imageryLayers(
           const response = await surveys.fetch(`${url}/properties`, { signal, cache })
           if (!response.ok) throw new Error(`Survey properties: ${response.status}`)
           const metadata = parseHiPSProperties(await response.text(), survey.label, survey.fraction)
-          if (!probe.signal.aborted) entry.source = { url, metadata }
+          if (!probe.signal.aborted) {
+            entry.source = { url, metadata }
+            if (survey.id === "xmm") probeXmmCoverage(url)
+          }
           return
         }
       } catch {
@@ -199,6 +231,7 @@ export function imageryLayers(
       }
       const { url, metadata } = source
       let alpha = opacity
+      if (id === "xmm" && xmmHidden) alpha = 0
       // Aladin otherwise treats an opaque JPEG as covering the entire frame,
       // even when a sparse survey has no tiles at the current pointing.
       if (metadata.skyFraction < 1 && metadata.imgFormat === "jpeg" && alpha === 1) alpha = 0.999
@@ -254,10 +287,23 @@ export function imageryLayers(
   schedule()
 
   return {
+    checkCoverage(center: Point, radius: number | undefined) {
+      if (disposed || !entries.has("xmm")) return
+      viewport = undefined
+      if (radius !== undefined) viewport = { center, radius }
+      applyCoverage()
+    },
+    needsCoverage() {
+      return entries.has("xmm") && (xmmCoverageLoading || xmmCoverage !== undefined)
+    },
     set(layers: readonly SkyImageryLayer[]) {
       if (disposed) return
       const unique = new Map(layers.map(({ id, opacity }) => [id, { id, opacity: layerOpacity(opacity) }]))
       wanted = [...unique.values()]
+      if (!unique.has("xmm")) {
+        viewport = undefined
+        xmmHidden = false
+      }
       schedule()
     },
     subscribe(listener: (status: SkyImageryLayersStatus) => void) {
@@ -283,7 +329,7 @@ export function imageryLayers(
       for (const { id, opacity } of effectiveLayers()) {
         const entry = entries.get(id)
         const source = entry?.source
-        if (!entry || !source || entry.state === "unavailable" || opacity <= 0) continue
+        if (!entry || !source || entry.state === "unavailable" || opacity <= 0 || (id === "xmm" && xmmHidden)) continue
         const metadata = source.metadata
         const scale = 2 ** metadata.maxOrder * metadata.tileSize
         if (scale > resolution) {

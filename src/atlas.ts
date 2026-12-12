@@ -9,6 +9,7 @@ import { cameraMotion, type SkyMotion } from "./sky-motion.js"
 import { fieldFraming, nativeSurveyFov, surveyOrder, type SurveyReader, type SurveySampling } from "./survey.js"
 import { simbadOverlay } from "./simbad.js"
 import { imageryLayers, layerOpacity, type SkyImageryLayer } from "./imagery-layers.js"
+import { coverageRadius } from "./xmm-coverage.js"
 
 export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
 export type { SkyMotion } from "./sky-motion.js"
@@ -259,6 +260,10 @@ export function startAtlas(
       }
       if (projectionDirty) {
         projectionDirty = false
+        if (imagery.needsCoverage()) {
+          const pointing = center()
+          imagery.checkCoverage(pointing, coverageRadius(projectionId, pointing, viewer.getSize(), worldFromPixel))
+        }
         updateDetail()
         simbad.cameraChanged()
         if (projections.size) {
