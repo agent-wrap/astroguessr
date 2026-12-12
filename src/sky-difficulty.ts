@@ -1,0 +1,55 @@
+import { wrap, vector, type Vector } from "./astro.js"
+import type { Point } from "./catalog.js"
+
+export const difficulties: readonly ["Easy", "Medium", "Hard"] = ["Easy", "Medium", "Hard"]
+export type Difficulty = (typeof difficulties)[number]
+export interface SkyDifficulty {
+  readonly difficulty: Difficulty
+  readonly day: string
+}
+export interface SkyCap {
+  readonly center: Point
+  readonly radius: number
+  at(fraction: number): Point
+}
+
+const rad = Math.PI / 180
+function skyPoint(origin: Point, bearing: number, distance: number): Point {
+  const [x, y, z] = vector(origin)
+  const ra = origin[0] * rad, dec = origin[1] * rad
+  const east: Vector = [-Math.sin(ra), Math.cos(ra), 0]
+  const north: Vector = [-Math.cos(ra) * Math.sin(dec), -Math.sin(ra) * Math.sin(dec), Math.cos(dec)]
+  const d = Math.cos(distance), e = Math.sin(distance) * Math.sin(bearing), n = Math.sin(distance) * Math.cos(bearing)
+  const [a, b, c] = [x * d + east[0] * e + north[0] * n, y * d + east[1] * e + north[1] * n, z * d + east[2] * e + north[2] * n]
+  return [wrap(Math.atan2(b, a) / rad), Math.atan2(c, Math.hypot(a, b)) / rad]
+}
+
+function seeded(material: string) {
+  let state = 2166136261
+  for (let i = 0; i < material.length; i++) state = Math.imul(state ^ material.charCodeAt(i), 16777619)
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ state >>> 15, state | 1)
+    mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, mixed | 61)
+    return ((mixed ^ mixed >>> 14) >>> 0) / 4294967296
+  }
+}
+
+export function searchCap({ difficulty, day }: SkyDifficulty, roundId: string, target: Point): SkyCap | undefined {
+  if (difficulty === "Hard") return
+  let radius = 45
+  if (difficulty === "Easy") radius = 15
+  const random = seeded(JSON.stringify([day, roundId, difficulty]))
+  const bearing = random() * 2 * Math.PI
+  const inner = Math.cos(radius * rad * 0.2)
+  const outer = Math.cos(radius * rad * 0.78)
+  const distance = Math.acos(inner + random() * (outer - inner))
+  const center = skyPoint(target, bearing, distance)
+  return { center, radius, at: fraction => skyPoint(center, fraction * 2 * Math.PI, radius * rad) }
+}
+
+export function capFov(radius: number, width: number, height: number) {
+  // The projected cap is nearly circular, so fit the shorter viewport axis.
+  const scale = Math.max(1, width / Math.max(1, height)) / 0.73
+  return 8 * Math.asin(Math.min(Math.SQRT1_2, Math.sin(radius * rad / 4) * scale)) / rad
+}

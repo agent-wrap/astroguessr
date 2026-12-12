@@ -20,9 +20,9 @@ declare module "aladin-lite" {
     setRotation(degrees: number): void
     pix2world(x: number, y: number, frame: "icrs"): Point | undefined
     world2pix(ra: number, dec: number, frame: "icrs"): Point | undefined
-    on(event: "click", listener: (position: SkyEvent & { readonly isDragging: boolean }) => void): void
-    on(event: "positionChanged", listener: (position: SkyEvent & { readonly dragging: boolean }) => void): void
-    on(event: "rotationChanged", listener: () => void): void
+    on(event: "click", listener: ((position: SkyEvent & { readonly isDragging: boolean }) => void) | undefined): void
+    on(event: "positionChanged", listener: ((position: SkyEvent & { readonly dragging: boolean }) => void) | undefined): void
+    on(event: "rotationChanged", listener: (() => void) | undefined): void
   }
   const A: {
     readonly init: Promise<void>

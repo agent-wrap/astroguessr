@@ -1,0 +1,115 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import type { Point } from "../src/catalog.js"
+import { greatCircle } from "../src/sky-geometry.js"
+import constellationData from "../src/sky-label-data/constellations.json"
+import galaxyData from "../src/sky-label-data/galaxies.json"
+import starData from "../src/sky-label-data/stars.json"
+import { layoutSkyLabels, traceConstellationEdge, type SkyLabelProjection } from "../src/sky-labels.js"
+
+function checkCoordinates({ ra, dec }: { ra: number; dec: number }) {
+  assert.ok(Number.isFinite(ra) && ra >= 0 && ra < 360)
+  assert.ok(Number.isFinite(dec) && Math.abs(dec) <= 90)
+}
+
+test("catalogs retain unique IDs, valid J2000 degrees, and attributed subsets", () => {
+  for (const dataset of [starData, constellationData, galaxyData]) {
+    assert.equal(dataset.license, "CC-BY-SA-4.0")
+    assert.equal(dataset.credits, "sky-credits.txt")
+    assert.ok(dataset.rows.length > 80)
+    assert.equal(new Set(dataset.rows.map(({ id }) => id)).size, dataset.rows.length)
+    for (const row of dataset.rows) {
+      assert.ok(row.name.length > 0)
+      checkCoordinates(row)
+    }
+  }
+  assert.equal(constellationData.rows.length, 88)
+  assert.equal(constellationData.rows.reduce((sum, figure) => sum + figure.edges.length, 0), 695)
+  for (const figure of constellationData.rows) {
+    assert.ok(figure.radius > 0 && figure.edges.length > 0)
+    for (const vertex of figure.vertices) checkCoordinates(vertex)
+    for (const [a, b] of figure.edges) {
+      assert.ok(a !== undefined && b !== undefined && a !== b &&
+        Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 &&
+        a < figure.vertices.length && b < figure.vertices.length)
+    }
+    assert.equal(Object.hasOwn(figure, "ly"), false)
+  }
+})
+
+test("bright named landmarks agree with known positions and rounded distances", () => {
+  const sirius = starData.rows.find(row => row.id === "HIP 32349")
+  assert.ok(sirius)
+  assert.equal(sirius.name, "Sirius")
+  assert.ok(Math.abs(sirius.ra - 101.287) < 0.001)
+  assert.ok(Math.abs(sirius.dec - (-16.716)) < 0.001)
+  assert.equal(sirius.ly, 8.6)
+  assert.equal(starData.rows.find(row => row.name === "Betelgeuse")?.ly, null)
+  const andromeda = galaxyData.rows.find(row => row.id === "M31")
+  assert.ok(andromeda)
+  assert.equal(andromeda.name, "Andromeda Galaxy")
+  assert.ok(Math.abs(andromeda.ra - 10.685) < 0.001)
+  assert.ok(Math.abs(andromeda.dec - 41.269) < 0.001)
+  assert.equal(andromeda.ly, 2_500_000)
+  assert.equal(galaxyData.rows.filter(row => row.ly !== null).length, 7)
+})
+
+const measure = (_kind: string, text: string) => text.length * 6
+const all = { stars: true, constellations: true, galaxies: true }
+const starsOnly = { stars: true, constellations: false, galaxies: false }
+
+function sampleFrame(horizontalFov: number, project: SkyLabelProjection["project"]): SkyLabelProjection {
+  return { width: 610, height: 400, horizontalFov, project }
+}
+
+test("wide sky prioritizes constellations and closer zoom adds fainter stars", () => {
+  const project: SkyLabelProjection["project"] = point => {
+    if (Math.abs(point[0] - 101.287) < 0.001) return [150, 180]
+    if (Math.abs(point[0] - 158.759) < 0.001) return [200, 80]
+    if (Math.abs(point[0] - 213.915) < 0.001) return [100, 300]
+    if (Math.abs(point[0] - 190.415) < 0.001 && Math.abs(point[1] - (-1.449)) < 0.001) return [450, 240]
+    return undefined
+  }
+  const wide = layoutSkyLabels(sampleFrame(195, project), all, [], measure)
+  assert.deepEqual(wide.map(label => label.candidate.name), ["Hydra"])
+  const closer = layoutSkyLabels(sampleFrame(65, project), starsOnly, [], measure)
+  assert.deepEqual(closer.map(label => label.candidate.name), ["Sirius", "Arcturus"])
+  const near = layoutSkyLabels(sampleFrame(6, project), starsOnly, [], measure)
+  assert.ok(near.some(label => label.candidate.name === "Porrima"))
+  assert.equal(near.find(label => label.candidate.name === "Sirius")?.detail, "RA 101.29°  Dec -16.72°  ~8.6 ly")
+})
+
+test("layer switches, viewport bounds, overlap rejection and small previews", () => {
+  const frame = sampleFrame(45, () => [300, 200])
+  assert.equal(layoutSkyLabels(frame, all, [], measure).length, 1)
+  const exclusion = { x: 270, y: 170, width: 60, height: 60 }
+  assert.equal(layoutSkyLabels(frame, all, [exclusion], measure).length, 0)
+  assert.equal(layoutSkyLabels({ ...frame, width: 160 }, all, [], measure).length, 0)
+  assert.equal(layoutSkyLabels(sampleFrame(20, () => [-5, 200]), all, [], measure).length, 0)
+  assert.equal(layoutSkyLabels(sampleFrame(20, () => [NaN, 200]), all, [], measure).length, 0)
+  const noLayers = { stars: false, constellations: false, galaxies: false }
+  assert.equal(layoutSkyLabels(frame, noLayers, [], measure).length, 0)
+  const galaxies = layoutSkyLabels(frame, { ...noLayers, galaxies: true }, [], measure)
+  assert.equal(galaxies.length, 1)
+  assert.equal(galaxies[0]?.candidate.kind, "galaxy")
+})
+
+test("constellation lines do not bridge a wrapped projection seam", () => {
+  const edge = greatCircle([178, 0], [182, 0])
+  const wrapped = sampleFrame(330, ([ra]) => {
+    if (ra < 180) return [300 + ra * 1.6, 200]
+    return [300 + (ra - 360) * 1.6, 200]
+  })
+  const paths: Point[][] = []
+  traceConstellationEdge(wrapped, edge, (...points) => paths.push(points))
+  assert.ok(paths.some(path => path.every(([x]) => x < 20)))
+  assert.ok(paths.some(path => path.every(([x]) => x > 580)))
+  assert.ok(paths.every(path => Math.max(...path.map(([x]) => x)) - Math.min(...path.map(([x]) => x)) < 10))
+  const clipped: Point[][] = []
+  traceConstellationEdge(sampleFrame(40, ([ra]) => {
+    if (ra > 180) return undefined
+    return [300 + (ra - 180) * 15, 200]
+  }), edge, (...points) => clipped.push(points))
+  assert.ok(clipped.length > 0)
+  assert.ok(clipped.every(path => path.every(([x]) => x <= 300)))
+})

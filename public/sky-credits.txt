@@ -1,0 +1,67 @@
+AstraGuessr sky-label data credits
+=================================
+
+The three source assets in src/sky-label-data/ have been adapted and are
+redistributed under Creative Commons Attribution-ShareAlike 4.0 International:
+https://creativecommons.org/licenses/by-sa/4.0/
+Legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+The license applies to these data assets, not the independent game or renderer.
+The label assets and this notice are available in the project's source:
+https://github.com/agent-wrap/astroguessr
+
+Stars: HYG Stellar Database v4.1, David Nash (Astronexus), compiled from
+Hipparcos, the Yale Bright Star Catalog and Gliese's nearby-star catalog.
+https://www.astronexus.com/projects/hyg
+https://github.com/astronexus/HYG-Database/tree/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT
+License: CC BY-SA 4.0, as stated in the upstream directory.
+Changes: selected the stars with Hipparcos IDs, HYG proper names and visual
+magnitude at most 6; removed secondary component labels; converted J2000
+right ascension in hours to degrees; rounded positions to six decimals.
+For distances below 100 parsecs only, converted to light-years and rounded
+to two significant digits. These are approximate catalog estimates, not
+uncertainty bounds; HYG does not include per-star uncertainty in this release.
+Missing, flagged, and more distant stellar distances are not displayed.
+
+Constellations: Stellarium's Modern sky culture, v25.4, by the Stellarium
+contributors (see the upstream description), plus HYG v4.1 J2000 star positions.
+https://github.com/stellarium/stellarium/blob/v25.4/skycultures/modern/description.md
+License: the Modern text and data, excluding its artwork, are CC BY-SA 4.0.
+Changes: extracted the 88 Latin names and Hipparcos-based constellation
+figures, converted and rounded the figure vertex coordinates via HYG, and
+computed one label anchor and angular radius per figure. Excluded artwork,
+asterisms and ray helpers. The IAU defines names and sky boundaries but not
+stick figures. An anchor represents a figure, not a physical object or a
+formal centroid of an IAU region, so constellations have no distance.
+https://www.iau.org/IAU/IAU/Astronomy-FAQs/Constellations.aspx
+
+Galaxies: OpenNGC by Mattia Verga and contributors, NGC.csv and addendum.csv,
+revision be3cd6c5498806a2fbb2f7e0452ef802dbb02be0.
+https://github.com/mattiaverga/OpenNGC/tree/be3cd6c5498806a2fbb2f7e0452ef802dbb02be0
+License: the OpenNGC catalog is CC BY-SA 4.0.
+Changes: selected galaxies with visual magnitude at most 10.5, Messier
+galaxies, and selected local landmarks. Used the first OpenNGC common name
+where available, otherwise a catalog designation. Converted J2000 coordinates
+from sexagesimal to decimal degrees and rounded them to six decimals.
+OpenNGC primarily obtains positions from the NASA/IPAC Extragalactic
+Database (NED), operated by JPL/Caltech under contract with NASA.
+
+Rounded galaxy distances are facts from these NASA Hubble / Astronomy
+Picture of the Day summaries. No NASA text or images are included here.
+M31, Andromeda (2.5 million ly):
+https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/
+M33, Triangulum (3 million ly):
+https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-33/
+M51, Whirlpool (31 million ly):
+https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-51/
+M81, Bode's Galaxy (11.6 million ly):
+https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-81/
+M104, Sombrero (28 million ly):
+https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-104/
+Large Magellanic Cloud (160,000 ly):
+https://science.nasa.gov/image-article/apod-2008-december-19-the-large-cloud-of-magellan/
+Small Magellanic Cloud (210,000 ly):
+https://science.nasa.gov/image-article/apod-2005-january-18-ngc-346-in-the-small-magellanic-cloud/
+
+Other galaxy distances are omitted. These values are approximate line-of-sight
+context for chart landmarks; they are not the distance scoring catalog.
+DSS2 sky imagery and the IAU boundary data are credited separately by the game.

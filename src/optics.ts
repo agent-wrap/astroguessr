@@ -130,10 +130,19 @@ export function mountOptics(port: HTMLElement, image: HTMLImageElement, frameId:
     y = 0
     project()
   }
+  function stop() {
+    for (const id of pointers.keys()) {
+      if (port.hasPointerCapture(id)) port.releasePointerCapture(id)
+    }
+    pointers.clear()
+    port.classList.remove("dragging")
+  }
+  window.addEventListener("blur", stop, { signal })
   project()
   return {
-    fit, magnify,
+    fit, magnify, stop,
     destroy() {
+      stop()
       lifecycle.abort()
       observer.disconnect()
     },

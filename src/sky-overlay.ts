@@ -1,5 +1,6 @@
 import type { Aladin } from "aladin-lite"
 import type { Point } from "./catalog.js"
+import type { SkyCap } from "./sky-difficulty.js"
 import { formatSeparation, greatCircle } from "./sky-geometry.js"
 
 export type SkyArc = ReturnType<typeof greatCircle>
@@ -20,6 +21,10 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     svg.append(node)
     return node
   }
+  const cap = create("g", { "data-sky-search-cap": "", display: "none", fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
+  const darkCap = create("path", { stroke: halo, "stroke-width": "4", "stroke-opacity": "0.82" })
+  const litCap = create("path", { stroke: "#79ffcb", "stroke-width": "1.8", "stroke-opacity": "0.9", "stroke-dasharray": "7 6" })
+  cap.append(darkCap, litCap)
   const line = create("g", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
   const darkArc = create("path", { stroke: halo, "stroke-width": "3.5" })
   const litArc = create("path", { stroke: ink, "stroke-width": "1.2" })
@@ -43,7 +48,7 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
   const project = (point: Point) => {
     const xy = viewer.world2pix(...point, "icrs")
     if (!xy || !xy.every(Number.isFinite)) return
-    return xy
+    return [xy[0], xy[1]] satisfies Point
   }
   const visible = (point: Point | undefined, width: number, height: number, margin = 0) =>
     point !== undefined && point[0] >= margin && point[0] <= width - margin && point[1] >= margin && point[1] <= height - margin
@@ -55,7 +60,7 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     } else node.setAttribute("display", "none")
   }
 
-  function draw(pin: Point | undefined, target: Point | undefined, arc: SkyArc | undefined) {
+  function draw(pin: Point | undefined, target: Point | undefined, arc: SkyArc | undefined, region: SkyCap | undefined) {
     const [width, height] = viewer.getSize()
     const start = pin && project(pin)
     const end = target && project(target)
@@ -63,14 +68,38 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     marker(ring, end)
     line.setAttribute("display", "none")
     label.setAttribute("display", "none")
+    cap.setAttribute("display", "none")
+    if (region) {
+      const path = tracePath(region.at, 72)
+      if (path) {
+        darkCap.setAttribute("d", path)
+        litCap.setAttribute("d", path)
+        cap.removeAttribute("display")
+      }
+    }
     if (!arc) return
-    const sample = arc.at
 
     if (arc.angle > 1e-10) {
+      const path = tracePath(arc.at, Math.max(12, Math.ceil(arc.angle / 2)))
+      if (path) {
+        darkArc.setAttribute("d", path)
+        litArc.setAttribute("d", path)
+        line.removeAttribute("display")
+      }
+    }
+    const middle = project(arc.at(0.5))
+    if (!middle || !visible(middle, width, height, 10) || width < 95 || height < 55) return
+    label.textContent = formatSeparation(arc.angle)
+    label.setAttribute("x", String(Math.max(39, Math.min(width - 39, middle[0]))))
+    let y = middle[1] - 16
+    if (y < 15) y = middle[1] + 24
+    label.setAttribute("y", String(y))
+    label.removeAttribute("display")
+
+    function tracePath(sample: (fraction: number) => Point, steps: number) {
       // Inspect the projected midpoint too, so a segment never bridges the AIT seam.
-      const steps = Math.max(12, Math.ceil(arc.angle / 2))
       const discontinuity = Math.min(width, height) / 5
-      let previous = start
+      let previous = project(sample(0))
       let joined = false
       let path = ""
       const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < discontinuity
@@ -97,25 +126,12 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
         } else joined = false
       }
       for (let i = 1; i <= steps; i++) {
-        let next = end
-        if (i < steps) next = project(arc.at(i / steps))
+        const next = project(sample(i / steps))
         segment(previous, next, (i - 1) / steps, i / steps, 12)
         previous = next
       }
-      if (path) {
-        darkArc.setAttribute("d", path)
-        litArc.setAttribute("d", path)
-        line.removeAttribute("display")
-      }
+      return path
     }
-    const middle = project(arc.at(0.5))
-    if (!middle || !visible(middle, width, height, 10) || width < 95 || height < 55) return
-    label.textContent = formatSeparation(arc.angle)
-    label.setAttribute("x", String(Math.max(39, Math.min(width - 39, middle[0]))))
-    let y = middle[1] - 16
-    if (y < 15) y = middle[1] + 24
-    label.setAttribute("y", String(y))
-    label.removeAttribute("display")
   }
-  return { draw, project }
+  return { draw, project, dispose: () => svg.remove() }
 }

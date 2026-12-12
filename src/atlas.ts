@@ -4,7 +4,18 @@ import { dot, offset, vector } from "./astro.js"
 import { type Point, type Observation } from "./catalog.js"
 import { greatCircle, openingFov, signedRoll } from "./sky-geometry.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
+import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
+import { cameraMotion, type SkyMotion } from "./sky-motion.js"
 import { dssSurvey } from "./survey.js"
+
+export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
+export type { SkyMotion } from "./sky-motion.js"
+export interface SkyProjection {
+  readonly width: number
+  readonly height: number
+  readonly horizontalFov: number
+  project(point: Point): Point | undefined
+}
 
 const Vector = Schema.Tuple([Schema.Number, Schema.Number, Schema.Number])
 const Boundaries = Schema.Struct({
@@ -33,8 +44,9 @@ export function startAtlas(
   onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void,
   onRoll?: (degrees: number) => void, onFov?: (fov: Point) => void,
 ) {
+  const viewport = (): Point => [window.visualViewport?.width ?? window.innerWidth, window.visualViewport?.height ?? window.innerHeight]
   function viewportFov() {
-    return openingFov(window.visualViewport?.width ?? window.innerWidth, window.visualViewport?.height ?? window.innerHeight)
+    return openingFov(...viewport())
   }
   const initialFov = viewportFov()
   const viewer = A.aladin(host, {
@@ -51,14 +63,20 @@ export function startAtlas(
   viewer.addOverlay(boxLayer)
   viewer.addOverlay(ringLayer)
   const overlay = skyOverlay(host, viewer)
+  const controls = new AbortController()
+  const signal = controls.signal
+  const projections = new Set<(projection: SkyProjection) => void>()
   let round: Observation | undefined
+  let region: SkyCap | undefined
   let pin: Point | undefined
   let revealed = false
+  let fieldActive = false
   let comparison: SkyArc | undefined
   let frame = 0
   let fieldDirty = false
   let cursorDirty = false
   let markersDirty = false
+  let projectionDirty = false
   let lastCursor: Point = [0, 0]
   let mouse: Point | undefined
   let lastRoll: number | undefined
@@ -66,9 +84,39 @@ export function startAtlas(
   let pendingRoll = 0
   let rollDrag: { id: number; x: number } | undefined
   let settling = 0
-  let size = viewer.getSize()
+  const surface = host.querySelector("canvas.aladin-imageCanvas")
+  function renderSize(): Point {
+    if (surface instanceof HTMLCanvasElement) return [surface.width, surface.height]
+    return viewer.getSize()
+  }
+  let size = renderSize()
   let horizontalFov = initialFov
-  let firstResize = true
+  let restoreFov = false
+  const motion = cameraMotion((x, y, angle, logScale) => {
+    if (x || y) pan(x, y)
+    if (angle) roll(angle)
+    if (logScale) zoom(Math.exp(logScale))
+  })
+
+  function projection(): SkyProjection {
+    const [width, height] = viewer.getSize()
+    return { width, height, horizontalFov: viewer.getFov()[0], project: overlay.project }
+  }
+
+  function beginMotion(source: string, action: SkyMotion, fine = false) {
+    if (signal.aborted || document.hidden) return
+    motion.begin(source, action, fine, performance.now())
+    scheduleFrame()
+  }
+
+  function stopMotion() {
+    motion.stop()
+    pendingRoll = 0
+    if (!rollDrag) return
+    const { id } = rollDrag
+    rollDrag = undefined
+    if (host.hasPointerCapture(id)) host.releasePointerCapture(id)
+  }
 
   function center(): Point {
     const [ra, dec] = viewer.getRaDec()
@@ -95,7 +143,7 @@ export function startAtlas(
   }
 
   function drawField() {
-    if (!round || revealed) return
+    if (!round || revealed || !fieldActive) return
     const [width, height] = round.fovDeg
     const w = width / 2, h = height / 2
     const c = center()
@@ -104,14 +152,19 @@ export function startAtlas(
   }
 
   function scheduleField() {
-    if (revealed) return
+    if (revealed || !fieldActive) return
     fieldDirty = true
     scheduleFrame()
   }
 
   function scheduleFrame() {
-    if (frame) return
-    frame = requestAnimationFrame(() => {
+    if (frame || signal.aborted) return
+    frame = requestAnimationFrame(now => {
+      if (restoreFov) {
+        restoreFov = false
+        if (Math.abs(viewer.getFov()[0] - horizontalFov) > 1e-9) viewer.setFoV(horizontalFov)
+      }
+      motion.advance(now)
       if (pendingRoll) {
         const delta = pendingRoll
         pendingRoll = 0
@@ -144,7 +197,15 @@ export function startAtlas(
       if (markersDirty) {
         markersDirty = false
         const target = revealed && round?.center || undefined
-        overlay.draw(pin, target, comparison)
+        const cap = !revealed && region || undefined
+        overlay.draw(pin, target, comparison, cap)
+      }
+      if (projectionDirty) {
+        projectionDirty = false
+        if (projections.size) {
+          const view = projection()
+          for (const listener of projections) listener(view)
+        }
       }
       if (onRoll) {
         const angle = signedRoll(viewer.getRotation())
@@ -160,18 +221,28 @@ export function startAtlas(
           onFov(fov)
         }
       }
+      if (motion.active()) scheduleFrame()
     })
   }
 
   function cameraChanged() {
     cursorDirty = true
-    if (pin || revealed) markersDirty = true
+    projectionDirty = true
+    if (pin || revealed || region) markersDirty = true
     scheduleFrame()
   }
 
   function reset() {
-    viewer.gotoRaDec(0, 0)
-    setFov(viewportFov())
+    stopMotion()
+    if (region && !revealed) {
+      fieldActive = false
+      boxLayer.removeAll()
+      viewer.gotoRaDec(...region.center)
+      setFov(capFov(region.radius, ...viewport()))
+    } else {
+      viewer.gotoRaDec(0, 0)
+      setFov(viewportFov())
+    }
     resetOrientation()
   }
 
@@ -182,7 +253,10 @@ export function startAtlas(
 
   function zoom(scale: number) {
     if (!Number.isFinite(scale) || scale <= 0) return
-    setFov(Math.min(360, Math.max(0.00015, viewer.getFov()[0] * scale)))
+    const fov = viewer.getFov()[0]
+    const next = Math.min(360, Math.max(0.00015, fov * scale))
+    if (Math.abs(next - fov) < 1e-12) return
+    setFov(next)
     cameraChanged()
   }
 
@@ -219,7 +293,7 @@ export function startAtlas(
   }
 
   function target() {
-    if (!round) return
+    if (!round || !revealed) return
     viewer.gotoRaDec(...round.center)
     setFov(Math.max(...round.fovDeg) * 2.75)
     cameraChanged()
@@ -250,17 +324,22 @@ export function startAtlas(
     cameraChanged()
   }
 
-  const arrows = new Map<string, Point>([["ArrowLeft", [-1, 0]], ["ArrowRight", [1, 0]], ["ArrowUp", [0, -1]], ["ArrowDown", [0, 1]]])
+  const keys = new Map<string, SkyMotion>([
+    ["arrowleft", "pan-left"], ["arrowright", "pan-right"], ["arrowup", "pan-up"], ["arrowdown", "pan-down"],
+    ["q", "roll-left"], ["e", "roll-right"], ["+", "zoom-in"], ["=", "zoom-in"], ["-", "zoom-out"],
+  ])
+  const keyboard = new Set<string>()
   let suppressClick = false
   host.addEventListener("pointerdown", event => {
     if (event.button !== 0) return
+    stopMotion()
     suppressClick = event.pointerType === "mouse" && event.shiftKey
     if (!suppressClick) return
     event.preventDefault()
     event.stopPropagation()
     rollDrag = { id: event.pointerId, x: event.clientX }
     host.setPointerCapture(event.pointerId)
-  }, true)
+  }, { capture: true, signal })
   host.addEventListener("pointermove", event => {
     if (event.pointerType === "mouse" || event.pointerType === "pen") {
       mouse = [event.clientX, event.clientY]
@@ -271,17 +350,17 @@ export function startAtlas(
     pendingRoll += (event.clientX - rollDrag.x) * 0.32
     rollDrag.x = event.clientX
     scheduleFrame()
-  })
+  }, { signal })
   const endRoll = (event: PointerEvent) => {
     if (rollDrag?.id === event.pointerId) rollDrag = undefined
   }
-  host.addEventListener("lostpointercapture", endRoll)
-  host.addEventListener("pointerup", endRoll)
-  host.addEventListener("pointercancel", endRoll)
+  host.addEventListener("lostpointercapture", endRoll, { signal })
+  host.addEventListener("pointerup", endRoll, { signal })
+  host.addEventListener("pointercancel", endRoll, { signal })
   host.addEventListener("pointerleave", () => {
     mouse = undefined
     readCursor(...center())
-  })
+  }, { signal })
   viewer.on("click", ({ ra, dec, isDragging }) => {
     if (suppressClick || isDragging || revealed || !Number.isFinite(ra) || !Number.isFinite(dec)) return
     onPin([ra, dec])
@@ -293,70 +372,98 @@ export function startAtlas(
     scheduleFrame()
   })
   viewer.on("rotationChanged", cameraChanged)
-  // Aladin 3.9.5 emits this event after its debounced WebGL resize. Its public
-  // resizeChanged fires before that resize, which preserves pixel scale, not FoV.
+  // Aladin 3.9.5 can emit zoom while the WebGL resize is still updating pixel
+  // scale. Restore the requested FoV after that callback has unwound.
   host.addEventListener("AL:zoom.changed", () => {
-    const next = viewer.getSize()
+    const next = renderSize()
     const fov = viewer.getFov()[0]
-    if (firstResize || next[0] !== size[0] || next[1] !== size[1]) {
-      firstResize = false
+    if (next[0] !== size[0] || next[1] !== size[1]) {
+      stopMotion()
       size = next
       mouse = undefined
-      if (Math.abs(fov - horizontalFov) > 1e-9) viewer.setFoV(horizontalFov)
+      restoreFov = true
       readCursor(...center())
-    } else horizontalFov = fov
+    } else if (!restoreFov) horizontalFov = fov
     cameraChanged()
-  })
+  }, { signal })
   host.addEventListener("AL:position.changed", () => {
     readCursor(...center())
     cameraChanged()
-  })
+  }, { signal })
+  function releaseKey(event: KeyboardEvent) {
+    const source = `atlas-key:${event.code || event.key}`
+    if (keyboard.delete(source)) motion.end(source)
+  }
+  function releaseKeys() {
+    for (const source of keyboard) motion.end(source)
+    keyboard.clear()
+  }
+  window.addEventListener("keyup", releaseKey, { signal })
+  window.addEventListener("blur", () => { releaseKeys(); stopMotion() }, { signal })
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { releaseKeys(); stopMotion() }
+  }, { signal })
+  host.addEventListener("blur", releaseKeys, { signal })
   host.addEventListener("keydown", event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    const move = arrows.get(event.key)
+    const move = keys.get(event.key.toLowerCase())
     if (move) {
       event.preventDefault()
-      let speed = 0.13
-      if (event.shiftKey) speed = 0.015
-      pan(move[0] * speed, move[1] * speed)
-    } else if (event.key === "+" || event.key === "=" || event.key === "-") {
-      event.preventDefault()
-      if (event.key === "-") zoom(1.6)
-      else zoom(0.625)
-    } else if (event.key.toLowerCase() === "q" || event.key.toLowerCase() === "e") {
-      event.preventDefault()
-      let step = 5
-      if (event.shiftKey) step = 1
-      if (event.key.toLowerCase() === "q") step = -step
-      roll(step)
+      const source = `atlas-key:${event.code || event.key}`
+      if (!event.repeat && !keyboard.has(source)) {
+        keyboard.add(source)
+        beginMotion(source, move, event.shiftKey && event.key !== "+")
+      }
     } else if (event.key === "0") {
       event.preventDefault()
-      resetOrientation()
+      if (!event.repeat) { stopMotion(); resetOrientation() }
     } else if ((event.key === "Enter" || event.key === " ") && !revealed) {
       event.preventDefault()
       if (!event.repeat) pinCenter()
     }
-  })
+  }, { signal })
   readCursor(0, 0)
 
   return {
     zoom, reset, target, pan, roll, resetOrientation, pinCenter,
+    beginMotion, stopMotion,
+    endMotion: motion.end,
+    stepMotion(direction: SkyMotion, fine = false) {
+      if (!signal.aborted) motion.step(direction, fine)
+    },
+    subscribeProjection(listener: (projection: SkyProjection) => void) {
+      if (signal.aborted) return () => {}
+      projections.add(listener)
+      listener(projection())
+      return () => { projections.delete(listener) }
+    },
+    dispose() {
+      stopMotion()
+      controls.abort()
+      if (frame) cancelAnimationFrame(frame)
+      projections.clear()
+      viewer.on("click", undefined)
+      viewer.on("positionChanged", undefined)
+      viewer.on("rotationChanged", undefined)
+      overlay.dispose()
+    },
     refreshReadings() {
       lastRoll = undefined
       lastFov = undefined
       cameraChanged()
     },
-    round(value: Observation) {
+    round(value: Observation, difficulty?: SkyDifficulty) {
       const first = round === undefined
+      stopMotion()
       round = value
       revealed = false
       pin = undefined
       comparison = undefined
-      if (!first) {
-        boxLayer.removeAll()
-        ringLayer.removeAll()
-        reset()
-      }
+      region = difficulty && searchCap(difficulty, value.id, value.center)
+      fieldActive = !region
+      if (!first || region) reset()
+      boxLayer.removeAll()
+      ringLayer.removeAll()
       scheduleField()
       markersDirty = true
       cameraChanged()
@@ -369,6 +476,7 @@ export function startAtlas(
     },
     reveal(occlusions: readonly SkyOcclusion[] = []) {
       if (!round) return
+      stopMotion()
       revealed = true
       boxLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
@@ -387,7 +495,9 @@ export function startAtlas(
     },
     field() {
       if (!round) return
+      fieldActive = true
       setFov(Math.max(...round.fovDeg) * 3)
+      scheduleField()
       cameraChanged()
     },
   }

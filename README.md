@@ -20,12 +20,21 @@ GitHub Pages and its deployment workflow are intentionally not configured.
 
 ## Controls
 
-- The game opens in **Observation**. Drag, pinch, or scroll to inspect the image.
+- Choose **Easy** for a tight search region, **Medium** for a wider region,
+  or **Hard** to start all-sky. The outline guides the search without restricting
+  navigation. Every mode uses the same five daily exposures and scoring. Choose
+  a different mode after the flight report to replay the same set.
+- Each exposure opens in **Observation**. Drag, pinch, or scroll to inspect the image.
   **Fit image** shows the entire exposure without distorting it.
+  The **Source** link opens the original image release, which can name the target.
 - Select **Guess**, click the bottom-right preview, or press `V` to swap
-  between the full-screen views without resetting either camera.
+  between the full-screen views without resetting either camera. Use the
+  separate expand button to resize the preview without swapping.
 - In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
   drag or the roll controls to rotate around the line of sight. **N** resets north.
+  Hold any steer, roll, or zoom button for continuous motion. **Layers** toggles
+  stars, constellations and galaxies independently. Labels change with zoom,
+  and [map data credits](public/sky-credits.txt) are available in that menu.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
   movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
   Click the sky or press `Enter` or `Space` to place a pin. **Pin center**
