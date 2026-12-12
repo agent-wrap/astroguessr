@@ -1,7 +1,7 @@
 # AstraGuessr
 
-A daily flight through real Roman, Webb and Hubble observations. For each of five
-exposures, mark the photographed direction and confirm an estimated range.
+A flight through 15 real Roman, Webb and Hubble observations. For each
+exposure, mark the photographed direction and confirm an estimated range.
 The reveal connects your pin to the target along a great circle, shows the angle
 between them, and records the separate direction and range scores.
 
@@ -20,10 +20,10 @@ GitHub Pages and its deployment workflow are intentionally not configured.
 
 ## Controls
 
-- Choose **Easy** for a tight search region, **Medium** for a wider region,
-  or **Hard** to start all-sky. The outline guides the search without restricting
-  navigation. Every mode uses the same five daily exposures and scoring. Choose
-  a different mode after the flight report to replay the same set.
+- Choose **Easy** (3°), **Medium** (15°), **Hard** (45°), or **Hardcore**
+  (all-sky, no outline). The outline guides the search without restricting
+  navigation. Every flight shuffles all 15 exposures without repeats. Each
+  mode uses the same scoring, for up to 150,000 points per flight.
 - Each exposure opens in **Observation**. Drag, pinch, or scroll to inspect the image.
   **Fit image** shows the entire exposure without distorting it.
   The **Source** link opens the original image release, which can name the target.
@@ -45,13 +45,23 @@ GitHub Pages and its deployment workflow are intentionally not configured.
   confirmed range requires confirmation again. **Lock Coordinates** needs both
   a sky pin and a confirmed range.
 - **Hints** gives up to two optional clues. The five-step guide opens on the
-  first visit. Select **Guide** to replay it or press `Escape` to skip it.
+  first visit and points to the **Guess** preview. Select **Guide** to replay
+  it or press `Escape` to skip it.
 
-The daily set changes at 00:00 UTC. Direction earns 5,000 points inside the
+Direction earns 5,000 points inside the
 footprint and decays with great-circle separation outside it. Distance earns
 up to 5,000 points based on absolute log-ratio error. For redshift-based
 distances the catalog uses the Planck18 comoving convention; the cosmic
 microwave background tick follows that convention.
+
+## Optional online play
+
+Solo play does not contact the online service. To use high scores and
+multiplayer, build the app and run `npm run server` on Node 22.13 or newer,
+then open `http://127.0.0.1:4174/astraguessr/`. Choose **Multiplayer** to create
+or join a room, or open **High scores** to view a difficulty's leaderboard.
+After a solo flight, you can explicitly save your score using a guest name.
+See [online setup and persistence](ONLINE.md) for configuration and limits.
 
 ## Science build
 

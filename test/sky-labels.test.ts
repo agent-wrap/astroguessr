@@ -62,21 +62,42 @@ function sampleFrame(horizontalFov: number, project: SkyLabelProjection["project
   return { width: 610, height: 400, horizontalFov, project }
 }
 
-test("wide sky prioritizes constellations and closer zoom adds fainter stars", () => {
+test("wide sky makes room for all layers, while closer zoom adds less prominent objects", () => {
   const project: SkyLabelProjection["project"] = point => {
     if (Math.abs(point[0] - 101.287) < 0.001) return [150, 180]
     if (Math.abs(point[0] - 158.759) < 0.001) return [200, 80]
     if (Math.abs(point[0] - 213.915) < 0.001) return [100, 300]
     if (Math.abs(point[0] - 190.415) < 0.001 && Math.abs(point[1] - (-1.449)) < 0.001) return [450, 240]
+    if (Math.abs(point[0] - 10.685) < 0.001) return [400, 90]
     return undefined
   }
   const wide = layoutSkyLabels(sampleFrame(195, project), all, [], measure)
-  assert.deepEqual(wide.map(label => label.candidate.name), ["Hydra"])
+  const names = wide.map(label => label.candidate.name)
+  assert.ok(names.includes("Hydra"))
+  assert.ok(names.includes("Sirius"))
+  assert.ok(names.includes("Andromeda Galaxy"))
+  assert.ok(!names.includes("Porrima"))
   const closer = layoutSkyLabels(sampleFrame(65, project), starsOnly, [], measure)
-  assert.deepEqual(closer.map(label => label.candidate.name), ["Sirius", "Arcturus"])
+  assert.ok(closer.some(label => label.candidate.name === "Porrima"))
   const near = layoutSkyLabels(sampleFrame(6, project), starsOnly, [], measure)
   assert.ok(near.some(label => label.candidate.name === "Porrima"))
   assert.equal(near.find(label => label.candidate.name === "Sirius")?.detail, "RA 101.29°  Dec -16.72°  ~8.6 ly")
+})
+
+test("a bright galaxy fades in as the field narrows; wide landmarks stay opaque", () => {
+  const project: SkyLabelProjection["project"] = ([ra]) => {
+    if (Math.abs(ra - 10.685) < 0.001) return [185, 100]
+    if (Math.abs(ra - 3.723) < 0.001) return [330, 180]
+    return undefined
+  }
+  const layers = { stars: false, constellations: false, galaxies: true }
+  const wide = layoutSkyLabels(sampleFrame(300, project), layers, [], measure)
+  assert.deepEqual(wide.map(({ candidate, opacity }) => [candidate.name, opacity]), [["Andromeda Galaxy", 1]])
+  const transition = layoutSkyLabels(sampleFrame(210, project), layers, [], measure)
+  const fainter = transition.find(({ candidate }) => candidate.name === "NGC 55")
+  assert.ok(fainter && fainter.opacity >= 0.28 && fainter.opacity < 1)
+  const closer = layoutSkyLabels(sampleFrame(180, project), layers, [], measure)
+  assert.equal(closer.find(({ candidate }) => candidate.name === "NGC 55")?.opacity, 1)
 })
 
 test("layer switches, viewport bounds, overlap rejection and small previews", () => {

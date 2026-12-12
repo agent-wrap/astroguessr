@@ -41,14 +41,14 @@ type Candidate = {
   point: Point
   kind: Kind
   detail: string
-  maxFov: number
-  minFov: number
+  enterFov: number
 }
 type Label = {
   candidate: Candidate
   anchor: Point
   box: SkyLabelRect
   detail: string
+  opacity: number
 }
 type Measure = (kind: Kind | "detail", text: string) => number
 type Edge = ReturnType<typeof greatCircle>
@@ -74,27 +74,39 @@ function distanceText(ly: number) {
 
 function objectCandidate(
   kind: "star" | "galaxy", row: { id: string; name: string; ra: number; dec: number; ly: number | null },
-  maxFov: number,
+  enterFov: number,
 ): Candidate {
   let detail = `RA ${row.ra.toFixed(2)}°  Dec ${row.dec.toFixed(2)}°`
   if (row.ly !== null) detail += `  ~${distanceText(row.ly)}`
-  return { id: row.id, name: row.name, point: [row.ra, row.dec], kind, maxFov, minFov: 0, detail }
+  return { id: row.id, name: row.name, point: [row.ra, row.dec], kind, enterFov, detail }
 }
 
 const stars = starData.rows.map(row => {
-  let maxFov = 25
-  if (row.mag < 1.3) maxFov = 150
-  else if (row.mag < 2.6) maxFov = 85
-  else if (row.mag < 4) maxFov = 48
-  return objectCandidate("star", row, maxFov)
+  let enterFov = 42
+  if (row.mag < 1.3) enterFov = Infinity
+  else if (row.mag < 2.1) enterFov = 220
+  else if (row.mag < 3.1) enterFov = 115
+  else if (row.mag < 4.3) enterFov = 70
+  return objectCandidate("star", row, enterFov)
 })
 
+// A few recognizable landmarks in different parts of the sky get first
+// choice, regardless of apparent magnitude or whether a distance is known.
+const galaxyLandmarks = new Set([
+  "M31", "M33", "ESO056-115", "NGC0292", "M81", "M51", "M104", "M101", "M87",
+  "M83", "NGC5128", "NGC2403", "NGC1316", "NGC2903",
+])
 const galaxies = galaxyData.rows.map(row => {
-  let maxFov = 14
-  if (row.ly !== null && row.ly < 4_000_000) maxFov = 100
-  else if (row.mag !== null && row.mag < 9) maxFov = 42
-  else if (row.mag !== null && row.mag < 10) maxFov = 24
-  return objectCandidate("galaxy", row, maxFov)
+  let enterFov = 54
+  if (galaxyLandmarks.has(row.id)) enterFov = Infinity
+  else if (row.mag !== null && row.mag < 9) enterFov = 260
+  else if (row.mag !== null && row.mag < 10) enterFov = 130
+  else if (row.mag !== null) enterFov = 85
+  return objectCandidate("galaxy", row, enterFov)
+}).sort((a, b) => {
+  if (a.enterFov === b.enterFov) return 0
+  if (a.enterFov > b.enterFov) return -1
+  return 1
 })
 
 const figures = constellationData.rows.map(({ id, name, ra, dec, radius, vertices, edges }) => {
@@ -111,11 +123,21 @@ const figures = constellationData.rows.map(({ id, name, ra, dec, radius, vertice
   }
   const label: Candidate = {
     id, name, kind: "constellation", point: [ra, dec], detail: "",
-    minFov: 12, maxFov: Math.min(360, 125 + radius * 8),
+    enterFov: 145 + radius * 9,
   }
   return { label, lines }
 })
 const constellationLabels = figures.map(row => row.label)
+
+function unitInterval(value: number) {
+  return Math.min(1, Math.max(0, value))
+}
+
+function labelOpacity(candidate: Candidate, fov: number) {
+  const zoomIn = unitInterval((1 - fov / candidate.enterFov) / 0.28)
+  if (candidate.kind === "constellation") return zoomIn * unitInterval((fov - 5) / 13)
+  return zoomIn
+}
 
 function validViewport(frame: SkyLabelProjection) {
   return frame.width >= 180 && frame.height >= 120 &&
@@ -141,10 +163,11 @@ function inside(frame: SkyLabelProjection, box: SkyLabelRect) {
 
 function place(
   candidate: Candidate, anchor: Point, frame: SkyLabelProjection, measured: Measure, occupied: readonly SkyLabelRect[],
+  opacity: number,
 ): Label | undefined {
   const [x, y] = anchor
   const width = measured(candidate.kind, candidate.name) + 7
-  const tryDetail = frame.horizontalFov <= 7 && candidate.detail.length > 0
+  const tryDetail = frame.horizontalFov <= 14 && candidate.detail.length > 0
   const options = [""]
   if (tryDetail) options.unshift(candidate.detail)
   for (const detail of options) {
@@ -162,7 +185,7 @@ function place(
     for (const [left, top] of offsets) {
       const box = { x: left, y: top, width: w, height }
       if (inside(frame, box) && !occupied.some(other => overlaps(box, other, 3))) {
-        return { candidate, anchor, box, detail }
+        return { candidate, anchor, box, detail, opacity }
       }
     }
   }
@@ -175,25 +198,38 @@ export function layoutSkyLabels(
   const result: Label[] = []
   if (!validViewport(frame)) return result
   const occupied = [...exclusions]
-  const groups: Array<readonly Candidate[]> = []
-  if (layers.constellations && frame.horizontalFov >= 32) groups.push(constellationLabels)
-  if (layers.stars) groups.push(stars)
-  if (layers.galaxies) groups.push(galaxies)
-  if (layers.constellations && frame.horizontalFov < 32) groups.push(constellationLabels)
-  const limit = Math.max(4, Math.min(44, Math.floor(frame.width * frame.height / 18000)))
-  for (const group of groups) {
-    for (const candidate of group) {
-      if (result.length >= limit) return result
-      if (frame.horizontalFov < candidate.minFov || frame.horizontalFov > candidate.maxFov) continue
+  const fov = frame.horizontalFov
+  const overview = unitInterval((fov - 26) / 110)
+  const limit = Math.max(4, Math.min(32, Math.floor(frame.width * frame.height / 32000)))
+  const groups = []
+  if (layers.galaxies) groups.push({ candidates: galaxies, weight: 2, cursor: 0, placed: 0 })
+  if (layers.stars) groups.push({ candidates: stars, weight: 2.8 - overview, cursor: 0, placed: 0 })
+  if (layers.constellations && fov > 5) {
+    groups.push({ candidates: constellationLabels, weight: 0.9 + overview * 3, cursor: 0, placed: 0 })
+  }
+  while (result.length < limit && groups.length > 0) {
+    groups.sort((a, b) => a.placed / a.weight - b.placed / b.weight)
+    const group = groups[0]
+    if (!group) break
+    let placed = false
+    while (group.cursor < group.candidates.length) {
+      const candidate = group.candidates[group.cursor++]
+      if (!candidate) continue
+      const opacity = labelOpacity(candidate, fov)
+      if (opacity < 0.28) continue
       const anchor = projection(frame, candidate.point)
       if (!anchor) continue
-      const marker = { x: anchor[0] - 4, y: anchor[1] - 4, width: 8, height: 8 }
+      const marker = { x: anchor[0] - 6, y: anchor[1] - 6, width: 12, height: 12 }
       if (!inside(frame, marker) || occupied.some(other => overlaps(marker, other, 1))) continue
-      const label = place(candidate, anchor, frame, measured, occupied)
+      const label = place(candidate, anchor, frame, measured, occupied, opacity)
       if (!label) continue
       result.push(label)
       occupied.push(label.box, marker)
+      group.placed++
+      placed = true
+      break
     }
+    if (!placed) groups.shift()
   }
   return result
 }
@@ -237,7 +273,8 @@ function traceEdge(
 }
 
 function drawFigures(ctx: CanvasRenderingContext2D, frame: SkyLabelProjection) {
-  if (frame.horizontalFov < 8) return
+  if (frame.horizontalFov <= 8) return
+  const fade = unitInterval((frame.horizontalFov - 8) / 12)
   ctx.beginPath()
   const add = (first: Point, middle: Point, last: Point) => {
     ctx.moveTo(...first)
@@ -254,17 +291,20 @@ function drawFigures(ctx: CanvasRenderingContext2D, frame: SkyLabelProjection) {
   for (const { lines } of figures) {
     for (const { arc, midpoint } of lines) traceEdge(frame, arc, add, vertex(arc.at(0)), vertex(arc.at(1)), midpoint)
   }
-  ctx.strokeStyle = "rgba(7, 21, 27, .8)"
-  ctx.lineWidth = 2.5
+  ctx.globalAlpha = fade
+  ctx.strokeStyle = "rgba(7, 21, 27, .34)"
+  ctx.lineWidth = 1.35
   ctx.stroke()
-  ctx.strokeStyle = "rgba(169, 255, 223, .52)"
-  ctx.lineWidth = 0.9
+  ctx.strokeStyle = "rgba(169, 255, 223, .31)"
+  ctx.lineWidth = 0.65
   ctx.stroke()
+  ctx.globalAlpha = 1
 }
 
 function drawLabel(ctx: CanvasRenderingContext2D, label: Label) {
   const { candidate, anchor: [x, y], box, detail } = label
   const kind = candidate.kind
+  ctx.globalAlpha = label.opacity
   if (kind !== "constellation") {
     ctx.beginPath()
     if (kind === "star") ctx.arc(x, y, 2.9, 0, Math.PI * 2)
@@ -290,11 +330,13 @@ function drawLabel(ctx: CanvasRenderingContext2D, label: Label) {
   ctx.strokeText(candidate.name, textX, textY)
   ctx.fillStyle = ink[kind]
   ctx.fillText(candidate.name, textX, textY)
-  if (!detail) return
-  ctx.font = fonts.detail
-  ctx.strokeText(detail, textX, textY + 13)
-  ctx.fillStyle = ink.detail
-  ctx.fillText(detail, textX, textY + 13)
+  if (detail) {
+    ctx.font = fonts.detail
+    ctx.strokeText(detail, textX, textY + 13)
+    ctx.fillStyle = ink.detail
+    ctx.fillText(detail, textX, textY + 13)
+  }
+  ctx.globalAlpha = 1
 }
 
 export function mountSkyLabels(host: HTMLElement, camera: SkyLabelCamera): SkyLabelOverlay {

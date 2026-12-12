@@ -53,9 +53,10 @@ export function score(round: Pick<Observation, "center" | "footprint" | "distanc
   }
 }
 
-export function dailyRounds<T extends { readonly id: string }>(rounds: readonly T[], day: string) {
+export function flightRounds<T extends { readonly id: string }>(rounds: readonly T[], seed: string) {
   let state = 2166136261
-  for (const c of day) state = Math.imul(state ^ c.charCodeAt(0), 16777619)
+  for (const c of seed) state = Math.imul(state ^ c.charCodeAt(0), 16777619)
+  if (!state) state = 1
   const list = [...rounds].sort((a, b) => a.id.localeCompare(b.id, "en"))
   for (let i = list.length - 1; i > 0; i--) {
     state ^= state << 13
@@ -65,7 +66,7 @@ export function dailyRounds<T extends { readonly id: string }>(rounds: readonly 
     const a = list[i], b = list[j]
     if (a !== undefined && b !== undefined) [list[i], list[j]] = [b, a]
   }
-  return list.slice(0, 5)
+  return list
 }
 
 const galacticBasis: readonly [Vector, Vector, Vector] = [

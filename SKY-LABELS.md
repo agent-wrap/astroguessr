@@ -25,10 +25,11 @@ the player's selections when it is primary, and `destroy()` when unmounting.
 The overlay also suppresses itself below 180 × 120 CSS pixels. Link
 `${import.meta.env.BASE_URL}sky-credits.txt` from the layer controls or credits.
 
-At wide zoom, the chart favors constellation labels. Brighter stars and the
-nearest galaxies appear before fainter objects as the view narrows. Labels
-are placed in priority order without overlap. Constellation lines follow
-spherical arcs and break at projection discontinuities. At 7° or closer,
+At wide zoom, the chart favors constellations but makes room for bright stars
+and recognizable galaxies from every enabled layer. Fainter objects fade in
+as the view narrows. Layers share a screen-size label budget and skip labels
+that would collide. Thin, faint constellation lines follow spherical arcs,
+break at projection discontinuities, and fade out at close zoom. At 14° or closer,
 when there's room, object labels include RA and Dec in decimal degrees, and
 approximate distance in light-years where vetted. Circle markers are stars;
 diamonds are galaxies. Labels are visual map annotations rather than

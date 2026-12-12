@@ -6,8 +6,9 @@
     "dev": "vite",
     "build": "npm run lint && npm run typecheck && tsx scripts/check-catalog.ts && vite build",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.effect-ui.json && tsc",
+    "typecheck": "tsc -p tsconfig.effect-ui.json && tsc && tsc -p server/tsconfig.json",
     "preview": "vite preview",
+    "server": "tsx server/index.ts",
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {

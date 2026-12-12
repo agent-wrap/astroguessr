@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { dailyRounds, fieldContains, formatDistance, maxLog, minLog, score, sexagesimal } from "../src/astro.js"
+import { flightRounds, fieldContains, formatDistance, maxLog, minLog, score, sexagesimal } from "../src/astro.js"
 import { decodeCatalog, type Observation } from "../src/catalog.js"
 
 test("a footprint crossing zero RA awards full directional credit including edges", () => {
@@ -16,13 +16,13 @@ test("a footprint crossing zero RA awards full directional credit including edge
   assert.equal(score(round, [0, 0], 10).distance, score(round, [0, 0], 100000).distance)
 })
 
-test("the UTC seed picks five unique rounds independent of input order", () => {
+test("a flight shuffles all 15 unique observations using its seed, independent of catalog order", () => {
   const rounds = decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8")))
-  const flight = dailyRounds(rounds, "2026-12-12")
-  assert.equal(flight.length, 5)
-  assert.equal(new Set(flight.map(r => r.id)).size, 5)
-  assert.deepEqual(flight, dailyRounds([...rounds].reverse(), "2026-12-12"))
-  assert.notDeepEqual(flight, dailyRounds(rounds, "2026-12-13"))
+  const flight = flightRounds(rounds, "flight-a")
+  assert.equal(flight.length, 15)
+  assert.deepEqual(new Set(flight.map(r => r.id)), new Set(rounds.map(r => r.id)))
+  assert.deepEqual(flight, flightRounds([...rounds].reverse(), "flight-a"))
+  assert.notDeepEqual(flight, flightRounds(rounds, "flight-b"))
   assert.throws(() => decodeCatalog([{ ...rounds[0], center: [360, 91] }, ...rounds.slice(1)]))
 })
 

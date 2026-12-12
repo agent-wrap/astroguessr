@@ -22,8 +22,8 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     return node
   }
   const cap = create("g", { "data-sky-search-cap": "", display: "none", fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
-  const darkCap = create("path", { stroke: halo, "stroke-width": "4", "stroke-opacity": "0.82" })
-  const litCap = create("path", { stroke: "#79ffcb", "stroke-width": "1.8", "stroke-opacity": "0.9", "stroke-dasharray": "7 6" })
+  const darkCap = create("path", { stroke: halo, "stroke-width": "2.4", "stroke-opacity": "0.65", "stroke-dasharray": "6 6" })
+  const litCap = create("path", { stroke: "#79ffcb", "stroke-width": "1.1", "stroke-opacity": "0.72", "stroke-dasharray": "6 6" })
   cap.append(darkCap, litCap)
   const line = create("g", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
   const darkArc = create("path", { stroke: halo, "stroke-width": "3.5" })

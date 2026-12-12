@@ -5,23 +5,25 @@ import type { Point } from "../src/catalog.js"
 import { capFov, searchCap } from "../src/sky-difficulty.js"
 import { cameraMotion } from "../src/sky-motion.js"
 
-test("caps vary across UTC dates, rounds and difficulties; poles and wrap preserve a spherical margin", () => {
+test("caps vary across flight seeds, rounds and difficulties; poles and wrap preserve a spherical margin", () => {
   const bearings = new Set<number>()
   const fractions = new Set<number>()
   const targets: readonly Point[] = [[359.9999, -0.01], [0, 90], [90, -90], [93, 33], [48, -76]]
   for (const target of targets) {
     for (let d = 1; d <= 28; d++) {
-      const day = `2026-12-${String(d).padStart(2, "0")}`
+      const seed = `flight-${d}`
       const id = `target-${target.join("-")}`
-      const easy = searchCap({ difficulty: "Easy", day }, id, target)
-      const medium = searchCap({ difficulty: "Medium", day }, id, target)
-      assert.ok(easy && medium)
-      assert.equal(easy.radius, 15)
-      assert.equal(medium.radius, 45)
-      assert.deepEqual(easy.center, searchCap({ difficulty: "Easy", day }, id, target)?.center)
-      assert.notDeepEqual(easy.center, searchCap({ difficulty: "Easy", day }, "target-2", target)?.center)
-      assert.notDeepEqual(easy.center, searchCap({ difficulty: "Easy", day: "2027-01-01" }, "target-1", target)?.center)
-      for (const cap of [easy, medium]) {
+      const easy = searchCap({ difficulty: "Easy", seed }, id, target)
+      const medium = searchCap({ difficulty: "Medium", seed }, id, target)
+      const hard = searchCap({ difficulty: "Hard", seed }, id, target)
+      assert.ok(easy && medium && hard)
+      assert.equal(easy.radius, 3)
+      assert.equal(medium.radius, 15)
+      assert.equal(hard.radius, 45)
+      assert.deepEqual(easy.center, searchCap({ difficulty: "Easy", seed }, id, target)?.center)
+      assert.notDeepEqual(easy.center, searchCap({ difficulty: "Easy", seed }, "target-2", target)?.center)
+      assert.notDeepEqual(easy.center, searchCap({ difficulty: "Easy", seed: "other-flight" }, id, target)?.center)
+      for (const cap of [easy, medium, hard]) {
         const fraction = separation(cap.center, target) / cap.radius
         assert.ok(fraction > 0.199999 && fraction < 0.780001)
         fractions.add(Math.round(fraction * 100))
@@ -32,11 +34,11 @@ test("caps vary across UTC dates, rounds and difficulties; poles and wrap preser
           assert.ok(Math.abs(separation(vertex, cap.center) - cap.radius) < 1e-10)
         }
       }
-      assert.notEqual(Math.round(separation(easy.center, target) / 15 * 1e6), Math.round(separation(medium.center, target) / 45 * 1e6))
+      assert.notEqual(Math.round(separation(easy.center, target) / 3 * 1e6), Math.round(separation(medium.center, target) / 15 * 1e6))
     }
   }
   assert.ok(fractions.size > 40 && bearings.size > 60)
-  assert.equal(searchCap({ difficulty: "Hard", day: "2026-12-12" }, "target-1", [0, 0]), undefined)
+  assert.equal(searchCap({ difficulty: "Hardcore", seed: "flight-a" }, "target-1", [0, 0]), undefined)
   assert.ok(capFov(45, 1440, 900) > capFov(45, 390, 844))
 })
 

@@ -1,11 +1,11 @@
 import { wrap, vector, type Vector } from "./astro.js"
 import type { Point } from "./catalog.js"
 
-export const difficulties: readonly ["Easy", "Medium", "Hard"] = ["Easy", "Medium", "Hard"]
+export const difficulties: readonly ["Easy", "Medium", "Hard", "Hardcore"] = ["Easy", "Medium", "Hard", "Hardcore"]
 export type Difficulty = (typeof difficulties)[number]
 export interface SkyDifficulty {
   readonly difficulty: Difficulty
-  readonly day: string
+  readonly seed: string
 }
 export interface SkyCap {
   readonly center: Point
@@ -35,11 +35,12 @@ function seeded(material: string) {
   }
 }
 
-export function searchCap({ difficulty, day }: SkyDifficulty, roundId: string, target: Point): SkyCap | undefined {
-  if (difficulty === "Hard") return
-  let radius = 45
-  if (difficulty === "Easy") radius = 15
-  const random = seeded(JSON.stringify([day, roundId, difficulty]))
+const radiusFor = { Easy: 3, Medium: 15, Hard: 45 }
+
+export function searchCap({ difficulty, seed }: SkyDifficulty, roundId: string, target: Point): SkyCap | undefined {
+  if (difficulty === "Hardcore") return
+  const radius = radiusFor[difficulty]
+  const random = seeded(JSON.stringify([seed, roundId, difficulty]))
   const bearing = random() * 2 * Math.PI
   const inner = Math.cos(radius * rad * 0.2)
   const outer = Math.cos(radius * rad * 0.78)
