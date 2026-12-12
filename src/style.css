@@ -1087,11 +1087,9 @@ kbd {
 @media (max-width: 620px) {
   .journal-nav-index { display: none; }
   .journal-feed-context { width: 100%; margin-left: 0; }
-  .journal-attempt { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 4px; }
-  .journal-triptych { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: 280px; }
-  .journal-metrics { grid-column: 2; grid-row: 1; gap: 5px; }
-  .journal-metrics strong { font-size: 10px; }
-  .journal-open { font-size: 13px; }
+  .journal-attempt { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .journal-triptych { width: 100%; gap: 6px; }
+  .journal-metrics { padding-top: 7px; border-top: 1px solid var(--edge); }
 }
 @media (max-width: 550px) {
   .flight[data-phase="Review"] .review-back { min-height: 34px; padding-inline: 6px; letter-spacing: 0; }
