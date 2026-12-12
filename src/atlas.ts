@@ -1,6 +1,6 @@
 import A from "aladin-lite"
-import { Schema } from "effect"
-import { dot, offset, vector } from "./astro.js"
+import { offset } from "./astro.js"
+import { constellationAt, constellationBoundaries } from "./constellation.js"
 import { type Point, type Observation } from "./catalog.js"
 import { greatCircle, openingFov, signedRoll, projectionFov, targetImageRoll, type SkyProjectionId } from "./sky-geometry.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
@@ -25,26 +25,12 @@ export interface SkyProjection {
   project(point: Point): Point | undefined
 }
 
-const Vector = Schema.Tuple([Schema.Number, Schema.Number, Schema.Number])
-const Boundaries = Schema.Struct({
-  matrix: Schema.Tuple([Vector, Vector, Vector]),
-  rows: Schema.Array(Schema.Tuple([Schema.Number, Schema.Number, Schema.Number, Schema.String])),
-  names: Schema.Record(Schema.String, Schema.String),
-})
-const decode = Schema.decodeUnknownSync(Boundaries)
-
 export type Atlas = Awaited<ReturnType<typeof startAtlas>>
 export type SkyOcclusion = readonly [left: number, top: number, right: number, bottom: number]
 
 export async function prepareAtlas() {
-  const [boundary] = await Promise.all([
-    fetch(`${import.meta.env.BASE_URL}boundaries.json`).then(async response => {
-      if (!response.ok) throw new Error("Constellation boundary table could not load.")
-      return decode(await response.json())
-    }),
-    A.init,
-  ])
-  return boundary
+  await A.init
+  return constellationBoundaries
 }
 
 export function startAtlas(
@@ -201,17 +187,6 @@ export function startAtlas(
     return undefined
   }
 
-  function identify(point: Point) {
-    const v = vector(point)
-    const [a, b, c] = boundary.matrix
-    const x = dot(a, v), y = dot(b, v), z = dot(c, v)
-    const hours = ((Math.atan2(y, x) * 12 / Math.PI) + 24) % 24
-    const decl = Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI
-    const row = boundary.rows.find(([west, east, south]) => hours >= west && hours < east && decl >= south)
-    if (!row) return "—"
-    return boundary.names[row[3]] ?? "—"
-  }
-
   function readCursor(ra: number, dec: number) {
     if (!Number.isFinite(ra) || !Number.isFinite(dec)) return
     lastCursor = [ra, dec]
@@ -269,7 +244,7 @@ export function startAtlas(
           const x = mouse[0] - bounds.left, y = mouse[1] - bounds.top
           if (x >= 0 && y >= 0 && x < bounds.width && y < bounds.height) point = worldFromPixel(x, y) ?? lastCursor
         }
-        if (point.every(Number.isFinite)) onCursor(point, identify(point))
+        if (point.every(Number.isFinite)) onCursor(point, constellationAt(point, boundary))
       }
       if (fieldDirty) {
         fieldDirty = false

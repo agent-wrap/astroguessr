@@ -7,11 +7,14 @@ import { formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal
 import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
 import { createFlight, listSources, normalizeSources, TelescopeSource, TelescopeSources } from "./flight.js"
 import { skySurveys, type SkyImageryBackdropStatus } from "./imagery-layers.js"
+import { journalCard } from "./journal-view.js"
 import { initialRange, lockedGuess, reviseRange } from "./lock.js"
 import { mountMosaicClue } from "./mosaic-clue.js"
 import { loadMosaicBoards, loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
 import { bindMusic, musicControl, MusicState } from "./music.js"
+import { groupJournal, JournalEntry, JournalReveal, JournalSort, JournalThumbnail, journalThumbnail,
+  ObservationJournal, ObservationJournalLive } from "./observation-journal.js"
 import { drawOpticBackdrop, imageOpticalSource, mountOptics, opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { DifficultySchema as Difficulty, difficultyLabels } from "./sky-difficulty.js"
@@ -38,12 +41,20 @@ const RoundResult = Schema.Struct({
 })
 const FlightStats = Schema.Struct({ count: Schema.Int, sum: Schema.Int, best: Schema.Int })
 const HistoryRound = Schema.Struct({ name: Schema.String, index: Schema.Int, score: Schema.Int })
+const JournalListing = Schema.Struct({
+  entries: Schema.Array(JournalEntry), storage: Schema.Literals(["indexeddb", "memory"]),
+  skipped: Schema.Int, sessionOnly: Schema.Int,
+})
 const noStats = { count: 0, sum: 0, best: 0 }
 const Model = Schema.Struct({
   phase: Schema.Literals(["Loading", "Select", "Guessing", "Reveal", "Summary", "Error"]),
   mode: Mode, error: Schema.String, atlas: Schema.Boolean, atlasError: Schema.Boolean,
   catalog: Catalog, round: Schema.NullOr(Round), romanCrop: Schema.Boolean, index: Schema.Number,
   result: Schema.NullOr(RoundResult), stats: FlightStats, history: Schema.Array(HistoryRound), pin: Schema.Option(Coordinate),
+  attemptId: Schema.String, journalThumb: Schema.NullOr(JournalThumbnail),
+  journalOpen: Schema.Boolean, journalSort: JournalSort, journalGrouped: Schema.Boolean,
+  journalReadId: Schema.Int, journalLoading: Schema.Boolean, journalWriteFailed: Schema.Boolean,
+  journal: Schema.NullOr(JournalListing),
   sources: Schema.Array(TelescopeSource), availableSources: Schema.Array(TelescopeSource),
   range: Schema.Struct({ log: Schema.Number, accepted: Schema.Boolean }),
   missingGuess: Schema.Struct({ pin: Schema.Boolean, range: Schema.Boolean }),
@@ -76,6 +87,8 @@ const M = UiSchema.TaggedEnum({
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
   ToggleCamera: {}, ResultDetails: {}, DetailChanged: { status: DetailStatus }, CatalogChanged: { status: CatalogStatus },
+  OpenJournal: {}, CloseJournal: {}, GroupJournal: {}, SortJournal: { sort: JournalSort },
+  JournalRead: { id: Schema.Int, listing: JournalListing }, JournalWrite: { saved: Schema.Boolean },
 })
 type Message = typeof M.Type
 const BASE = import.meta.env.BASE_URL
@@ -128,6 +141,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   return flightCache.flight.round(index)
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
+  attemptId: "", journalThumb: null,
   missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
 const events = new EventTarget()
@@ -156,6 +170,9 @@ const InspectorFocus = {
 const RevealFocus = Html.ref("reveal", "h1")
 const SummaryFocus = Html.ref("summary", "h1")
 const SelectFocus = Html.ref("select", "h1")
+const JournalFocus = Html.ref("journal", "h1")
+const LaunchJournalFocus = Html.ref("launch-journal", "button")
+const ReportJournalFocus = Html.ref("report-journal", "button")
 let atlas: Atlas | undefined
 let stopDetailStatus: (() => void) | undefined
 let stopCatalogStatus: (() => void) | undefined
@@ -548,7 +565,18 @@ function opacityValue(value: string) {
   return 0
 }
 
-const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).make({
+const decodeJournalSort = Schema.decodeUnknownOption(JournalSort)
+const decodeJournalTelescope = Schema.decodeUnknownOption(TelescopeSource)
+const sortLabels = { newest: "Newest first", oldest: "Oldest first", "best-sky": "Best sky accuracy", "worst-sky": "Worst sky accuracy" }
+const makeGame = (journal: ObservationJournal["Service"]) => {
+  const readJournal = Command.make("ReadJournal", { args: { id: Schema.Int, sort: JournalSort } }, ({ id, sort }) =>
+    journal.list(sort).pipe(Effect.map(listing => M.JournalRead({ id, listing }))))
+  const writeJournal = Command.make("WriteJournal", { args: { reveal: JournalReveal } }, ({ reveal }) =>
+    journal.record(reveal).pipe(Effect.match({
+      onFailure: () => M.JournalWrite({ saved: false }),
+      onSuccess: () => M.JournalWrite({ saved: true }),
+    })))
+  return Html.component({ name: "AstraGuessr", model: Model, message: M }).make({
   init: $ => {
     wantedOverlays = savedOverlays()
     const difficulty = savedDifficulty()
@@ -559,6 +587,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     overlays: wantedOverlays,
     soloSurvey: null, imageryStatuses: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
+    journalOpen: false, journalSort: "newest", journalGrouped: false, journalReadId: 0,
+    journalLoading: false, journalWriteFailed: false, journal: null,
     music: "Off",
     }).run(load.make())
   },
@@ -593,6 +623,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       let tour: typeof Tour.Type = 0
       if (!hasSeenTour()) tour = 1
       const update = $.evolve({ phase: "Guessing", round, romanCrop: entry.kind === "mosaic", tour,
+        attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
         photo: "Loading", photoRequest: request, photoAttempt: 0 })
       const roundArgs = { round, difficulty: m.difficulty, seed: m.seed }
       const commands = [m.atlas && syncAtlas.make(roundArgs) || boot.make(roundArgs), decodePhoto.make(photoArgs(m, sources.value, request, 0))]
@@ -601,11 +632,46 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     Home: $ => {
       const m = $.model
+      if (m.journalOpen && m.phase === "Select") {
+        return $.evolve({ journalOpen: false }).run(HtmlCommand.focus(SelectFocus, done))
+      }
       if (!isFlight(m) && m.phase !== "Summary") return m
       return $.evolve({
         ...resetRound, ...noHistory, phase: "Select", mode: "Observation", index: 0, expanded: false, round: null, romanCrop: false, seed: newSeed(),
-        tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1,
+        tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1, journalOpen: false,
       }).run(stopMotion.make(), setLabels.make({ layers: noLayers }), discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
+    },
+    OpenJournal: $ => {
+      const m = $.model
+      if (m.journalOpen || (m.phase !== "Select" && m.phase !== "Summary")) return m
+      const id = m.journalReadId + 1
+      return $.evolve({ journalOpen: true, journalLoading: true, journalReadId: id })
+        .run(readJournal.make({ id, sort: m.journalSort }), HtmlCommand.focus(JournalFocus, done))
+    },
+    CloseJournal: $ => {
+      const m = $.model
+      if (!m.journalOpen) return m
+      let focus = LaunchJournalFocus
+      if (m.phase === "Summary") focus = ReportJournalFocus
+      return $.evolve({ journalOpen: false }).run(HtmlCommand.focus(focus, done))
+    },
+    GroupJournal: $ => $.evolve({ journalGrouped: !$.model.journalGrouped }),
+    SortJournal: ($, { sort }) => {
+      const m = $.model
+      if (!m.journalOpen || sort === m.journalSort) return m
+      const id = m.journalReadId + 1
+      return $.evolve({ journalSort: sort, journalLoading: true, journalReadId: id }).run(readJournal.make({ id, sort }))
+    },
+    JournalRead: ($, { id, listing }) => {
+      if (!$.model.journalOpen || $.model.journalReadId !== id) return $.model
+      return $.evolve({ journal: listing, journalLoading: false })
+    },
+    JournalWrite: ($, { saved }) => {
+      const m = $.model
+      if (!saved) return $.evolve({ journalWriteFailed: true })
+      if (!m.journalOpen) return m
+      const id = m.journalReadId + 1
+      return $.evolve({ journalReadId: id }).run(readJournal.make({ id, sort: m.journalSort }))
     },
     Photo: ($, { request, ready }) => {
       const m = $.model
@@ -815,9 +881,18 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         return update.run(HtmlCommand.focus(SetRangeFocus, done))
       }
       const result = { ...score(round, guess.pin, guess.lightYears), guessLy: guess.lightYears }
+      const telescope = decodeJournalTelescope(round.telescope)
+      const record = m.journalThumb && Option.isSome(telescope) && [writeJournal.make({ reveal: {
+        attemptId: m.attemptId, revealedAt: new Date().toISOString(), difficulty: m.difficulty,
+        telescope: telescope.value, observation: { id: round.id, name: round.name },
+        target: { point: round.center, distanceLy: round.distanceLy },
+        guess: { point: guess.pin, distanceLy: guess.lightYears },
+        score: { direction: result.direction, distance: result.distance }, thumbnail: m.journalThumb,
+      } })] || []
       return $.evolve({ ...recordResult(m, round, m.index, result), phase: "Reveal", mode: "Guess", tour: 0,
         hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false })
-        .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(), HtmlCommand.focus(RevealFocus, done))
+        .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(),
+          HtmlCommand.focus(RevealFocus, done), ...record)
     },
     Next: $ => {
       const m = $.model
@@ -826,6 +901,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const index = m.index + 1, entry = observationAt(m.catalog, m.seed, sources.value, index), round = entry.observation
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
+        attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
         tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 })
         .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }),
           decodePhoto.make(photoArgs(m, sources.value, request, index)), HtmlCommand.focus(OpticFocus, done))
@@ -911,6 +987,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     })
     const flight = isFlight(m), reveal = m.phase === "Reveal", guessing = m.phase === "Guessing"
     const allSources = m.sources.length === m.availableSources.length
+    const entries = m.journal?.entries ?? []
+    const discoveries = new Set(entries.map(entry => entry.observation.id)).size
+    const discoveryLabel = discoveries === 1 && " discovery" || " discoveries"
+    const attemptLabel = entries.length === 1 && " attempt" || " attempts"
+    const journalList = (rows: readonly JournalEntry[]) => h.ol.class("journal-list").children(
+      ...rows.map(entry => journalCard(h, entry, lightYears)),
+    )
     const sourceNames = m.sources.join(" · ")
     const observation = m.mode === "Observation", preview = opposite(m.mode)
     const pipGuide = observation && guessing && m.tour === 1
@@ -1257,7 +1340,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         m.photo === "Loading" && h.progress.attr("aria-label", "Exposure download and decode"),
         m.photo === "Error" && button("Retry exposure", M.RetryPhoto()),
       ),
-      m.phase === "Select" && h.section.class("launch").attr("aria-labelledby", "launch-title").children(
+      m.phase === "Select" && !m.journalOpen && h.section.class("launch").attr("aria-labelledby", "launch-title").children(
         h.div.class("launch-art").attr("aria-hidden", "true"),
         h.div.class("launch-inner").children(
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
@@ -1284,6 +1367,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           ),
           h.div.class("launch-play").children(button("Start", M.Start(), "launch-start", "primary")
             .attrs({ disabled: present(!m.sources.length), "aria-describedby": "source-status" })),
+          h.button.ref(LaunchJournalFocus).class("eu-btn journal-launch").attrs({ type: "button", "aria-label": "ASTRADEX" })
+            .on("click", M.OpenJournal()).children(h.strong.children("ASTRADEX"), h.small.children("Observation journal ↗")),
           h.div.class("launch-audio").children(musicControl(h, m.music, false),
             h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer",
               title: "Hymn To The Dawn by Scott Buckley · CC BY 4.0" }).children("Music credits ↗")),
@@ -1401,7 +1486,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.p.children(h.a.attrs({ href: round.distanceSource, target: "_blank", rel: "noreferrer" }).children("Distance citation"), ` · ${round.distanceCitation}`),
         h.p.children(h.a.attrs({ href: round.source, target: "_blank", rel: "noreferrer" }).children("Image source"), ` · ${round.credit} · ${round.license}`),
       ),
-      m.phase === "Summary" && h.section.class("flight-report instrument").children(
+      m.phase === "Summary" && !m.journalOpen && h.section.class("flight-report instrument").children(
         h.span.class("channel").children(`FLIGHT REPORT / ${difficultyLabels[m.difficulty].toUpperCase()}`),
         h.h1.ref(SummaryFocus).attr("tabindex", "-1").children("Flight complete"),
         h.p.children(sourceNames),
@@ -1413,7 +1498,46 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         !!m.history.length && h.ol.class("report-rounds").attrs({ tabindex: "0", "aria-label": "Recent observation results" }).children(
           ...m.history.map(entry => h.li.children(h.span.children(zero(entry.index + 1)), h.strong.children(entry.name),
             h.output.children(number.format(entry.score))))),
-        h.div.class("report-actions").children(button("New flight", M.Home(), "reselect")),
+        h.div.class("report-actions").children(button("New flight", M.Home(), "reselect"),
+          h.button.ref(ReportJournalFocus).class("eu-btn").attr("type", "button").on("click", M.OpenJournal()).children("ASTRADEX")),
+      ),
+      m.journalOpen && h.section.class("journal-page").attr("aria-labelledby", "journal-title").children(
+        h.div.class("journal-shell").children(
+          h.header.class("journal-banner instrument").children(
+            h.div.children(h.span.class("channel").children("PERSONAL SKY ARCHIVE"),
+              h.h1.ref(JournalFocus).attrs({ id: "journal-title", tabindex: "-1" }).children("ASTRADEX"),
+              h.p.children("A field journal of the sky you’ve explored."),
+              h.div.class("journal-summary").attr("aria-live", "polite").children(
+                h.span.children(number.format(discoveries), discoveryLabel),
+                h.span.children(number.format(entries.length), attemptLabel),
+              ),
+            ),
+            button("Home", M.Home(), "journal-home"),
+          ),
+          h.div.class("journal-controls instrument").children(
+            m.phase === "Summary" && button("Back to report", M.CloseJournal()),
+            h.label.children("Sort by",
+              h.select.attr("aria-label", "Sort journal").value(m.journalSort).on("change", ({ value }) => {
+                const sort = decodeJournalSort(value)
+                if (Option.isSome(sort)) return M.SortJournal({ sort: sort.value })
+                return M.Done()
+              }).children(...JournalSort.literals.map(sort => h.option.attr("value", sort).children(sortLabels[sort]))),
+            ),
+            toggle("Group by constellation", m.journalGrouped, M.GroupJournal()),
+          ),
+          (m.journal?.storage === "memory" || !!m.journal?.sessionOnly) && h.p.class("journal-notice").attr("role", "status")
+            .children("Browser storage is unavailable for some records. Session-only attempts won’t survive a reload."),
+          !!m.journal?.skipped && h.p.class("journal-notice").children("Unreadable entries were skipped."),
+          m.journalWriteFailed && h.p.class("journal-notice").children("A completed attempt could not be added to the journal."),
+          m.journalLoading && h.p.class("journal-empty instrument").attr("role", "status").children("Reading your journal…"),
+          !m.journalLoading && !entries.length && h.div.class("journal-empty instrument").children(
+            h.strong.children("No observations logged yet"),
+            h.p.children("Complete a round to add your first observation. Unplayed targets stay hidden.")),
+          !m.journalLoading && !!entries.length && (m.journalGrouped
+            && h.div.children(...groupJournal(entries).map(group => h.section.key(group.constellation).class("journal-group")
+              .children(h.h2.children(group.constellation), journalList(group.entries))))
+            || journalList(entries)),
+        ),
       ),
       flight && !observation && m.atlas && m.detailStatus !== "idle" && h.div.class("atlas-refining")
         .attrs({ role: "status", "data-detail": m.detailStatus }).children(
@@ -1426,13 +1550,17 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     return skyGame
   },
 })
+}
 
 const app = document.getElementById("app")
 if (!app) throw new Error("The application root is missing.")
 controls = bindMotionControls(app, () => atlas)
 const stopMusic = bindMusic(app, `${BASE}audio/hymn-to-the-dawn-loop.mp3`, state => events.dispatchEvent(new CustomEvent("music", { detail: state })))
 const stopSurveyReorder = bindSurveyReorder(app, (id, index) => events.dispatchEvent(new CustomEvent("survey-move", { detail: { id, index } })))
-const game = Layer.launch(BrowserHost.mount(Game, {}, app)).pipe(Effect.runFork)
+const game = Effect.gen(function*() {
+  const journal = yield* ObservationJournal
+  return yield* Layer.launch(BrowserHost.mount(makeGame(journal), {}, app))
+}).pipe(Effect.provide(ObservationJournalLive), Effect.runFork)
 window.addEventListener("pagehide", event => {
   controls?.stop()
   optics?.stop()

@@ -982,6 +982,64 @@ kbd {
 .source-status, .report-statistics { color: var(--dim); font: 11px var(--mono); margin-top: 6px; }
 .flight[data-fui] .launch-start { width: 100%; min-height: 44px; padding-inline: 4px; text-align: center; white-space: normal; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.journal-launch { width: 100%; margin-top: 8px; }
+.flight[data-fui] .journal-launch {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 6px 11px;
+  color: var(--mint); background: #102420eb; border-color: #79e4bd86;
+}
+.journal-launch strong { font-weight: 700; letter-spacing: .14em; }
+.journal-launch small { color: #bfd8d0; font: 10px var(--mono); text-transform: none; }
+.journal-page {
+  position: absolute; inset: 0; z-index: 8;
+  overflow: auto; overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) var(--gutter) max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 70% 0, #182c30, transparent 55%), #0a1118;
+}
+.journal-shell { max-width: 990px; margin-inline: auto; }
+.journal-banner {
+  display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 14px;
+  margin-block: 20px 12px; padding: clamp(13px, 3vw, 24px);
+  border-top-color: var(--mint);
+}
+.journal-banner h1 { margin-block: 4px 6px; font: 700 clamp(26px, 5vw, 52px)/1 var(--mono); letter-spacing: .06em; }
+.journal-banner p { color: var(--dim); font-size: 13px; }
+.journal-home { width: max-content; min-height: 40px; }
+.journal-summary { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--mint); font: 12px var(--mono); }
+.journal-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 12px; }
+.journal-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--dim); font: 11px var(--mono); }
+.journal-controls select {
+  min-height: 40px; max-width: 100%; padding: 4px 7px;
+  color: var(--eu-ink); background: #0a1219; border: 1px solid var(--edge-strong);
+}
+.journal-controls button { min-height: 40px; }
+.journal-empty { margin-top: 12px; padding: 18px; }
+.journal-empty p { margin: 6px 0 0; color: var(--dim); }
+.journal-notice { margin: 10px 2px; color: #ffdc95; font-size: 13px; }
+.journal-list { margin: 12px 0; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 9px; align-items: start;
+}
+.journal-group h2 { font: 650 15px var(--mono); color: var(--mint); margin-top: 17px; }
+.journal-entry { padding: 10px; min-width: 0; }
+.journal-card-top { display: grid; grid-template-columns: minmax(68px, 112px) minmax(0, 1fr); gap: 10px; align-items: start; }
+.journal-card-title h3 { margin: 4px 0; font-size: 15px; overflow-wrap: anywhere; }
+.journal-meta { margin: 0; color: var(--dim); font: 10px/1.35 var(--mono); }
+.journal-thumbnail { position: relative; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; background: #090e16; }
+.journal-thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.crop-thumbnail img { position: absolute; max-width: none; object-fit: fill; }
+.journal-metrics { display: flex; flex-wrap: wrap; margin: 9px 0 0; padding: 0 0 8px; gap: 5px 20px; }
+.journal-metrics dt { color: var(--dim); font: 10px var(--mono); }
+.journal-metrics dd { margin: 2px 0 0; color: var(--mint); font: 650 12px var(--mono); }
+.journal-distance { border-top: 1px solid var(--edge); }
+.journal-distance summary { min-height: 36px; align-content: center; cursor: pointer; color: var(--eu-ink); font: 12px var(--mono); }
+.journal-distance p { margin: 3px 0; color: var(--dim); font-size: 12px; }
+@media (max-width: 500px) {
+  .journal-banner { margin-top: 8px; padding: 12px; gap: 8px; }
+  .journal-banner h1 { letter-spacing: .01em; }
+  .journal-meta { font-size: 9.5px; }
+}
+
 @media (max-width: 780px) {
   .flight[data-expanded="true"] { --pip: clamp(124px, 30vw, 205px); }
   .flight[data-fui] .pip-size { right: calc(var(--gutter) + 5px); bottom: calc(var(--bottom) + var(--pip-height) - 37px); }

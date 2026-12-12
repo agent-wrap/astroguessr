@@ -29,6 +29,10 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
   the exposure. Medium, Hard, and Hardcore use progressively wider search
   guides; Singularity has no outline. The guides never restrict navigation.
   After a reveal, choose **Next observation** or **Finish flight**.
+- Open **ASTRADEX** from launch or the flight report to review completed
+  attempts. It stays in this browser, includes repeats, and can sort by date
+  or sky accuracy and group by the target's constellation. If browser storage
+  is unavailable, only the current session retains new attempts.
 - Each exposure opens in **Observation**, fitted to show the whole image
   without distortion. Use **+** and **−**, pinch, or scroll to zoom.
   Drag to pan, **Fill** to fill the view, or **Fit** to reset it.
