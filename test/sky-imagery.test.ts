@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import type { HiPSLayer } from "aladin-lite"
 import { fieldFraming, nativeSurveyFov, selectDssSurvey, surveyOrder } from "../src/survey.js"
-import { simbadSources } from "../src/simbad.js"
+import { nearestSimbadMarker, simbadSources } from "../src/simbad.js"
 import { imageryLayers, parseHiPSProperties, type SkyImageryBackdropStatus, type SkyImageryLayersStatus } from "../src/imagery-layers.js"
 import { projectionFov } from "../src/sky-geometry.js"
 
@@ -57,6 +57,24 @@ await test("SIMBAD accepts real IDs, discards malformed positions, and caps retu
   const capped = simbadSources(header + rows.join("\n"))
   assert.equal(capped.sources.length, 96)
   assert.equal(capped.limited, true)
+})
+
+await test("SIMBAD picks the nearest visible projected marker and retains its optional object type", () => {
+  const { sources } = simbadSources("main_id\tra\tdec\totype\tdist\n\"M  82\"\t148.968\t69.679\t\"SBG\"\t0.01\nHD 1\t149\t69\t\t0.07\nHD 2\t150\t69\t\t0.8\n")
+  assert.deepEqual(sources, [
+    { id: "M  82", point: [148.968, 69.679], type: "SBG" },
+    { id: "HD 1", point: [149, 69] },
+    { id: "HD 2", point: [150, 69] },
+  ])
+  const project = ([ra]: readonly [number, number]): readonly [number, number] => {
+    if (ra < 149) return [3, 20]
+    if (ra === 149) return [8, 20]
+    return [-1, 20]
+  }
+  assert.equal(nearestSimbadMarker(sources, [0, 20], [100, 60], 10, project)?.source.id, "M  82")
+  assert.equal(nearestSimbadMarker(sources, [8, 20], [100, 60], 10, project)?.source.id, "HD 1")
+  assert.equal(nearestSimbadMarker(sources, [19, 20], [100, 60], 10, project), undefined)
+  assert.equal(nearestSimbadMarker(sources, [19, 20], [100, 60], 16, project)?.source.id, "HD 1")
 })
 
 await test("sparse HiPS prefer transparent tiles when the real metadata offers them", () => {

@@ -63,7 +63,7 @@ export function startAtlas(
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
   const detailListeners = new Set<(status: SkyDetailStatus) => void>()
-  const simbad = simbadOverlay(A, viewer, center, overlay.project, surveys?.fetch)
+  const simbad = simbadOverlay(host, A, viewer, center, overlay.project, surveys?.fetch)
   const imagery = imageryLayers(A, viewer, host, undefined, surveys)
   let round: Observation | undefined
   let region: SkyCap | undefined
@@ -85,6 +85,7 @@ export function startAtlas(
   let pendingRoll = 0
   let rollDrag: { id: number; x: number } | undefined
   let pinTap: { id: number; x: number; y: number } | undefined
+  let identifyTimer = 0
   const touches = new Set<number>()
   let settling = 0
   const surface = host.querySelector("canvas.aladin-imageCanvas")
@@ -419,21 +420,37 @@ export function startAtlas(
   ])
   const keyboard = new Set<string>()
   const pointerTracking = { capture: true, signal }
+  function cancelIdentification() {
+    clearTimeout(identifyTimer)
+    simbad.hideIdentification()
+  }
   // Aladin can report both the touchend and synthesized mouseup for one tap.
   // Own pin eligibility with Pointer Events; Aladin still owns motion.
   window.addEventListener("pointerdown", event => {
     if (event.pointerType !== "touch") return
     touches.add(event.pointerId)
-    if (touches.size > 1) pinTap = undefined
+    if (touches.size > 1) {
+      pinTap = undefined
+      cancelIdentification()
+    }
   }, pointerTracking)
   host.addEventListener("pointerdown", event => {
     if (event.button !== 0) return
     stopMotion()
+    cancelIdentification()
     if (event.pointerType !== "mouse" || !event.shiftKey) {
       const node = event.target
-      if (!revealed && event.isPrimary && touches.size <= 1 && node instanceof HTMLCanvasElement &&
+      const exploresOnTouch = exploringSaved && event.pointerType === "touch"
+      if ((!revealed || exploresOnTouch) && event.isPrimary && touches.size <= 1 && node instanceof HTMLCanvasElement &&
         (node.classList.contains("aladin-catalogCanvas") || node.classList.contains("aladin-imageCanvas"))) {
         pinTap = { id: event.pointerId, x: event.clientX, y: event.clientY }
+        if (event.pointerType === "touch") {
+          const tap = pinTap
+          identifyTimer = window.setTimeout(() => {
+            // A successful hold identifies instead of pinning; ordinary taps still pin.
+            if (pinTap === tap && simbad.identify(tap.x, tap.y, true)) pinTap = undefined
+          }, 450)
+        }
       }
       return
     }
@@ -447,12 +464,16 @@ export function startAtlas(
   window.addEventListener("pointermove", event => {
     const tap = pinTap
     if (tap?.id === event.pointerId &&
-      (moved(event, tap) || event.getCoalescedEvents?.().some(sample => moved(sample, tap)))) pinTap = undefined
+      (moved(event, tap) || event.getCoalescedEvents?.().some(sample => moved(sample, tap)))) {
+      pinTap = undefined
+      cancelIdentification()
+    }
   }, pointerTracking)
   window.addEventListener("pointerup", event => {
     touches.delete(event.pointerId)
     const tap = pinTap
     if (tap?.id !== event.pointerId) return
+    clearTimeout(identifyTimer)
     pinTap = undefined
     if (revealed || event.button !== 0 || moved(event, tap)) return
     const bounds = host.getBoundingClientRect()
@@ -464,11 +485,13 @@ export function startAtlas(
   window.addEventListener("pointercancel", event => {
     touches.delete(event.pointerId)
     if (pinTap?.id === event.pointerId) pinTap = undefined
+    if (event.isPrimary) cancelIdentification()
   }, pointerTracking)
-  host.addEventListener("wheel", () => { pinTap = undefined }, { passive: true, signal })
+  host.addEventListener("wheel", () => { pinTap = undefined; cancelIdentification() }, { passive: true, signal })
   host.addEventListener("pointermove", event => {
     if (event.pointerType === "mouse" || event.pointerType === "pen") {
       mouse = [event.clientX, event.clientY]
+      if (event.buttons === 0) simbad.identify(...mouse)
       cursorDirty = true
       scheduleFrame()
     }
@@ -486,7 +509,8 @@ export function startAtlas(
   host.addEventListener("lostpointercapture", endRoll, { signal })
   host.addEventListener("pointerup", endRoll, { signal })
   host.addEventListener("pointercancel", endRoll, { signal })
-  host.addEventListener("pointerleave", () => {
+  host.addEventListener("pointerleave", event => {
+    if (event.pointerType !== "touch") cancelIdentification()
     mouse = undefined
     readCursor(...center())
   }, { signal })
@@ -524,9 +548,9 @@ export function startAtlas(
     keyboard.clear()
   }
   window.addEventListener("keyup", releaseKey, { signal })
-  window.addEventListener("blur", () => { releaseKeys(); stopMotion(); touches.clear() }, { signal })
+  window.addEventListener("blur", () => { releaseKeys(); stopMotion(); touches.clear(); pinTap = undefined; cancelIdentification() }, { signal })
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { releaseKeys(); stopMotion(); touches.clear() }
+    if (document.hidden) { releaseKeys(); stopMotion(); touches.clear(); pinTap = undefined; cancelIdentification() }
   }, { signal })
   host.addEventListener("blur", releaseKeys, { signal })
   host.addEventListener("keydown", event => {
@@ -593,6 +617,7 @@ export function startAtlas(
     },
     dispose() {
       stopMotion()
+      cancelIdentification()
       controls.abort()
       if (frame) cancelAnimationFrame(frame)
       projections.clear()
