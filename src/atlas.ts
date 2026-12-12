@@ -69,6 +69,8 @@ export function startAtlas(
   let region: SkyCap | undefined
   let pin: Point | undefined
   let revealed = false
+  let exploringSaved = false
+  let simbadRequested = false
   let fieldActive = false
   let comparison: SkyArc | undefined
   let frame = 0
@@ -586,7 +588,8 @@ export function startAtlas(
       scheduleFrame()
     },
     setSimbadVisible(visible: boolean) {
-      if (!signal.aborted) simbad.setVisible(visible && !revealed)
+      simbadRequested = visible
+      if (!signal.aborted) simbad.setVisible(visible && (!revealed || exploringSaved))
     },
     dispose() {
       stopMotion()
@@ -612,6 +615,7 @@ export function startAtlas(
       stopMotion()
       round = value
       revealed = false
+      exploringSaved = false
       pin = undefined
       comparison = undefined
       region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
@@ -630,12 +634,14 @@ export function startAtlas(
       markersDirty = true
       scheduleFrame()
     },
-    reveal(occlusions: readonly SkyOcclusion[] = []) {
+    reveal(occlusions: readonly SkyOcclusion[] = [], exploreSaved = false) {
       if (!round) return
       stopMotion()
       revealed = true
-      simbad.setVisible(false)
+      exploringSaved = exploreSaved
+      simbad.setVisible(exploreSaved && simbadRequested)
       boxLayer.removeAll()
+      ringLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
       if (!pin) {
         frameTarget(round)
@@ -651,7 +657,7 @@ export function startAtlas(
       cameraChanged()
     },
     field() {
-      if (!round || revealed) return
+      if (!round || (revealed && !exploringSaved)) return
       stopMotion()
       fieldActive = true
       setFov(fieldFraming(round.fovDeg, ...viewer.getSize(), imagery.sampling()))
