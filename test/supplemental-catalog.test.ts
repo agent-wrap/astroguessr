@@ -26,7 +26,7 @@ await test("Euclid rounds link to the official public image pages rather than XM
   ])
 })
 
-test("supplemental merge validates both catalogs and rejects duplicates and unknown telescopes", () => {
+await test("supplemental merge validates both catalogs and rejects duplicates and unknown telescopes", () => {
   assert.deepEqual(all.slice(0, canonical.length), canonical)
   const [entry] = supplemental, [old] = canonical
   assert.ok(entry && old)
@@ -38,7 +38,7 @@ test("supplemental merge validates both catalogs and rejects duplicates and unkn
   assert.throws(() => mergeSupplementalCatalog([{ ...entry, distanceLy: "123" }], canonical))
 })
 
-test("verified science rows have real targets, Gaia alignment and responsive local WebP assets", () => {
+await test("verified science rows have real targets, Gaia alignment and responsive local WebP assets", () => {
   assert.equal(supplemental.filter(r => r.telescope === "Spitzer").length, 2)
   assert.equal(supplemental.filter(r => r.telescope === "Euclid").length, 2)
   assert.equal(supplemental.length, Object.keys(evidence).length)

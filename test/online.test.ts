@@ -32,7 +32,7 @@ async function start(folder: string) {
   return { base: `http://127.0.0.1:${address.port}`, close: online.close }
 }
 
-test("the online server serves the checked-in ambient soundtrack", async t => {
+await test("the online server serves the checked-in ambient soundtrack", async t => {
   const folder = await mkdtemp(join(tmpdir(), "astraguessr-audio-"))
   t.after(() => rm(folder, { recursive: true, force: true }))
   const name = "hymn-to-the-dawn-loop.mp3"
@@ -47,7 +47,7 @@ test("the online server serves the checked-in ambient soundtrack", async t => {
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(source))
 })
 
-test("two live clients play past round 15, finish, and preserve separate current and legacy scores", async t => {
+await test("two live clients play past round 15, finish, and preserve separate current and legacy scores", async t => {
   const folder = await mkdtemp(join(tmpdir(), "astraguessr-online-"))
   t.after(() => rm(folder, { recursive: true, force: true }))
   await writeFile(join(folder, "index.html"), "<!doctype html><title>AstraGuessr</title>")
@@ -222,7 +222,7 @@ test("two live clients play past round 15, finish, and preserve separate current
   reopened.close()
 })
 
-test("a missing player cannot block reveal or advance and can resume without back-scoring", async () => {
+await test("a missing player cannot block reveal or advance and can resume without back-scoring", async () => {
   await Effect.runPromise(Effect.gen(function*() {
     const game = yield* Game
     const host = yield* game.create({ nickname: "Alice", difficulty: "Easy", sources: ["Hubble"] })
@@ -265,7 +265,7 @@ test("a missing player cannot block reveal or advance and can resume without bac
   ))))
 })
 
-test("seeded telescope histories are order-independent and retain both Roman originals and new crops", () => {
+await test("seeded telescope histories are order-independent and retain both Roman originals and new crops", () => {
   const available = listSources(catalog, boards)
   assert.deepEqual(available.slice(0, 3), ["Hubble", "Webb", "Roman"])
   const fixture = catalog[0]

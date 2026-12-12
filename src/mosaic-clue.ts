@@ -82,7 +82,7 @@ export function mountMosaicClue(canvas: HTMLCanvasElement, board: MosaicBoard, r
       } else if (loading.size < tileConcurrency && !loading.has(tile.id) && !failed.has(tile.id)) {
         const controller = new AbortController()
         loading.set(tile.id, controller)
-        void request(tile, controller)
+        request(tile, controller).catch((error: unknown) => { console.error("Unexpected mosaic tile failure", error) })
       }
     }
     ctx.restore()

@@ -4,13 +4,13 @@ import { greatCircle, formatSeparation, openingFov, signedRoll } from "../src/sk
 import { separation } from "../src/astro.js"
 import type { Point } from "../src/catalog.js"
 
-test("shortest sky path crosses RA zero rather than the opposite hemisphere", () => {
+await test("shortest sky path crosses RA zero rather than the opposite hemisphere", () => {
   const arc = greatCircle([350, 0], [10, 0])
   assert.ok(Math.abs(arc.angle - 20) < 1e-10)
   assert.ok(separation(arc.at(0.5), [0, 0]) < 1e-10)
 })
 
-test("sky path preserves its endpoints and spherical distance at the poles and antipodes", () => {
+await test("sky path preserves its endpoints and spherical distance at the poles and antipodes", () => {
   const pairs: readonly (readonly [Point, Point])[] = [
     [[40, 84], [220, 84]],
     [[0, 90], [0, -90]],
@@ -32,7 +32,7 @@ test("sky path preserves its endpoints and spherical distance at the poles and a
   }
 })
 
-test("comparison formats degrees, arcminutes, and arcseconds; roll wraps continuously", () => {
+await test("comparison formats degrees, arcminutes, and arcseconds; roll wraps continuously", () => {
   assert.equal(formatSeparation(30.252), "30.25°")
   assert.equal(formatSeparation(0.5), "30′")
   assert.equal(formatSeparation(0.001), "3.6″")
@@ -42,7 +42,7 @@ test("comparison formats degrees, arcminutes, and arcseconds; roll wraps continu
   assert.equal(signedRoll(-181), 179)
 })
 
-test("the opening sky view tightens on tall viewports and stays wide on desktops", () => {
+await test("the opening sky view tightens on tall viewports and stays wide on desktops", () => {
   const portrait = openingFov(390, 844)
   const wide = openingFov(1440, 900)
   assert.ok(portrait > 60 && portrait < 75)

@@ -7,7 +7,7 @@ import { capFov, searchCap } from "../src/sky-difficulty.js"
 import { greatCircle } from "../src/sky-geometry.js"
 import { cameraMotion } from "../src/sky-motion.js"
 
-test("caps vary across flight seeds, rounds and difficulties; poles and wrap preserve a spherical margin", () => {
+await test("caps vary across flight seeds, rounds and difficulties; poles and wrap preserve a spherical margin", () => {
   const bearings = new Set<number>()
   const fractions = new Set<number>()
   const targets: readonly Point[] = [[359.9999, -0.01], [0, 90], [90, -90], [93, 33], [48, -76]]
@@ -44,7 +44,7 @@ test("caps vary across flight seeds, rounds and difficulties; poles and wrap pre
   assert.ok(capFov(45, 1440, 900) > capFov(45, 390, 844))
 })
 
-test("catalog footprints and their edges fit exposure-scaled caps with spherical margin", () => {
+await test("catalog footprints and their edges fit exposure-scaled caps with spherical margin", () => {
   const rounds = decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8")))
   assert.equal(rounds.length, 15)
   const sizes: { field: number; easy: number; medium: number; hard: number }[] = []
@@ -82,7 +82,7 @@ test("catalog footprints and their edges fit exposure-scaled caps with spherical
   }
 })
 
-test("tapping and repeats produce only one fine step; another source can stop independently", () => {
+await test("tapping and repeats produce only one fine step; another source can stop independently", () => {
   const changes: [number, number, number, number][] = []
   const camera = cameraMotion((...delta) => changes.push(delta))
   camera.begin("pointer:1", "roll-left", true, 0)
@@ -105,7 +105,7 @@ test("tapping and repeats produce only one fine step; another source can stop in
   assert.equal(changes.length, length)
 })
 
-test("elapsed-time motion is independent of frame frequency, accelerates, and caps background stalls", () => {
+await test("elapsed-time motion is independent of frame frequency, accelerates, and caps background stalls", () => {
   const hold = (interval: number) => {
     let angle = 0
     const motion = cameraMotion((_x, _y, roll) => { angle += roll })

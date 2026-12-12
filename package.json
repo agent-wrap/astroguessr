@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run lint && npm run typecheck && tsx scripts/check-catalog.ts && tsx --test test/supplemental-catalog.test.ts && vite build",
-    "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.effect-ui.json && tsc && tsc -p server/tsconfig.json",
+    "build": "npm run lint && npm run check:types && tsx scripts/check-catalog.ts && tsx --test test/supplemental-catalog.test.ts && vite build",
+    "lint": "npm run prepare:vendor-types && eslint . --max-warnings 0",
+    "prepare:vendor-types": "tsc -p tsconfig.effect-ui.json",
+    "typecheck": "npm run prepare:vendor-types && npm run check:types",
+    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.declarations.json",
     "preview": "vite preview",
     "server": "tsx server/index.ts",
     "test": "tsx --test test/*.test.ts"

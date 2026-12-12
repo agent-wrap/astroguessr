@@ -4,6 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
+    "jsx": "preserve",
     "paths": {
       "@effect/ui": ["./.cache/effect-ui/index.d.ts"],
       "@effect/ui/html": ["./.cache/effect-ui/html/index.d.ts"]
@@ -21,5 +24,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "scripts", "vite.config.ts"]
+  "include": ["**/*"],
+  "exclude": ["**/node_modules/**", "vendor", "dist", ".cache", ".venv"]
 }

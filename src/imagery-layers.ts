@@ -162,11 +162,11 @@ export function imageryLayers(
         if (!probe.signal.aborted) entry.state = "unavailable"
       }
     }
-    void load().finally(() => {
+    load().finally(() => {
       delete entry.probe
       probes--
       schedule()
-    })
+    }).catch((error: unknown) => { console.error("Unexpected survey probe failure", error) })
   }
 
   function reconcile() {

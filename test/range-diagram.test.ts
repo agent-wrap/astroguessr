@@ -17,7 +17,7 @@ function diagramAngle({ observer, guessEnd, targetEnd }: ReturnType<typeof calcu
   return Math.atan2(Math.abs(ax * by - ay * bx), ax * bx + ay * by) * 180 / Math.PI
 }
 
-test("face-on projection preserves angular separation in both RA and Dec", () => {
+await test("face-on projection preserves angular separation in both RA and Dec", () => {
   const meridian = calculateRangeDiagram({ point: [10, 35], rangeLy: 7 }, { point: [10, -30], rangeLy: 9 })
   close(diagramAngle(meridian), 65)
   const equator = calculateRangeDiagram({ point: [359, 0], rangeLy: 7 }, { point: [1, 0], rangeLy: 9 })
@@ -28,7 +28,7 @@ test("face-on projection preserves angular separation in both RA and Dec", () =>
   assert.equal(inclined.exponent, 1)
 })
 
-test("aligned, tiny and antipodal sightlines preserve their honest geometry", () => {
+await test("aligned, tiny and antipodal sightlines preserve their honest geometry", () => {
   const sightline = { point: [47, -25] satisfies Point, rangeLy: 42 }
   const aligned = calculateRangeDiagram(sightline, sightline)
   assert.deepEqual(aligned.guessEnd, aligned.targetEnd)
@@ -40,7 +40,7 @@ test("aligned, tiny and antipodal sightlines preserve their honest geometry", ()
   close(antipodal.guessEnd[1], antipodal.targetEnd[1])
 })
 
-test("huge ratios use one visible monotonic radial scale for either order", () => {
+await test("huge ratios use one visible monotonic radial scale for either order", () => {
   const near = { point: [0, 0] satisfies Point, rangeLy: 4e-8 }
   const far = { point: [70, 0] satisfies Point, rangeLy: 46.3e9 }
   const forward = calculateRangeDiagram(near, far)
@@ -57,7 +57,7 @@ test("huge ratios use one visible monotonic radial scale for either order", () =
   assert.throws(() => calculateRangeDiagram({ ...near, rangeLy: 0 }, far), RangeError)
 })
 
-test("reveal uses signed range error, real direction coordinates and exact scored points", () => {
+await test("reveal uses signed range error, real direction coordinates and exact scored points", () => {
   const input = {
     guess: { point: [15, -30] satisfies Point, rangeLy: 8e3 },
     target: { point: [0, 45] satisfies Point, rangeLy: 2e3 },
@@ -85,7 +85,7 @@ test("reveal uses signed range error, real direction coordinates and exact score
   assert.equal(exact.scale, "Linear ranges")
 })
 
-test("near-equal distances remain distinguishable in text", () => {
+await test("near-equal distances remain distinguishable in text", () => {
   const comparison = compareReveal({
     guess: { point: [0, 0], rangeLy: 1.000000001 },
     target: { point: [0, 0], rangeLy: 1 },

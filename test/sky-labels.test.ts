@@ -12,7 +12,7 @@ function checkCoordinates({ ra, dec }: { ra: number; dec: number }) {
   assert.ok(Number.isFinite(dec) && Math.abs(dec) <= 90)
 }
 
-test("catalogs retain unique IDs, valid J2000 degrees, and attributed subsets", () => {
+await test("catalogs retain unique IDs, valid J2000 degrees, and attributed subsets", () => {
   for (const dataset of [starData, constellationData, galaxyData]) {
     assert.equal(dataset.license, "CC-BY-SA-4.0")
     assert.equal(dataset.credits, "sky-credits.txt")
@@ -37,7 +37,7 @@ test("catalogs retain unique IDs, valid J2000 degrees, and attributed subsets", 
   }
 })
 
-test("bright named landmarks agree with known positions and rounded distances", () => {
+await test("bright named landmarks agree with known positions and rounded distances", () => {
   const sirius = starData.rows.find(row => row.id === "HIP 32349")
   assert.ok(sirius)
   assert.equal(sirius.name, "Sirius")
@@ -62,7 +62,7 @@ function sampleFrame(horizontalFov: number, project: SkyLabelProjection["project
   return { width: 610, height: 400, horizontalFov, project }
 }
 
-test("wide sky makes room for all layers, while closer zoom adds less prominent objects", () => {
+await test("wide sky makes room for all layers, while closer zoom adds less prominent objects", () => {
   const project: SkyLabelProjection["project"] = point => {
     if (Math.abs(point[0] - 101.287) < 0.001) return [150, 180]
     if (Math.abs(point[0] - 158.759) < 0.001) return [200, 80]
@@ -84,7 +84,7 @@ test("wide sky makes room for all layers, while closer zoom adds less prominent 
   assert.equal(near.find(label => label.candidate.name === "Sirius")?.detail, "RA 101.29°  Dec -16.72°  ~8.6 ly")
 })
 
-test("a bright galaxy fades in as the field narrows; wide landmarks stay opaque", () => {
+await test("a bright galaxy fades in as the field narrows; wide landmarks stay opaque", () => {
   const project: SkyLabelProjection["project"] = ([ra]) => {
     if (Math.abs(ra - 10.685) < 0.001) return [185, 100]
     if (Math.abs(ra - 3.723) < 0.001) return [330, 180]
@@ -100,7 +100,7 @@ test("a bright galaxy fades in as the field narrows; wide landmarks stay opaque"
   assert.equal(closer.find(({ candidate }) => candidate.name === "NGC 55")?.opacity, 1)
 })
 
-test("layer switches, viewport bounds, overlap rejection and small previews", () => {
+await test("layer switches, viewport bounds, overlap rejection and small previews", () => {
   const frame = sampleFrame(45, () => [300, 200])
   assert.equal(layoutSkyLabels(frame, all, [], measure).length, 1)
   const exclusion = { x: 270, y: 170, width: 60, height: 60 }
@@ -115,7 +115,7 @@ test("layer switches, viewport bounds, overlap rejection and small previews", ()
   assert.equal(galaxies[0]?.candidate.kind, "galaxy")
 })
 
-test("constellation lines do not bridge a wrapped projection seam", () => {
+await test("constellation lines do not bridge a wrapped projection seam", () => {
   const edge = greatCircle([178, 0], [182, 0])
   const wrapped = sampleFrame(330, ([ra]) => {
     if (ra < 180) return [300 + ra * 1.6, 200]
@@ -135,7 +135,7 @@ test("constellation lines do not bridge a wrapped projection seam", () => {
   assert.ok(clipped.every(path => path.every(([x]) => x <= 300)))
 })
 
-test("a deep field clips a long constellation edge even when both stars are offscreen", () => {
+await test("a deep field clips a long constellation edge even when both stars are offscreen", () => {
   const edge = greatCircle([20, 0], [40, 0])
   const frame = sampleFrame(0.01, ([ra, dec]) => [305 + (ra - 26.183) * 61000, 200 - dec * 61000])
   const paths: Point[][] = []
@@ -146,7 +146,7 @@ test("a deep field clips a long constellation edge even when both stars are offs
   assert.ok(Math.min(...xs) < 1e-6 && Math.max(...xs) > 610 - 1e-6)
 })
 
-test("a deep polar field uses the world center when all initial samples are unprojectable", () => {
+await test("a deep polar field uses the world center when all initial samples are unprojectable", () => {
   const edge = greatCircle([0, 85], [180, 70])
   let projections = 0
   const frame: SkyLabelProjection = {

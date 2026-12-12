@@ -789,7 +789,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         case 5: return $.evolve({ tour: 6, inspector: "surveys", hintsOpen: false }).run(HtmlCommand.focus(GuideNext, done))
         case 6: return $.evolve({ tour: 7, inspector: null, hintsOpen: false }).run(HtmlCommand.focus(RangeFocus, done))
         case 7: return $.evolve({ tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
-        default: return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+        case 0:
+        case 1:
+        case 8: return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
       }
     },
     TourEnd: $ => {
@@ -879,7 +881,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       }),
       Stream.map(point => M.Pin({ point })),
     )),
-    Subscription.make("shortcuts", Stream.fromEventListener<KeyboardEvent>(window, "keydown").pipe(
+    Subscription.make("shortcuts", Stream.fromEventListener(window, "keydown").pipe(
+      Stream.filter(event => event instanceof KeyboardEvent),
       Stream.filter(event => {
         if (event.key === "Escape") return true
         const target = event.target

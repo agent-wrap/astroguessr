@@ -7,7 +7,7 @@ const url = new URL("../public/mosaics/boards.json", import.meta.url)
 const text = await readFile(url, "utf8")
 const boards = decodeMosaicBoards(JSON.parse(text))
 
-test("version, unique board IDs and the packaged crop geometry are checked", () => {
+await test("version, unique board IDs and the packaged crop geometry are checked", () => {
   assert.throws(() => decodeMosaicBoards({ version: 1, boards }))
   const [first, ...rest] = boards
   assert.ok(first)
@@ -23,7 +23,7 @@ test("version, unique board IDs and the packaged crop geometry are checked", () 
   }))
 })
 
-test("manifest and each independently loadable WebP stay within the asset budget", async () => {
+await test("manifest and each independently loadable WebP stay within the asset budget", async () => {
   assert.ok(Buffer.byteLength(text) < 12 * 1024)
   for (const board of boards) {
     const file = await readFile(new URL(`../public/${board.imagePath}`, import.meta.url))
@@ -35,7 +35,7 @@ test("manifest and each independently loadable WebP stay within the asset budget
   }
 })
 
-test("viewports select only intersecting tiles, with consistent detail coordinates and bounded fan-out", async () => {
+await test("viewports select only intersecting tiles, with consistent detail coordinates and bounded fan-out", async () => {
   for (const board of boards) {
     const whole = { x: 0, y: 0, width: 1, height: 1 }
     assert.deepEqual(mosaicTiles(board, whole, board.overview.width), [])
@@ -71,7 +71,7 @@ test("viewports select only intersecting tiles, with consistent detail coordinat
   }
 })
 
-test("seeded assistance nests all three search areas without revealing the crop center", () => {
+await test("seeded assistance nests all three search areas without revealing the crop center", () => {
   for (const board of boards) {
     let shifted = 0
     for (let i = 0; i < board.crops.length; i++) {
@@ -100,7 +100,7 @@ test("seeded assistance nests all three search areas without revealing the crop 
   }
 })
 
-test("seeds span the photographed field and sample without replacement through each cycle", () => {
+await test("seeds span the photographed field and sample without replacement through each cycle", () => {
   for (const board of boards) {
     const n = board.crops.length
     const sample = (seed: string, i: number) => sampleMosaicRound(board, seed, i)
@@ -124,7 +124,7 @@ test("seeds span the photographed field and sample without replacement through e
   }
 })
 
-test("exact image-pixel bounds map to the hit area, with isotropic pixel misses", () => {
+await test("exact image-pixel bounds map to the hit area, with isotropic pixel misses", () => {
   for (const board of boards) {
     const round = sampleMosaicRound(board, "geometry-check", 7)
     const { x, y, width, height } = round.crop
@@ -152,7 +152,7 @@ test("exact image-pixel bounds map to the hit area, with isotropic pixel misses"
   }
 })
 
-test("the same safe windows produce distinct inset clues across later cycles and seeds", () => {
+await test("the same safe windows produce distinct inset clues across later cycles and seeds", () => {
   for (const board of boards) {
     const count = board.crops.length
     const sampleCycle = (seed: string, cycle: number) => {

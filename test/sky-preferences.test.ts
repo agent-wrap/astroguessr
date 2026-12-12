@@ -9,7 +9,7 @@ const stack: readonly typeof SurveyLayer.Type[] = [
   { id: "fermi", enabled: true, opacity: 0.3 },
 ]
 
-test("an off survey remembers opacity without joining the stack, then enables in one edit", () => {
+await test("an off survey remembers opacity without joining the stack, then enables in one edit", () => {
   const edited = editSurvey(defaults.surveys, "chandra", layer => ({ ...layer, opacity: 0.37 }))
   assert.deepEqual(activeSurveys(edited, null), defaults.surveys)
   const enabled = editSurvey(edited, "chandra", layer => ({ ...layer, enabled: true }))
@@ -19,7 +19,7 @@ test("an off survey remembers opacity without joining the stack, then enables in
   assert.deepEqual(decodePreferences(JSON.stringify({ ...defaults, surveys: enabled })).surveys, enabled)
 })
 
-test("preferences validate order, ranges and uniqueness before applying", () => {
+await test("preferences validate order, ranges and uniqueness before applying", () => {
   const value = { ...defaults, projection: "SIN", gridOpacity: 0, surveys: stack }
   assert.deepEqual(decodePreferences(JSON.stringify(value)), value)
   assert.deepEqual(decodePreferences(JSON.stringify({ ...value, surveys: [...stack, ...stack] })), defaults)
@@ -27,7 +27,7 @@ test("preferences validate order, ranges and uniqueness before applying", () => 
   assert.deepEqual(decodePreferences(JSON.stringify({ ...value, projection: "invented" })), defaults)
 })
 
-test("the displayed reorder maps to bottom-to-top native stacking and solo does not modify the mix", () => {
+await test("the displayed reorder maps to bottom-to-top native stacking and solo does not modify the mix", () => {
   const moved = moveSurvey(stack, "dss2", 2)
   assert.deepEqual(moved.map(layer => layer.id), ["2mass", "fermi", "dss2"])
   assert.deepEqual(activeSurveys(moved, null).map(layer => [layer.id, layer.opacity]), [["fermi", 0.3], ["dss2", 1]])
@@ -35,7 +35,7 @@ test("the displayed reorder maps to bottom-to-top native stacking and solo does 
   assert.equal(moveSurvey(moved, "dss2", 3), moved)
 })
 
-test("a large saved stack restores only DSS2 but retains order and other settings", () => {
+await test("a large saved stack restores only DSS2 but retains order and other settings", () => {
   const surveys: readonly typeof SurveyLayer.Type[] = [
     { id: "sdss9", enabled: true, opacity: 0.64 },
     { id: "galex", enabled: true, opacity: 0.5 },

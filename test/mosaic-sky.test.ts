@@ -21,7 +21,7 @@ const fixtures = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({
   })),
 })))(await readJson("./fixtures/mosaic-sky.json"))
 
-test("crop centers, clockwise edges and FoV agree with WCSLIB on both detailed releases", () => {
+await test("crop centers, clockwise edges and FoV agree with WCSLIB on both detailed releases", () => {
   assert.equal(fixtures.length, 2)
   for (const fixture of fixtures) {
     const entry = boards.find(b => b.id === fixture.id)
@@ -48,7 +48,7 @@ test("crop centers, clockwise edges and FoV agree with WCSLIB on both detailed r
   }
 })
 
-test("Node can replay a late-cycle crop and score it in the existing spherical game", () => {
+await test("Node can replay a late-cycle crop and score it in the existing spherical game", () => {
   for (const board of boards) {
     const seed = "shared-flight"
     const index = 7 * board.crops.length + 2
