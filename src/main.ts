@@ -1208,6 +1208,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.class("flight-data instrument").children(
           h.span.class("flight-stat difficulty-stat").children(h.span.children("DIFF"), h.strong.children(m.difficulty)),
           h.span.class("flight-stat").children(h.span.children("SCORE"), h.strong.children(total(m))),
+          round && h.span.class("flight-stat compact-observation").children(
+            h.span.attr("aria-label", "Observation").children("OBS"), h.strong.children(zero(m.index + 1)),
+          ),
           h.span.class("flight-stat elapsed").children(h.span.children("TIME"), h.strong.children(clock(Math.max(0, Math.floor((m.now - m.started) / 1000))))),
         ),
       ),

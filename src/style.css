@@ -171,6 +171,7 @@ kbd {
 .flight-data > * + * { border-left: 1px solid var(--edge); }
 .flight-stat > span { font: 9px var(--mono); letter-spacing: .095em; color: var(--dim); }
 .flight-stat > strong { font: 650 15px/1.25 var(--mono); color: var(--mint); }
+.flight-data > .compact-observation { display: none; }
 
 .field-label {
   position: absolute;
@@ -817,7 +818,8 @@ kbd {
   align-items: safe center;
   padding: clamp(26px, 7vw, 120px);
   overflow: auto;
-  background: radial-gradient(ellipse at 78% 28%, #172e3869, transparent 58%), #090f16;
+  background: linear-gradient(90deg, #060a10f0, #080d14db 38%, #090d143b 72%, #090d1419),
+    #090f16 url("/frames/4c3c6aa26233-960.webp") center / cover no-repeat;
 }
 .launch-inner { width: min(100%, 480px); }
 .launch-kicker { color: var(--mint); font: 10px var(--mono); letter-spacing: .16em; }
@@ -828,7 +830,8 @@ kbd {
 .launch-options .channel { margin-bottom: 4px; }
 .flight[data-fui] .launch-option {
   display: grid;
-  grid-template-columns: 26px 65px 1fr;
+  grid-template-columns: 20px minmax(70px, max-content) minmax(0, 1fr);
+  column-gap: 8px;
   align-items: center;
   justify-items: start;
   width: 100%;
@@ -902,7 +905,10 @@ kbd {
   .flight[data-phase="Select"] .photo-status { left: auto; }
 }
 @media (max-width: 520px) {
-  .launch { background: linear-gradient(0deg, #060a10f2 5%, #080d14c9 54%, #080d1440 90%); }
+  .launch {
+    background-image: linear-gradient(0deg, #060a10f2 5%, #080d14d9 56%, #080d1466), url("/frames/4c3c6aa26233-960.webp");
+    background-position: center, 64% center;
+  }
   .launch-inner { margin-top: 38px; }
   .online-form { grid-template-columns: 1fr; }
   .flight[data-pip-guide="true"] .optics-caption {
@@ -913,6 +919,10 @@ kbd {
     width: min(350px, calc(100% - 2 * var(--gutter)));
     bottom: calc(var(--bottom) + max(54px, var(--pip-height) + 8px));
   }
+}
+@media (max-width: 550px) and (orientation: portrait) {
+  .field-label { display: none; }
+  .flight-data > .compact-observation { display: grid; }
 }
 @media (max-width: 370px) {
   .flight[data-expanded="true"] { --pip: 113px; }
@@ -993,4 +1003,10 @@ kbd {
   .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console { width: min(255px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px)); }
   .lock-console { max-height: min(70dvh, calc(100% - var(--top) - var(--bottom) - 62px)); }
   .flight[data-result-open="true"] .result-console { max-height: calc(100% - var(--top) - var(--bottom) - 62px); }
+}
+
+@media (max-width: 370px) {
+  .flight[data-fui][data-fui] .utility { gap: 2px; }
+  .flight[data-fui][data-fui][data-fui] .eu-btn.utility-button { padding-inline: 3px; font-size: 8.5px; }
+  .flight[data-fui][data-fui] .utility .music-toggle { min-width: 32px; }
 }

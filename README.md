@@ -18,6 +18,9 @@ Open `http://localhost:4173/astraguessr/`. No API key is required. The game
 fetches DSS2 HiPS tiles through Aladin Lite. The static base path is `/astraguessr/`;
 GitHub Pages and its deployment workflow are intentionally not configured.
 
+Launch artwork: [Cosmic Cliffs](https://esawebb.org/images/weic2205a/) from
+Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and shaded).
+
 ## Controls
 
 - Choose **Easy**, **Medium**, **Hard**, or **Hardcore**, select one or more
