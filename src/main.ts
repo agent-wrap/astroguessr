@@ -51,7 +51,8 @@ const Model = Schema.Struct({
   hint: Schema.Number, hintsOpen: Schema.Boolean, galactic: Schema.Boolean,
   started: Schema.Number, now: Schema.Number, tour: Tour,
   science: Schema.Boolean,
-  difficulty: Difficulty, seed: Schema.String, overlays: OverlayPreferences, layersOpen: Schema.Boolean, expanded: Schema.Boolean,
+  difficulty: Difficulty, preferredDifficulty: Difficulty, seed: Schema.String,
+  overlays: OverlayPreferences, layersOpen: Schema.Boolean, expanded: Schema.Boolean,
   projectionOpen: Schema.Boolean, surveySearch: Schema.String, surveyBrowse: Schema.Boolean,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
@@ -93,6 +94,8 @@ const BASE = import.meta.env.BASE_URL
 const tourKey = "astra-tour-pip"
 const roomKey = "astra-room"
 const sourcesKey = "astra-sources-v1"
+const difficultyKey = "astra-difficulty-v1"
+const defaultDifficulty = "Easy"
 const client = createOnlineClient(import.meta.env["VITE_ASTRAGUESSR_API_ORIGIN"] ?? "")
 const number = new Intl.NumberFormat("en-US")
 const distanceNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 })
@@ -222,6 +225,22 @@ function savedSources(available: typeof TelescopeSources.Type) {
   }
   return available
 }
+function savedDifficulty() {
+  try {
+    return Schema.decodeUnknownSync(Difficulty)(localStorage.getItem(difficultyKey))
+  } catch {
+    return defaultDifficulty
+  }
+}
+const saveDifficulty = Command.make("SaveDifficulty", { args: { difficulty: Difficulty } },
+  ({ difficulty }) => Effect.sync(() => {
+    try {
+      localStorage.setItem(difficultyKey, difficulty)
+    } catch {
+      // An explicit selection still works without storage.
+    }
+    return M.Done()
+  }))
 const saveSources = Command.make("SaveSources", { args: { sources: Schema.Array(TelescopeSource), all: Schema.Boolean } },
   ({ sources, all }) => Effect.sync(() => {
     try {
@@ -565,14 +584,15 @@ function opacityValue(value: string) {
 const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).make({
   init: $ => {
     wantedOverlays = savedOverlays()
+    const difficulty = savedDifficulty()
     return $.set({
     ...resetRound, phase: "Loading", mode: "Observation", error: "", atlas: false, atlasError: false,
-    ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty: "Medium", seed: "",
+    ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty, preferredDifficulty: difficulty, seed: "",
     sources: [], availableSources: [],
     overlays: wantedOverlays, layersOpen: false, projectionOpen: false, surveySearch: "", surveyBrowse: false,
     soloSurvey: null, imageryStatuses: {}, expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
-    online: "Closed", scoreMode: "Medium", scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
+    online: "Closed", scoreMode: difficulty, scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
     netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, music: "Off",
     }).run(load.make())
   },
@@ -585,7 +605,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     Difficulty: ($, { difficulty }) => {
       if ($.model.phase !== "Select") return $.model
-      return $.evolve({ difficulty })
+      return $.evolve({ difficulty, preferredDifficulty: difficulty }).run(saveDifficulty.make({ difficulty }))
     },
     Source: ($, { source }) => {
       const m = $.model
@@ -618,6 +638,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       if (m.phase !== "Summary") return m
       return $.evolve({
         ...resetRound, ...noHistory, phase: "Select", mode: "Observation", index: 0, expanded: false, round: null, romanCrop: false, seed: newSeed(),
+        difficulty: m.preferredDifficulty,
         online: "Closed", room: null, pending: null, onlineError: "", pollError: "", netEpoch: m.netEpoch + 1, savedScore: false,
         photo: "Loading", photoAttempt: 0,
       }).run(discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
@@ -901,6 +922,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       const m = $.model
       return $.evolve({
         ...resetRound, ...noHistory, phase: "Select", mode: "Observation", online: "Closed", room: null, credentials: null,
+        difficulty: m.preferredDifficulty,
         pending: null, onlineError: "", pollError: "", netEpoch: m.netEpoch + 1, index: 0, round: null, romanCrop: false, seed: newSeed(),
         savedScore: false, expanded: false, layersOpen: false, tour: 0, photo: "Loading", photoAttempt: 0,
       }).run(saveRoom.make({ credentials: null }), stopMotion.make(), setLabels.make({ layers: noLayers }),
@@ -1122,7 +1144,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       }).children(
         h.span.class("tip-index").children(`FLIGHT GUIDE / ${zero(step)}`), h.strong.children(title), h.p.children(copy),
         h.div.class("tip-actions").children(
-          button("Skip tour", M.TourEnd()),
+          h.button.class("tip-skip").attr("type", "button").on("click", M.TourEnd()).children("Skip tour"),
           step !== 1 && h.button.ref(GuideNext).class("eu-btn").attrs({ type: "button", "data-variant": "primary" }).on("click", M.TourNext()).children(next),
         ),
       )
