@@ -134,3 +134,38 @@ test("constellation lines do not bridge a wrapped projection seam", () => {
   assert.ok(clipped.length > 0)
   assert.ok(clipped.every(path => path.every(([x]) => x <= 300)))
 })
+
+test("a deep field clips a long constellation edge even when both stars are offscreen", () => {
+  const edge = greatCircle([20, 0], [40, 0])
+  const frame = sampleFrame(0.01, ([ra, dec]) => [305 + (ra - 26.183) * 61000, 200 - dec * 61000])
+  const paths: Point[][] = []
+  traceConstellationEdge(frame, edge, (...points) => paths.push(points))
+  const xs = paths.flatMap(path => path.map(([x]) => x))
+  assert.ok(xs.length > 0)
+  assert.ok(xs.every(x => x >= 0 && x <= 610))
+  assert.ok(Math.min(...xs) < 1e-6 && Math.max(...xs) > 610 - 1e-6)
+})
+
+test("a deep polar field uses the world center when all initial samples are unprojectable", () => {
+  const edge = greatCircle([0, 85], [180, 70])
+  let projections = 0
+  const frame: SkyLabelProjection = {
+    ...sampleFrame(0.01, ([ra, dec]) => {
+      projections++
+      const distance = 90 - dec
+      if (distance > 0.007) return undefined
+      const turn = ra * Math.PI / 180
+      return [305 + distance * 61000 * Math.cos(turn), 200 + distance * 61000 * Math.sin(turn)]
+    }),
+    center: [0, 90],
+  }
+  const paths: Point[][] = []
+  traceConstellationEdge(frame, edge, (...points) => paths.push(points))
+  const xs = paths.flatMap(path => path.map(([x]) => x))
+  assert.ok(xs.every(x => x >= 0 && x <= 610))
+  assert.ok(Math.min(...xs) < 1e-5 && Math.max(...xs) > 610 - 1e-5)
+  assert.ok(projections > 0 && projections < 32)
+  projections = 0
+  traceConstellationEdge({ ...frame, center: [90, 0] }, edge, () => assert.fail("invisible edge"))
+  assert.equal(projections, 0)
+})

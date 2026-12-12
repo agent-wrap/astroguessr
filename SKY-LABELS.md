@@ -29,7 +29,10 @@ At wide zoom, the chart favors constellations but makes room for bright stars
 and recognizable galaxies from every enabled layer. Fainter objects fade in
 as the view narrows. Layers share a screen-size label budget and skip labels
 that would collide. Thin, faint constellation lines follow spherical arcs,
-break at projection discontinuities, and fade out at close zoom. At 14° or closer,
+break at projection discontinuities, and remain faint at close zoom even when
+their endpoint stars are offscreen. If `SkyProjection.center` is supplied in
+ICRS degrees, the renderer narrows each great-circle edge to the neighborhood
+of the view before projecting it. At 14° or closer,
 when there's room, object labels include RA and Dec in decimal degrees, and
 approximate distance in light-years where vetted. Circle markers are stars;
 diamonds are galaxies. Labels are visual map annotations rather than

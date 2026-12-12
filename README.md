@@ -15,16 +15,16 @@ npm run preview
 ```
 
 Open `http://localhost:4173/astraguessr/`. No API key is required. The game
-fetches DSS2 HiPS tiles from CDS. The static base path is `/astraguessr/`;
+fetches DSS2 HiPS tiles through Aladin Lite. The static base path is `/astraguessr/`;
 GitHub Pages and its deployment workflow are intentionally not configured.
 
 ## Controls
 
-- Choose **Easy**, **Medium**, **Hard**, or **Hardcore** (all-sky, no outline).
-  The first three modes start with successively wider search outlines that
-  grow with the field size. They never restrict navigation. Every flight
-  shuffles all 15 exposures without repeats. Each
-  mode uses the same scoring, for up to 150,000 points per flight.
+- Choose **Easy**, **Medium**, **Hard**, or **Hardcore**, then select **Start
+  Sky Search** or **Start Mosaic Search**. Difficulty applies to both searches.
+  The first three difficulties give progressively wider search guides;
+  Hardcore has no outline. The guides never restrict navigation. Each Sky Search
+  shuffles the 15 exposures without repeats, with up to 150,000 points.
 - Each exposure opens in **Observation**, fitted to show the whole image
   without distortion. Use **+** and **−**, pinch, or scroll to zoom.
   Drag to pan, **Fill** to fill the view, or **Fit** to reset it.
@@ -34,15 +34,18 @@ GitHub Pages and its deployment workflow are intentionally not configured.
   separate expand button to resize the preview without swapping.
 - In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
   drag or the roll controls to rotate around the line of sight. **N** resets north.
-  Hold any steer, roll, or zoom button for continuous motion. **Layers** toggles
-  stars, constellations and galaxies independently. Labels change with zoom,
-  and [map data credits](public/sky-credits.txt) are available in that menu.
+  Hold any steer, roll, or zoom button for continuous motion. **Overlays** toggles
+  stars, constellations, galaxies, and [SIMBAD from CDS](https://simbad.cds.unistra.fr/simbad/)
+  independently. SIMBAD is off by default. Labels change with zoom, and
+  [map data credits](public/sky-credits.txt) are available in that menu.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
   movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
   Click or tap the sky without dragging to pin that point. **Pin center**
   (or `Enter` or `Space` with the atlas focused) pins the center. Lock
   Coordinates shows the pinned RA and Dec separately from live coordinates.
-- **Field** zooms to the observation's angular scale without revealing its location.
+- **Field** zooms toward the observation's angular scale, up to the survey's
+  useful detail limit, without revealing its location. DSS is an optical survey;
+  colors and fine detail can differ from the observation.
 - Estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
   landmark for a starting point. **Set range** confirms the estimate.
@@ -64,10 +67,10 @@ microwave background tick follows that convention.
 
 ## Roman Mosaic
 
-Choose **Play Roman Mosaic** to find a close-up on a published Roman Space
+Choose **Start Mosaic Search** to find a close-up on a published Roman Space
 Telescope simulation of the Large Magellanic Cloud or the Galactic Center.
-Only the selected board's image is downloaded. The clue and zoomable board
-use the exact same image. Click or tap the matching spot, or use **Pin center**,
+Only the selected board's overview and needed detail tiles are downloaded.
+The clue and zoomable board use the exact same source image. Click or tap the matching spot, or use **Pin center**,
 then **Lock pin**. A pin inside the crop earns all 5,000 points; the result
 shows the miss in source-image pixels from the crop center. Select **Next crop**
 to continue, **New run** to reshuffle on that board, or **Change board** to

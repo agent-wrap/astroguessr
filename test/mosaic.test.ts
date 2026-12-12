@@ -1,25 +1,25 @@
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
-import { decodeMosaicBoards, type MosaicRound, sampleMosaicRound, scoreMosaic } from "../src/mosaic"
+import { decodeMosaicBoards, mosaicSearchArea, mosaicTiles, type MosaicRound, sampleMosaicRound, scoreMosaic } from "../src/mosaic"
 
 const url = new URL("../public/mosaics/boards.json", import.meta.url)
 const text = await readFile(url, "utf8")
 const boards = decodeMosaicBoards(JSON.parse(text))
 
 test("version, unique board IDs and the packaged crop geometry are checked", () => {
-  assert.throws(() => decodeMosaicBoards({ version: 2, boards }))
+  assert.throws(() => decodeMosaicBoards({ version: 1, boards }))
   const [first, ...rest] = boards
   assert.ok(first)
-  assert.throws(() => decodeMosaicBoards({ version: 1, boards: [first, first] }))
+  assert.throws(() => decodeMosaicBoards({ version: 2, boards: [first, first] }))
   assert.throws(() => decodeMosaicBoards({
-    version: 1, boards: [{ ...first, imagePath: "../escape.webp" }, ...rest],
+    version: 2, boards: [{ ...first, imagePath: "../escape.webp" }, ...rest],
   }))
   assert.throws(() => decodeMosaicBoards({
-    version: 1, boards: [{ ...first, crops: [[first.width, 0, 400, 300], ...first.crops.slice(1)] }, ...rest],
+    version: 2, boards: [{ ...first, crops: [[first.width, 0, 400, 300], ...first.crops.slice(1)] }, ...rest],
   }))
   assert.throws(() => decodeMosaicBoards({
-    version: 1, boards: [{ ...first, crops: first.crops.concat(first.crops.slice(0, 1)) }, ...rest],
+    version: 2, boards: [{ ...first, crops: first.crops.concat(first.crops.slice(0, 1)) }, ...rest],
   }))
 })
 
@@ -27,11 +27,76 @@ test("manifest and each independently loadable WebP stay within the asset budget
   assert.ok(Buffer.byteLength(text) < 12 * 1024)
   for (const board of boards) {
     const file = await readFile(new URL(`../public/${board.imagePath}`, import.meta.url))
-    assert.ok(file.length < 5 * 1024 ** 2)
+    assert.ok(file.length <= 420 * 1024)
     assert.equal(file.toString("ascii", 8, 12), "WEBP")
     assert.equal(file.toString("ascii", 12, 16), "VP8 ")
-    assert.equal(file.readUInt16LE(26) & 0x3fff, board.width)
-    assert.equal(file.readUInt16LE(28) & 0x3fff, board.height)
+    assert.equal(file.readUInt16LE(26) & 0x3fff, board.overview.width)
+    assert.equal(file.readUInt16LE(28) & 0x3fff, board.overview.height)
+  }
+})
+
+test("viewports select only intersecting tiles, with consistent detail coordinates and bounded fan-out", async () => {
+  for (const board of boards) {
+    const whole = { x: 0, y: 0, width: 1, height: 1 }
+    assert.deepEqual(mosaicTiles(board, whole, board.overview.width), [])
+    assert.deepEqual(mosaicTiles(board, whole, board.width * 2), [])
+    assert.deepEqual(mosaicTiles(board, { ...whole, x: 2 }, board.width * 2), [])
+    const round = sampleMosaicRound(board, "tiles", 6)
+    const medium = mosaicTiles(board, round.bounds, board.overview.width + 1)
+    const detail = mosaicTiles(board, round.bounds, board.width * 2)
+    assert.ok(medium.length > 0 && medium.length < detail.length && detail.length <= 24)
+    assert.ok(medium.every(t => t.id.startsWith(`${board.id}/1/`)))
+    assert.ok(detail.every(t => t.id.startsWith(`${board.id}/2/`)))
+    let covered = 0
+    for (const tile of detail) {
+      const { x, y, width, height } = tile.bounds
+      assert.ok(Math.abs(width * board.width - tile.width) < 1e-8)
+      assert.ok(Math.abs(height * board.height - tile.height) < 1e-8)
+      const dx = Math.min(x + width, round.bounds.x + round.bounds.width) - Math.max(x, round.bounds.x)
+      const dy = Math.min(y + height, round.bounds.y + round.bounds.height) - Math.max(y, round.bounds.y)
+      assert.ok(dx > 0 && dy > 0)
+      covered += dx * dy
+    }
+    assert.ok(Math.abs(covered - round.bounds.width * round.bounds.height) < 1e-12)
+    const [edge] = mosaicTiles(board, { x: 1 - 1 / board.width, y: 1 - 1 / board.height,
+      width: 1 / board.width, height: 1 / board.height }, board.width)
+    assert.ok(edge)
+    const file = await readFile(new URL(`../public${edge.url}`, import.meta.url))
+    assert.ok(file.length <= 160 * 1024)
+    assert.equal(file.toString("ascii", 12, 16), "VP8 ")
+    assert.equal(file.readUInt16LE(26) & 0x3fff, edge.width)
+    assert.equal(file.readUInt16LE(28) & 0x3fff, edge.height)
+    assert.ok(Math.abs(edge.bounds.x + edge.bounds.width - 1) < 1e-12)
+    assert.ok(Math.abs(edge.bounds.y + edge.bounds.height - 1) < 1e-12)
+  }
+})
+
+test("seeded assistance nests all three search areas without revealing the crop center", () => {
+  for (const board of boards) {
+    let shifted = 0
+    for (let i = 0; i < board.crops.length; i++) {
+      const round = sampleMosaicRound(board, "search-geometry", i)
+      const easy = mosaicSearchArea(round, "Easy", "one")
+      const medium = mosaicSearchArea(round, "Medium", "one")
+      const hard = mosaicSearchArea(round, "Hard", "one")
+      const hardcore = mosaicSearchArea(round, "Hardcore", "one")
+      assert.deepEqual(hardcore, { x: 0, y: 0, width: 1, height: 1 })
+      assert.deepEqual(mosaicSearchArea(round, "Easy", "one"), easy)
+      assert.ok(easy.width * easy.height < medium.width * medium.height)
+      assert.ok(medium.width * medium.height < hard.width * hard.height)
+      assert.ok(hard.width * hard.height < 1)
+      for (const [small, large] of [[round.bounds, easy], [easy, medium], [medium, hard], [hard, hardcore]]) {
+        assert.ok(small && large)
+        assert.ok(small.x >= large.x && small.y >= large.y)
+        assert.ok(small.x + small.width <= large.x + large.width + 1e-12)
+        assert.ok(small.y + small.height <= large.y + large.height + 1e-12)
+      }
+      const other = mosaicSearchArea(round, "Easy", "two")
+      if (Math.abs(easy.x - other.x) + Math.abs(easy.y - other.y) > .001) shifted++
+      assert.ok(Math.abs(easy.x + easy.width / 2 - round.center[0]) +
+        Math.abs(easy.y + easy.height / 2 - round.center[1]) > 1e-12)
+    }
+    assert.ok(shifted > board.crops.length / 2)
   }
 })
 

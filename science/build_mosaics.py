@@ -2,13 +2,12 @@
 
 import argparse
 import hashlib
-import io
 import json
 from pathlib import Path
 from urllib.request import urlopen
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = "https://assets.science.nasa.gov/content/dam/science/missions/rst/releases/2026/12/"
@@ -21,53 +20,74 @@ CREDIT = (
 BOARDS = (
     (
         "large-magellanic-cloud", "Large Magellanic Cloud", "01M912A0QA0JKBN3A99GAVHWZQ",
-        "31d732ca58662cb8abbef3008147e979a6fee6553591c79c9691fcd490f82b9b", (6000, 3583), 4096,
+        "25", "c29d6be278b6ae0dedd92597c224c105e5b8cc5fe4011155ad09567001614155", (13051, 7793), 13051,
         CREDIT + ", Rachel Akeson (Caltech/IPAC), Andrea Bellini (STScI)",
     ),
     (
         "galactic-center", "Galactic Center", "01M91239P2E7R443PXVB8R7Y3H",
-        "847e7a2973340bcfd7a2f529f114197ba0bf5f347dceac28af16896e9b2a2dd0", (3617, 4000), 3360,
+        "12.5", "4eaf273fefd93e7d798eb796b332ba25fc3d9633683786303304b9ad59cdc52b", (12188, 13478), 10240,
         CREDIT,
     ),
 )
-MAX_SOURCE_BYTES = 40 * 1024**2
-MAX_WEBP_BYTES = 5 * 1024**2
+MAX_SOURCE_BYTES = 330_000_000
+MAX_BOARD_BYTES = 47 * 1024**2
+TILE = 512
+Image.MAX_IMAGE_PIXELS = 170_000_000
 
 
-def download(cache, asset, sha):
-    filename = f"STScI-{asset}.jpg"
+def download(cache, asset, rendition, sha):
+    filename = f"STScI-{asset}-{rendition}.jpg"
     path = cache / filename
-    if path.exists():
-        data = path.read_bytes()
-    else:
-        with urlopen(ASSETS + filename, timeout=60) as response:
-            data = response.read(MAX_SOURCE_BYTES + 1)
-    if hashlib.sha256(data).hexdigest() != sha:
-        raise ValueError(f"Unexpected SHA-256 for {filename}")
     if not path.exists():
-        path.write_bytes(data)
-    return data
+        url = f"{ASSETS}STScI-{asset}.jpg/jcr:content/renditions/{rendition}-Res.jpg"
+        temp = path.with_suffix(".part")
+        try:
+            with urlopen(url, timeout=90) as remote, temp.open("wb") as dst:
+                total = 0
+                while chunk := remote.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_SOURCE_BYTES:
+                        raise ValueError(f"Source exceeds download limit: {filename}")
+                    dst.write(chunk)
+            verify(temp, sha)
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+    else:
+        verify(path, sha)
+    return path
 
 
-def encode(source, expected_size, edge):
-    with Image.open(io.BytesIO(source)) as image:
-        rgb = ImageOps.exif_transpose(image).convert("RGB")
-    if rgb.size != expected_size:
-        raise ValueError(f"Unexpected source dimensions: {rgb.size}")
-    rgb.thumbnail((edge, edge), Image.Resampling.LANCZOS)
-    for quality in (88, 85, 82, 79):
-        output = io.BytesIO()
-        rgb.save(output, format="WEBP", quality=quality, method=6)
-        if output.tell() <= MAX_WEBP_BYTES:
-            return output.getvalue()
-    raise ValueError("Unable to encode mosaic within the board size budget")
+def verify(path, sha):
+    with path.open("rb") as src:
+        if hashlib.file_digest(src, "sha256").hexdigest() != sha:
+            raise ValueError(f"Unexpected SHA-256 for {path.name}")
 
 
-def candidates(encoded):
-    with Image.open(io.BytesIO(encoded)) as image:
-        width, height = image.size
-        rgb = np.asarray(image)
-        luma = np.asarray(image.convert("L"))
+def write_webp(image, path, quality, limit):
+    image.save(path, format="WEBP", quality=quality, method=4)
+    size = path.stat().st_size
+    if size > limit:
+        raise ValueError(f"Asset exceeds byte limit: {path.name}: {size}")
+    return size
+
+
+def tile_level(image, path, quality):
+    path.mkdir(parents=True, exist_ok=True)
+    total, largest = 0, 0
+    for y in range(0, image.height, TILE):
+        for x in range(0, image.width, TILE):
+            tile = image.crop((x, y, min(image.width, x + TILE), min(image.height, y + TILE)))
+            size = write_webp(tile, path / f"{x // TILE}-{y // TILE}.webp", quality, 160 * 1024)
+            total += size
+            largest = max(largest, size)
+    return total, largest
+
+
+def candidates(image):
+    width, height = image.size
+    rgb = np.asarray(image)
+    luma = np.asarray(image.convert("L"))
     blank = np.max(rgb, axis=2) <= 8
     unit = min(width, height)
     step = round(unit * 0.108)
@@ -105,19 +125,40 @@ def main():
     args.cache.mkdir(parents=True, exist_ok=True)
     args.output.mkdir(parents=True, exist_ok=True)
     boards = []
-    for slug, title, asset, sha, original_size, edge, credit in BOARDS:
-        encoded = encode(download(args.cache, asset, sha), original_size, edge)
-        crops = candidates(encoded)
-        with Image.open(io.BytesIO(encoded)) as image:
-            width, height = image.size
+    for slug, title, asset, rendition, sha, original_size, edge, credit in BOARDS:
+        with Image.open(download(args.cache, asset, rendition, sha)) as opened:
+            if opened.size != original_size or opened.getexif().get(274, 1) != 1 or opened.mode != "RGB":
+                raise ValueError(f"Unexpected source dimensions, orientation or mode: {opened.size}")
+            if max(opened.size) > edge:
+                opened.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+            width, height = opened.size
+            medium = opened.resize(((width + 1) // 2, (height + 1) // 2), Image.Resampling.LANCZOS)
+            overview = opened.copy()
+            overview.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+            probe = medium.copy()
+            probe.thumbnail((4096, 4096), Image.Resampling.LANCZOS)
+            crops = [
+                (round(x * width / probe.width), round(y * height / probe.height),
+                 4 * int(w * width / probe.width / 4), 3 * int(w * width / probe.width / 4))
+                for x, y, w, _ in candidates(probe)
+            ]
+            detailed_bytes, detailed_max = tile_level(opened, args.output / "tiles" / slug / "2", 71)
+        medium_bytes, medium_max = tile_level(medium, args.output / "tiles" / slug / "1", 64)
         filename = f"{slug}.webp"
-        (args.output / filename).write_bytes(encoded)
+        overview_bytes = write_webp(overview, args.output / filename, 76, 420 * 1024)
+        total = detailed_bytes + medium_bytes + overview_bytes
+        if total > MAX_BOARD_BYTES:
+            raise ValueError(f"Board exceeds byte limit: {slug}: {total}")
         boards.append(dict(
             id=slug, title=title, source=f"{RELEASE}{slug}/", credit=credit, license=LICENSE,
             width=width, height=height, imagePath=f"mosaics/{filename}", crops=crops,
+            sourcePixels=dict(width=original_size[0], height=original_size[1]),
+            overview=dict(width=overview.width, height=overview.height),
+            levels=[dict(width=medium.width, height=medium.height), dict(width=width, height=height)],
         ))
-        print(f"{slug}: {width}×{height}, {len(encoded):,} bytes, {len(crops)} crops")
-    manifest = json.dumps(dict(version=1, boards=boards), separators=(",", ":"))
+        print(f"{slug}: {width}×{height}, {total:,} bytes "
+              f"(overview {overview_bytes:,}, largest tile {max(detailed_max, medium_max):,}), {len(crops)} windows")
+    manifest = json.dumps(dict(version=2, boards=boards), separators=(",", ":"))
     (args.output / "boards.json").write_text(manifest + "\n", encoding="utf-8")
 
 

@@ -1,6 +1,8 @@
 import { Schema } from "effect"
+import type { Difficulty } from "./sky-difficulty.js"
 
 const Crop = Schema.Tuple([Schema.Int, Schema.Int, Schema.Int, Schema.Int])
+const Raster = Schema.Struct({ width: Schema.Int, height: Schema.Int })
 const Board = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -10,15 +12,21 @@ const Board = Schema.Struct({
   width: Schema.Int,
   height: Schema.Int,
   imagePath: Schema.String,
+  overview: Raster,
+  levels: Schema.Array(Raster),
+  sourcePixels: Raster,
   crops: Schema.Array(Crop),
 })
 const decodeManifest = Schema.decodeUnknownSync(Schema.Struct({
-  version: Schema.Literal(1),
+  version: Schema.Literal(2),
   boards: Schema.Array(Board),
 }))
 
 export type MosaicBoard = typeof Board.Type & { readonly imageUrl: string }
 type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
+export type MosaicTile = Readonly<{ id: string; url: string; bounds: Rect; width: number; height: number }>
+const tileSize = 512
+const maxVisibleTiles = 24
 type Point = readonly [number, number]
 export type MosaicRound = Readonly<{
   id: string
@@ -45,11 +53,17 @@ export function decodeMosaicBoards(value: unknown): readonly MosaicBoard[] {
     throw new Error("The mosaic catalog needs at least two distinct boards.")
   }
   return boards.map(board => {
-    const { id, width, height, imagePath, crops, source, title, credit, license } = board
+    const { id, width, height, imagePath, crops, source, title, credit, license, overview, levels, sourcePixels } = board
+    const [medium, detail] = levels
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
       imagePath !== `mosaics/${id}.webp` || source !== `https://science.nasa.gov/asset/roman/${id}/` ||
       !title.trim() || !credit.trim() || !license.trim() ||
-      Math.min(width, height) < 2_000 || Math.max(width, height) > 4_096 ||
+      Math.min(width, height) < 4_096 || Math.max(width, height) > 16_384 ||
+      sourcePixels.width < width || sourcePixels.height < height ||
+      levels.length !== 2 || !medium || !detail || detail.width !== width || detail.height !== height ||
+      medium.width !== Math.ceil(width / 2) || medium.height !== Math.ceil(height / 2) ||
+      Math.min(overview.width, overview.height) < 500 || Math.max(overview.width, overview.height) > 1_536 ||
+      Math.abs(overview.width * height / width - overview.height) > 1 ||
       crops.length < 45 || crops.length > 500 || new Set(crops.map(crop => crop.join(":"))).size !== crops.length ||
       crops.some(([x, y, w, h]) => x < 0 || y < 0 || w <= 0 || h <= 0 ||
         3 * w !== 4 * h || x + w > width || y + h > height)) {
@@ -70,10 +84,44 @@ export async function loadMosaicImage(board: MosaicBoard): Promise<HTMLImageElem
   image.decoding = "async"
   image.src = board.imageUrl
   await image.decode()
-  if (image.naturalWidth !== board.width || image.naturalHeight !== board.height) {
+  if (image.naturalWidth !== board.overview.width || image.naturalHeight !== board.overview.height) {
     throw new Error("The mosaic bitmap dimensions do not match its catalog.")
   }
   return image
+}
+
+export function mosaicTiles(board: MosaicBoard, bounds: Rect, pixelsPerImageWidth: number): readonly MosaicTile[] {
+  if (![bounds.x, bounds.y, bounds.width, bounds.height, pixelsPerImageWidth].every(Number.isFinite) ||
+    bounds.width <= 0 || bounds.height <= 0 || pixelsPerImageWidth <= board.overview.width) return []
+  const requested = board.levels.findIndex(level => pixelsPerImageWidth <= level.width)
+  let index = requested
+  if (index < 0) index = board.levels.length - 1
+  for (; index >= 0; index--) {
+    const level = board.levels[index]
+    if (!level) continue
+    const start = (offset: number, size: number) => Math.max(0, Math.floor(offset * size / tileSize + 1e-9))
+    const end = (edge: number, size: number) =>
+      Math.min(Math.ceil(size / tileSize), Math.ceil(edge * size / tileSize - 1e-9))
+    const left = start(bounds.x, level.width)
+    const right = end(bounds.x + bounds.width, level.width)
+    const top = start(bounds.y, level.height)
+    const bottom = end(bounds.y + bounds.height, level.height)
+    if (left >= right || top >= bottom) return []
+    if ((right - left) * (bottom - top) > maxVisibleTiles) continue
+    const tiles: MosaicTile[] = []
+    for (let row = top; row < bottom; row++) {
+      for (let col = left; col < right; col++) {
+        const x = col * tileSize, y = row * tileSize
+        const width = Math.min(tileSize, level.width - x), height = Math.min(tileSize, level.height - y)
+        const path = `${board.id}/${index + 1}/${col}-${row}.webp`
+        tiles.push({ id: path, url: assetUrl(`mosaics/tiles/${path}`),
+          bounds: { x: x / level.width, y: y / level.height, width: width / level.width, height: height / level.height },
+          width, height })
+      }
+    }
+    return tiles
+  }
+  return []
 }
 
 function seededRandom(key: string) {
@@ -87,6 +135,21 @@ function seededRandom(key: string) {
     mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, mixed | 61)
     return ((mixed ^ mixed >>> 14) >>> 0) / 0x100000000
   }
+}
+
+const searchAreaScales = { Easy: 2.4, Medium: 4, Hard: 6.5 }
+
+export function mosaicSearchArea(round: MosaicRound, difficulty: Difficulty, seed: string): Rect {
+  if (difficulty === "Hardcore") return { x: 0, y: 0, width: 1, height: 1 }
+  const random = seededRandom(JSON.stringify(["mosaic-search", round.id, seed]))
+  const scale = searchAreaScales[difficulty]
+  const { x, y, width, height } = round.bounds
+  const expandedWidth = Math.min(1, width * scale)
+  const expandedHeight = Math.min(1, height * scale)
+  const axis = (start: number, span: number, expanded: number) =>
+    Math.min(1 - expanded, Math.max(0, start - (expanded - span) * (0.2 + 0.6 * random())))
+  return { x: axis(x, width, expandedWidth), y: axis(y, height, expandedHeight),
+    width: expandedWidth, height: expandedHeight }
 }
 
 function shuffledCrops(board: MosaicBoard, seed: string, cycle: number) {

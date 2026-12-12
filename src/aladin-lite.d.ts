@@ -5,12 +5,21 @@ declare module "aladin-lite" {
     add(graphic: Graphic): void
     removeAll(): void
   }
+  interface Source {}
+  export interface Catalog {
+    addSources(sources: readonly Source[]): void
+    removeAll(): void
+    hide(): void
+    show(): void
+  }
   interface SkyEvent {
     readonly ra: number
     readonly dec: number
   }
   export interface Aladin {
     addOverlay(layer: Overlay): void
+    addCatalog(catalog: Catalog): void
+    removeOverlay(catalog: Catalog): void
     getRaDec(): Iterable<number>
     getFov(): Point
     getSize(): Point
@@ -27,6 +36,15 @@ declare module "aladin-lite" {
   const A: {
     readonly init: Promise<void>
     aladin(host: HTMLElement, options: Readonly<Record<string, boolean | number | string | object>>): Aladin
+    HiPS(url: string, options: {
+      readonly name: string; readonly maxOrder: number; readonly tileSize: number; readonly creatorDid: string
+      readonly skyFraction: number; readonly cooFrame: "equatorial"; readonly imgFormat: "jpeg"
+    }): object
+    catalog(options: {
+      readonly name: string; readonly color: string; readonly shape: "circle"; readonly sourceSize: number
+      readonly displayLabel: boolean; readonly labelColumn: string
+    }): Catalog
+    source(ra: number, dec: number, data: Readonly<Record<string, string>>): Source
     graphicOverlay(options: { readonly color: string; readonly lineWidth: number; readonly name: string }): Overlay
     polygon(points: readonly Point[]): Graphic
     circle(ra: number, dec: number, radius: number): Graphic

@@ -20,7 +20,6 @@
 .mosaic-credit summary { color: var(--mint); cursor: pointer; white-space: nowrap; font: 10px var(--mono); }
 .mosaic-credit[open] { width: 100%; }
 .mosaic-credit p { margin-top: 4px; }
-.launch-play { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
 .flight[data-fui] .mosaic-launch { color: var(--mint); border-color: var(--edge-strong); background: var(--plate); }
 .mosaic-surface { position: absolute; overflow: hidden; background: #070a0f; }
 .mosaic-surface canvas { display: block; width: 100%; height: 100%; }

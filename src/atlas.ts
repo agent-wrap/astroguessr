@@ -6,14 +6,18 @@ import { greatCircle, openingFov, signedRoll } from "./sky-geometry.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
-import { dssSurvey } from "./survey.js"
+import { dssMetadata, fieldFraming, nativeSurveyFov, prepareSurvey, surveyOrder } from "./survey.js"
+import { simbadOverlay } from "./simbad.js"
 
 export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
 export type { SkyMotion } from "./sky-motion.js"
+export type { SimbadStatus } from "./simbad.js"
+export type SkyDetailStatus = "idle" | "refining" | "resolution-limit"
 export interface SkyProjection {
   readonly width: number
   readonly height: number
   readonly horizontalFov: number
+  readonly center?: Point
   project(point: Point): Point | undefined
 }
 
@@ -29,18 +33,19 @@ export type Atlas = Awaited<ReturnType<typeof startAtlas>>
 export type SkyOcclusion = readonly [left: number, top: number, right: number, bottom: number]
 
 export async function prepareAtlas() {
-  const [boundary] = await Promise.all([
+  const [boundary, survey] = await Promise.all([
     fetch(`${import.meta.env.BASE_URL}boundaries.json`).then(async response => {
       if (!response.ok) throw new Error("Constellation boundary table could not load.")
       return decode(await response.json())
     }),
+    prepareSurvey(),
     A.init,
   ])
-  return boundary
+  return { boundary, survey }
 }
 
 export function startAtlas(
-  host: HTMLElement, boundary: Awaited<ReturnType<typeof prepareAtlas>>,
+  host: HTMLElement, { boundary, survey }: Awaited<ReturnType<typeof prepareAtlas>>,
   onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void,
   onRoll?: (degrees: number) => void, onFov?: (fov: Point) => void,
 ) {
@@ -50,7 +55,7 @@ export function startAtlas(
   }
   const initialFov = viewportFov()
   const viewer = A.aladin(host, {
-    survey: dssSurvey,
+    survey: A.HiPS(survey, dssMetadata),
     target: "0 +0", fov: initialFov, projection: "AIT", cooFrame: "ICRS", backgroundColor: "#07090d",
     showCooGrid: true, showReticle: false, showCooLocation: false, showProjectionControl: false,
     gridOptions: { color: "#aec4cf", thickness: 1, opacity: 0.26, showLabels: false },
@@ -66,6 +71,8 @@ export function startAtlas(
   const controls = new AbortController()
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
+  const detailListeners = new Set<(status: SkyDetailStatus) => void>()
+  const simbad = simbadOverlay(A, viewer, center)
   let round: Observation | undefined
   let region: SkyCap | undefined
   let pin: Point | undefined
@@ -94,6 +101,9 @@ export function startAtlas(
   let size = renderSize()
   let horizontalFov = initialFov
   let restoreFov = false
+  let detail: SkyDetailStatus = "idle"
+  let detailTimeout = 0
+  let imageOrder = surveyOrder(initialFov, viewer.getSize()[0])
   const motion = cameraMotion((x, y, angle, logScale) => {
     if (x || y) pan(x, y)
     if (angle) roll(angle)
@@ -102,7 +112,44 @@ export function startAtlas(
 
   function projection(): SkyProjection {
     const [width, height] = viewer.getSize()
-    return { width, height, horizontalFov: viewer.getFov()[0], project: overlay.project }
+    return { width, height, horizontalFov: viewer.getFov()[0], center: center(), project: overlay.project }
+  }
+
+  function publishDetail(next: SkyDetailStatus) {
+    if (next === detail) return
+    detail = next
+    for (const listener of detailListeners) listener(next)
+  }
+
+  function settledDetail(): SkyDetailStatus {
+    if (viewer.getFov()[0] < nativeSurveyFov(viewer.getSize()[0]) * 0.995) return "resolution-limit"
+    return "idle"
+  }
+
+  function updateDetail() {
+    const order = surveyOrder(viewer.getFov()[0], viewer.getSize()[0])
+    // Aladin exposes no tile-ready event. Only signal a brief refinement window
+    // on entry to a finer tile order, not on every zoom tick within that order.
+    if (order > imageOrder) {
+      clearTimeout(detailTimeout)
+      publishDetail("refining")
+      detailTimeout = window.setTimeout(() => {
+        detailTimeout = 0
+        publishDetail(settledDetail())
+      }, 850)
+    } else if (order < imageOrder || !detailTimeout) {
+      clearTimeout(detailTimeout)
+      detailTimeout = 0
+      publishDetail(settledDetail())
+    }
+    imageOrder = order
+  }
+
+  function resetDetail() {
+    clearTimeout(detailTimeout)
+    detailTimeout = 0
+    imageOrder = surveyOrder(viewer.getFov()[0], viewer.getSize()[0])
+    publishDetail("idle")
   }
 
   function beginMotion(source: string, action: SkyMotion, fine = false) {
@@ -205,6 +252,8 @@ export function startAtlas(
       }
       if (projectionDirty) {
         projectionDirty = false
+        updateDetail()
+        simbad.cameraChanged()
         if (projections.size) {
           const view = projection()
           for (const listener of projections) listener(view)
@@ -476,11 +525,24 @@ export function startAtlas(
       listener(projection())
       return () => { projections.delete(listener) }
     },
+    subscribeDetailStatus(listener: (status: SkyDetailStatus) => void) {
+      if (signal.aborted) return () => {}
+      detailListeners.add(listener)
+      listener(detail)
+      return () => { detailListeners.delete(listener) }
+    },
+    subscribeSimbadStatus: simbad.subscribe,
+    setSimbadVisible(visible: boolean) {
+      if (!signal.aborted) simbad.setVisible(visible && !revealed)
+    },
     dispose() {
       stopMotion()
       controls.abort()
       if (frame) cancelAnimationFrame(frame)
       projections.clear()
+      resetDetail()
+      detailListeners.clear()
+      simbad.dispose()
       viewer.on("positionChanged", undefined)
       viewer.on("rotationChanged", undefined)
       overlay.dispose()
@@ -500,6 +562,7 @@ export function startAtlas(
       region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
       fieldActive = !region
       if (!first || region) reset()
+      resetDetail()
       boxLayer.removeAll()
       ringLayer.removeAll()
       scheduleField()
@@ -516,6 +579,7 @@ export function startAtlas(
       if (!round) return
       stopMotion()
       revealed = true
+      simbad.setVisible(false)
       boxLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
       if (!pin) {
@@ -532,9 +596,10 @@ export function startAtlas(
       cameraChanged()
     },
     field() {
-      if (!round) return
+      if (!round || revealed) return
+      stopMotion()
       fieldActive = true
-      setFov(Math.max(...round.fovDeg) * 3)
+      setFov(fieldFraming(round.fovDeg, ...viewer.getSize()))
       scheduleField()
       cameraChanged()
     },

@@ -1,9 +1,10 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { Html, HtmlCommand } from "@effect/ui/html"
 import { Effect, Option, Result, Schema, Stream } from "effect"
-import { loadMosaicBoards, loadMosaicImage, sampleMosaicRound, scoreMosaic, type MosaicBoard } from "./mosaic.js"
+import { loadMosaicBoards, loadMosaicImage, mosaicSearchArea, sampleMosaicRound, scoreMosaic, type MosaicBoard } from "./mosaic.js"
 import { mountMosaicViewport } from "./mosaic-viewport.js"
 import { musicControl, MusicState } from "./music.js"
+import { Difficulty } from "./online.js"
 
 const pointSchema = Schema.Tuple([Schema.Number, Schema.Number])
 const cardSchema = Schema.Struct({ id: Schema.String, title: Schema.String, credit: Schema.String, license: Schema.String, source: Schema.String })
@@ -62,8 +63,8 @@ const loadImage = Command.make("LoadMosaicImage", { args: { id: Schema.String, r
   }
 }))
 const sync = Command.make("RenderMosaic", { args: {
-  id: Schema.String, seed: Schema.String, index: Schema.Number, reveal: Schema.Boolean, pin: Schema.Option(pointSchema),
-} }, ({ id, seed, index, reveal, pin }) => Effect.promise(async () => {
+  id: Schema.String, seed: Schema.String, index: Schema.Number, difficulty: Difficulty, reveal: Schema.Boolean, pin: Schema.Option(pointSchema),
+} }, ({ id, seed, index, difficulty, reveal, pin }) => Effect.promise(async () => {
   const selected = boards.get(id)
   if (!selected || !image) return M.Done()
   if (!camera) {
@@ -71,9 +72,11 @@ const sync = Command.make("RenderMosaic", { args: {
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     const board = document.getElementById("mosaic-board"), clue = document.getElementById("mosaic-clue")
     if (token !== epoch || !image || !(board instanceof HTMLCanvasElement) || !(clue instanceof HTMLCanvasElement)) return M.Done()
-    camera = mountMosaicViewport(board, clue, image, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })))
+    camera = mountMosaicViewport(board, clue, selected, image, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })))
   }
-  camera.update(sampleMosaicRound(selected, seed, index), Option.getOrUndefined(pin), reveal)
+  const round = sampleMosaicRound(selected, seed, index)
+  const guide = difficulty !== "Hardcore" && mosaicSearchArea(round, difficulty, seed) || undefined
+  camera.update(round, Option.getOrUndefined(pin), reveal, guide)
   return M.Done()
 }))
 const motion = Command.make("MosaicMotion", { args: { action: Motion } }, ({ action }) => Effect.sync(() => {
@@ -88,7 +91,15 @@ const close = Command.make("CloseMosaicBoard", {}, () => Effect.sync(() => {
   releaseBoard()
   return M.Closed()
 }))
-const frame = (m: Model) => sync.make({ id: m.boardId, seed: m.seed, index: m.index, reveal: m.phase === "Reveal", pin: m.pin })
+const frame = (m: Model, difficulty: typeof Difficulty.Type) => sync.make({
+  id: m.boardId, seed: m.seed, index: m.index, difficulty, reveal: m.phase === "Reveal", pin: m.pin,
+})
+const guidance = {
+  Easy: "Tight search area",
+  Medium: "Wider search area",
+  Hard: "Broad search area",
+  Hardcore: "Entire mosaic, no outline",
+}
 function inactive(value: boolean) {
   if (value) return ""
   return undefined
@@ -96,7 +107,7 @@ function inactive(value: boolean) {
 const done = () => M.Done()
 
 export const MosaicGame = Html.component({
-  name: "AstraGuessrMosaic", model, message: M, events: E, props: Schema.Struct({ music: MusicState }),
+  name: "AstraGuessrMosaic", model, message: M, events: E, props: Schema.Struct({ music: MusicState, difficulty: Difficulty }),
 }).make({
   init: $ => $.set({
     phase: "LoadingBoards", boards: [], boardId: "", request: 0, seed: "", index: 0, pin: Option.none(),
@@ -118,7 +129,7 @@ export const MosaicGame = Html.component({
       const m = $.model
       if (m.request !== request || m.boardId !== id || m.phase !== "LoadingImage") return m
       if (!ready) return $.evolve({ phase: "ImageError" })
-      return $.evolve({ phase: "Search" }).run(frame(m), HtmlCommand.focus(ClueFocus, done))
+      return $.evolve({ phase: "Search" }).run(frame(m, $.props.difficulty), HtmlCommand.focus(ClueFocus, done))
     },
     Swap: $ => {
       const m = $.model
@@ -131,7 +142,7 @@ export const MosaicGame = Html.component({
       const m = $.model
       if (m.phase !== "Search" || m.view !== "Board") return m
       const pin = Option.some(point)
-      return $.evolve({ pin }).run(frame({ ...m, pin }))
+      return $.evolve({ pin }).run(frame({ ...m, pin }, $.props.difficulty))
     },
     Motion: ($, { action }) => {
       const m = $.model
@@ -143,19 +154,19 @@ export const MosaicGame = Html.component({
       if (m.phase !== "Search" || m.view !== "Board" || !board || Option.isNone(m.pin)) return m
       const score = scoreMosaic(sampleMosaicRound(board, m.seed, m.index), m.pin.value)
       const phase = "Reveal"
-      return $.evolve({ phase, total: m.total + score.points }).run(frame({ ...m, phase }), HtmlCommand.focus(ResultFocus, done))
+      return $.evolve({ phase, total: m.total + score.points }).run(frame({ ...m, phase }, $.props.difficulty), HtmlCommand.focus(ResultFocus, done))
     },
     Next: $ => {
       const m = $.model
       if (m.phase !== "Reveal") return m
       const update = { index: m.index + 1, pin: Option.none(), phase: "Search", view: "Clue" } satisfies Partial<Model>
-      return $.evolve(update).run(frame({ ...m, ...update }), HtmlCommand.focus(ClueFocus, done))
+      return $.evolve(update).run(frame({ ...m, ...update }, $.props.difficulty), HtmlCommand.focus(ClueFocus, done))
     },
     Replay: $ => {
       const m = $.model
       if (m.phase !== "Reveal") return m
       const update = { seed: freshSeed(), index: 0, total: 0, pin: Option.none(), phase: "Search", view: "Clue" } satisfies Partial<Model>
-      return $.evolve(update).run(frame({ ...m, ...update }), HtmlCommand.focus(ClueFocus, done))
+      return $.evolve(update).run(frame({ ...m, ...update }, $.props.difficulty), HtmlCommand.focus(ClueFocus, done))
     },
     Rechoose: $ => $.evolve({ phase: "Choose", boardId: "", request: $.model.request + 1 })
       .run(release.make(), HtmlCommand.focus(ChooseFocus, done)),
@@ -198,11 +209,13 @@ export const MosaicGame = Html.component({
     )
     return h.main.class("eu-shell flight mosaic-flight").attrs({
       "data-theme": "modern", "data-fui": "", "data-mosaic-phase": m.phase, "data-mosaic-view": m.view, "data-expanded": String(m.expanded),
+      "data-difficulty": h.props.difficulty,
     }).children(
       !playing && h.section.class("mosaic-choose instrument").attr("aria-labelledby", "mosaic-title").children(
-        h.span.class("channel").children("ROMAN MOSAIC / SOLO"),
+        h.span.class("channel").children(`MOSAIC SEARCH · ${h.props.difficulty.toUpperCase()}`),
         h.h1.ref(ChooseFocus).attrs({ id: "mosaic-title", tabindex: "-1" }).children(heading),
         m.phase === "Choose" && h.p.children("Match a close-up crop to a real Roman Space Telescope simulation. Pick a board and play as many crops as you like."),
+        m.phase === "Choose" && h.p.class("mosaic-guidance").children(guidance[h.props.difficulty]),
         m.phase === "Choose" && h.div.class("mosaic-options").children(...m.boards.map(entry => h.div.class("mosaic-board-option").children(
           btn(entry.title, M.Choose({ id: entry.id })), credit(entry),
         ))),
@@ -226,7 +239,7 @@ export const MosaicGame = Html.component({
           "aria-hidden": !showingClue && "true" || undefined, "aria-label": "Close-up crop to find on the board" }),
       ),
       playing && board && h.header.class("mosaic-head").children(
-        h.div.class("mosaic-ident instrument").children(h.span.class("channel").children("ROMAN MOSAIC"), h.strong.children(board.title)),
+        h.div.class("mosaic-ident instrument").children(h.span.class("channel").children("MOSAIC SEARCH"), h.strong.children(board.title)),
         h.div.class("mosaic-nav").children(musicControl(h, h.props.music, true), btn("Change board", M.Rechoose()),
           btn("Exit", M.Home()).attr("aria-label", "Exit Mosaic")),
       ),
@@ -242,11 +255,11 @@ export const MosaicGame = Html.component({
         btn("Fit board", M.Motion({ action: "fit" })),
       ),
       playing && board && h.section.class("mosaic-console instrument").attr("aria-label", "Mosaic controls").children(
-        h.div.class("mosaic-meta").children(h.span.class("channel").children(`CROP ${fmt.format(m.index + 1)}`),
+        h.div.class("mosaic-meta").children(h.span.class("channel").children(`CROP ${fmt.format(m.index + 1)} · ${h.props.difficulty.toUpperCase()}`),
           m.total > 0 && h.span.children(`${fmt.format(m.total)} total points`)),
         !reveal && h.h2.children(showingClue && "Find this crop" || "Mark the matching spot"),
         !reveal && showingClue && h.p.children("Study the close-up, then open the board to find where it came from."),
-        !reveal && !showingClue && h.p.children("Drag to explore. Click or tap the matching spot, then lock your pin."),
+        !reveal && !showingClue && h.p.children(guidance[h.props.difficulty], ". Drag to explore and tap or click to pin."),
         !reveal && !showingClue && h.div.class("mosaic-pin").children(
           h.span.attr("role", "status").children(Option.isSome(m.pin) && "Pinned" || "Not pinned"),
           btn("Pin center", M.Motion({ action: "center" })),

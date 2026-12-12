@@ -1,3 +1,4 @@
+import { dot, vector, type Vector } from "./astro.js"
 import type { Point } from "./catalog.js"
 import { greatCircle } from "./sky-geometry.js"
 import constellationData from "./sky-label-data/constellations.json"
@@ -8,6 +9,7 @@ export interface SkyLabelProjection {
   readonly width: number
   readonly height: number
   readonly horizontalFov: number
+  readonly center?: Point
   project(point: Point): Point | undefined
 }
 
@@ -52,6 +54,14 @@ type Label = {
 }
 type Measure = (kind: Kind | "detail", text: string) => number
 type Edge = ReturnType<typeof greatCircle>
+type FigureEdge = {
+  arc: Edge
+  midpoint: Point
+  start: Vector
+  tangent: Vector
+  normal: Vector
+  radians: number
+}
 
 const defaultLayers: SkyLabelLayers = { stars: true, constellations: true, galaxies: true }
 const inset = 7
@@ -111,15 +121,12 @@ const galaxies = galaxyData.rows.map(row => {
 
 const figures = constellationData.rows.map(({ id, name, ra, dec, radius, vertices, edges }) => {
   const points = vertices.map(({ ra, dec }): Point => [ra, dec])
-  const lines: { arc: Edge; midpoint: Point }[] = []
+  const lines: FigureEdge[] = []
   for (const [a, b] of edges) {
     if (a === undefined || b === undefined) continue
     const first = points[a]
     const last = points[b]
-    if (first && last) {
-      const arc = greatCircle(first, last)
-      lines.push({ arc, midpoint: arc.at(0.5) })
-    }
+    if (first && last) lines.push(figureEdge(greatCircle(first, last)))
   }
   const label: Candidate = {
     id, name, kind: "constellation", point: [ra, dec], detail: "",
@@ -234,47 +241,126 @@ export function layoutSkyLabels(
   return result
 }
 
-function sameOutsideSide(a: Point, b: Point, c: Point, width: number, height: number) {
-  return Math.max(a[0], b[0], c[0]) < 0 || Math.min(a[0], b[0], c[0]) > width ||
-    Math.max(a[1], b[1], c[1]) < 0 || Math.min(a[1], b[1], c[1]) > height
+function figureEdge(arc: Edge): FigureEdge {
+  const midpoint = arc.at(0.5)
+  const radians = arc.angle * Math.PI / 180
+  const start = vector(arc.at(0))
+  const mid = vector(midpoint)
+  const length = Math.sin(radians / 2)
+  const cosine = Math.cos(radians / 2)
+  let tangent: Vector = [0, 0, 0]
+  if (length) {
+    tangent = [(mid[0] - start[0] * cosine) / length, (mid[1] - start[1] * cosine) / length,
+      (mid[2] - start[2] * cosine) / length]
+  }
+  const [a, b, c] = start
+  const [x, y, z] = tangent
+  return {
+    arc, midpoint, start, tangent, radians,
+    normal: [b * z - c * y, c * x - a * z, a * y - b * x],
+  }
+}
+
+function deepView(frame: SkyLabelProjection) {
+  if (!frame.center || frame.horizontalFov > 20) return undefined
+  // The AIT center is locally nearly linear. A full long-side FoV covers
+  // the diagonal with margin, even while the viewport rolls.
+  const radius = frame.horizontalFov * Math.max(1, frame.height / frame.width) * Math.PI / 180
+  if (radius >= Math.PI / 3) return undefined
+  return { axis: vector(frame.center), radius, chord: 2 * Math.sin(radius / 2), planeOffset: Math.sin(radius) }
+}
+
+function visibleInterval(edge: FigureEdge, view: NonNullable<ReturnType<typeof deepView>>): Point | undefined {
+  const { arc, start, tangent, normal, radians } = edge
+  if (!radians || Math.abs(dot(view.axis, normal)) > view.planeOffset + 1e-12) return undefined
+  let along = Math.atan2(dot(view.axis, tangent), dot(view.axis, start))
+  if (along < (radians - 2 * Math.PI) / 2) along += 2 * Math.PI
+  const nearest = Math.max(0, Math.min(radians, along))
+  const position = vector(arc.at(nearest / radians))
+  const [x, y, z] = view.axis
+  if (Math.hypot(position[0] - x, position[1] - y, position[2] - z) > view.chord) return undefined
+  return [Math.max(0, (along - view.radius) / radians), Math.min(1, (along + view.radius) / radians)]
+}
+
+type Segment = readonly [Point, Point]
+
+function clipSegment(frame: SkyLabelProjection, a: Point, b: Point): Segment | undefined {
+  let enter = 0
+  let leave = 1
+  function clip(start: number, delta: number, bound: number) {
+    if (!delta) return start >= 0 && start <= bound
+    const low = -start / delta
+    const high = (bound - start) / delta
+    enter = Math.max(enter, Math.min(low, high))
+    leave = Math.min(leave, Math.max(low, high))
+    return enter < leave
+  }
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  if (!clip(a[0], dx, frame.width) || !clip(a[1], dy, frame.height)) return undefined
+  const at = (fraction: number): Point => [
+    Math.max(0, Math.min(frame.width, a[0] + fraction * dx)),
+    Math.max(0, Math.min(frame.height, a[1] + fraction * dy)),
+  ]
+  return [at(enter), at(leave)]
 }
 
 export function traceConstellationEdge(
   frame: SkyLabelProjection, arc: Edge, add: (first: Point, middle: Point, last: Point) => void,
 ) {
-  traceEdge(frame, arc, add, projection(frame, arc.at(0)), projection(frame, arc.at(1)), arc.at(0.5))
+  traceEdge(frame, figureEdge(arc), add, position => projection(frame, position), deepView(frame))
 }
 
 function traceEdge(
-  frame: SkyLabelProjection, arc: Edge, add: (first: Point, middle: Point, last: Point) => void,
-  first: Point | undefined, last: Point | undefined, midpoint: Point,
+  frame: SkyLabelProjection, edge: FigureEdge, add: (first: Point, middle: Point, last: Point) => void,
+  vertex: (position: Point) => Point | undefined, view: ReturnType<typeof deepView>,
 ) {
+  const { arc, midpoint } = edge
+  let interval: Point = [0, 1]
+  if (view) {
+    const candidate = visibleInterval(edge, view)
+    if (!candidate || candidate[0] >= candidate[1]) return
+    interval = candidate
+  }
   const maxStep = Math.min(frame.width, frame.height) / 6
   const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < maxStep
+  function addClipped(a: Point, b: Point, c: Point) {
+    const first = clipSegment(frame, a, b)
+    const second = clipSegment(frame, b, c)
+    if (first && second && first[1][0] === second[0][0] && first[1][1] === second[0][1]) {
+      add(first[0], first[1], second[1])
+    } else {
+      if (first) add(first[0], first[1], first[1])
+      if (second) add(second[0], second[1], second[1])
+    }
+  }
+
   function visit(a: Point | undefined, b: Point | undefined, left: number, right: number, depth: number) {
     const halfway = (left + right) / 2
-    let position = midpoint
-    if (depth < 4) position = arc.at(halfway)
-    const mid = projection(frame, position)
+    const mid = projection(frame, halfway === 0.5 && midpoint || arc.at(halfway))
     if (a && b && mid) {
-      if (sameOutsideSide(a, b, mid, frame.width, frame.height)) return
-      if (near(a, mid) && near(mid, b)) {
-        add(a, mid, b)
+      const midpointError = Math.hypot(mid[0] - (a[0] + b[0]) / 2, mid[1] - (a[1] + b[1]) / 2)
+      // At deep zoom a continuous near-linear chord may extend far offscreen.
+      // The midpoint check rejects wrapped chords, whose midpoint jumps away.
+      if (midpointError < 0.7 && ((near(a, mid) && near(mid, b)) || frame.horizontalFov <= 20)) {
+        addClipped(a, mid, b)
         return
       }
+      const padding = 2 * midpointError + 1
+      if (Math.max(a[0], b[0], mid[0]) < -padding || Math.min(a[0], b[0], mid[0]) > frame.width + padding ||
+        Math.max(a[1], b[1], mid[1]) < -padding || Math.min(a[1], b[1], mid[1]) > frame.height + padding) return
     }
-    // A failed projection or a large pixel jump can be the AIT seam,
-    // even when both endpoints are valid. Never draw across that jump.
     if (depth === 0 || (!a && !b && !mid)) return
     visit(a, mid, left, halfway, depth - 1)
     visit(mid, b, halfway, right, depth - 1)
   }
-  visit(first, last, 0, 1, 4)
+  const [lo, hi] = interval
+  visit(vertex(arc.at(lo)), vertex(arc.at(hi)), lo, hi, 6)
 }
 
 function drawFigures(ctx: CanvasRenderingContext2D, frame: SkyLabelProjection) {
-  if (frame.horizontalFov <= 8) return
-  const fade = unitInterval((frame.horizontalFov - 8) / 12)
+  const fade = 0.66 + 0.34 * unitInterval(frame.horizontalFov / 20)
+  const view = deepView(frame)
   ctx.beginPath()
   const add = (first: Point, middle: Point, last: Point) => {
     ctx.moveTo(...first)
@@ -289,7 +375,7 @@ function drawFigures(ctx: CanvasRenderingContext2D, frame: SkyLabelProjection) {
     return pixel
   }
   for (const { lines } of figures) {
-    for (const { arc, midpoint } of lines) traceEdge(frame, arc, add, vertex(arc.at(0)), vertex(arc.at(1)), midpoint)
+    for (const edge of lines) traceEdge(frame, edge, add, vertex, view)
   }
   ctx.globalAlpha = fade
   ctx.strokeStyle = "rgba(7, 21, 27, .34)"

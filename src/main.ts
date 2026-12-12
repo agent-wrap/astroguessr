@@ -1,7 +1,8 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { BrowserHost, Html, HtmlCommand } from "@effect/ui/html"
 import { Effect, Fiber, Layer, Option, Result, Schema, Stream } from "effect"
-import { type Atlas, type SkyMotion, type SkyOcclusion } from "./atlas.js"
+import { type Atlas, type SkyDetailStatus, type SkyMotion, type SkyOcclusion } from "./atlas.js"
+import type { SimbadStatus } from "./simbad.js"
 import { flightRounds, formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal } from "./astro.js"
 import { Catalog, Coordinate, Round, decodeCatalog, type Observation, type Point } from "./catalog.js"
 import { initialRange, lockedGuess, reviseRange } from "./lock.js"
@@ -20,8 +21,10 @@ import "./mosaic.css"
 
 const Mode = Schema.Literals(["Observation", "Guess"])
 const Difficulty = Schema.Literals(difficulties)
-const LayerName = Schema.Literals(["stars", "constellations", "galaxies"])
-const SkyLayers = Schema.Struct({ stars: Schema.Boolean, constellations: Schema.Boolean, galaxies: Schema.Boolean })
+const LayerName = Schema.Literals(["stars", "constellations", "galaxies", "simbad"])
+const SkyLayers = Schema.Struct({ stars: Schema.Boolean, constellations: Schema.Boolean, galaxies: Schema.Boolean, simbad: Schema.Boolean })
+const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) satisfies Schema.Codec<SkyDetailStatus>
+const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north", "pinCenter"])
 const RoundResult = Schema.Struct({
@@ -47,6 +50,7 @@ const Model = Schema.Struct({
   music: MusicState,
   mosaic: Schema.Boolean,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
+  detailStatus: DetailStatus, catalogStatus: CatalogStatus,
 })
 type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
@@ -61,7 +65,7 @@ const M = UiSchema.TaggedEnum({
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
   OpenMosaic: {}, CloseMosaic: {},
-  ToggleCamera: {}, ResultDetails: {},
+  ToggleCamera: {}, ResultDetails: {}, DetailChanged: { status: DetailStatus }, CatalogChanged: { status: CatalogStatus },
   Online: { panel: OnlinePanel }, ScoreMode: { difficulty: Difficulty },
   Nickname: { value: Schema.String }, RoomCode: { value: Schema.String }, Net: { action: OnlineAction }, LeaveRoom: {},
   RoomReceived: { epoch: Schema.Number, poll: Schema.Boolean, credentials: RoomCredentials, room: RoomState },
@@ -99,11 +103,13 @@ const total = (m: Model) => number.format(m.room?.standings.find(player => playe
   ?? Object.values(m.results).reduce((n, r) => n + r.direction + r.distance, 0))
 const resetRound = { pin: Option.none<Point>(), range: initialRange, hint: 0, hintsOpen: false, science: false,
   cameraOpen: false, resultOpen: false, started: 0, now: 0 }
-const initialLayers = { stars: true, constellations: true, galaxies: false }
-const noLayers = { stars: false, constellations: false, galaxies: false }
+const initialLayers = { stars: true, constellations: true, galaxies: false, simbad: false }
+const noLayers = { stars: false, constellations: false, galaxies: false, simbad: false }
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
 const decodeMusic = Schema.decodeUnknownOption(MusicState)
+const decodeDetailStatus = Schema.decodeUnknownOption(DetailStatus)
+const decodeCatalogStatus = Schema.decodeUnknownOption(CatalogStatus)
 const SkyFocus = Html.ref("sky", "div")
 const OpticFocus = Html.ref("optic", "div")
 const HintFocus = Html.ref("hint", "button")
@@ -117,6 +123,8 @@ const SummaryFocus = Html.ref("summary", "h1")
 const SelectFocus = Html.ref("select", "h1")
 const OnlineFocus = Html.ref("online-title", "h2")
 let atlas: Atlas | undefined
+let stopDetailStatus: (() => void) | undefined
+let stopCatalogStatus: (() => void) | undefined
 let labels: ReturnType<typeof mountSkyLabels> | undefined
 let labelLayout: ResizeObserver | undefined
 let wantedLayers = noLayers
@@ -259,6 +267,7 @@ function watchLabelLayout() {
 const setLabels = Command.make("SetLabels", { args: { layers: SkyLayers } }, ({ layers }) => Effect.sync(() => {
   wantedLayers = layers
   labels?.setLayers(layers)
+  atlas?.setSimbadVisible(layers.simbad)
   requestAnimationFrame(watchLabelLayout)
   return M.Done()
 }))
@@ -271,7 +280,10 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
     atlas = startAtlas(host, boundary, readout, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })),
       degrees => writeReading("roll-reading", `${degrees.toFixed(0)}°`),
       ([width]) => writeReading("fov-reading", `${Number(width.toPrecision(3))}°`))
+    stopDetailStatus = atlas.subscribeDetailStatus(status => events.dispatchEvent(new CustomEvent("sky-detail", { detail: status })))
+    stopCatalogStatus = atlas.subscribeSimbadStatus(status => events.dispatchEvent(new CustomEvent("simbad-status", { detail: status })))
     atlas.round(round, { difficulty, seed })
+    atlas.setSimbadVisible(wantedLayers.simbad)
     const labelHost = document.getElementById("sky-labels")
     if (labelHost) {
       labels = mountLabels(labelHost, atlas)
@@ -281,6 +293,10 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
     }
     return M.AtlasReady()
   } catch {
+    stopDetailStatus?.()
+    stopDetailStatus = undefined
+    stopCatalogStatus?.()
+    stopCatalogStatus = undefined
     labelLayout?.disconnect()
     labels?.destroy()
     labels = undefined
@@ -387,17 +403,27 @@ const visibleLayers = (m: Model) => {
   return noLayers
 }
 const difficultyCopy = {
-  Easy: ["Tight search region", "Start with a tight outline that grows for wider exposures."],
-  Medium: ["Wider search region", "Search more sky around each exposure, with more room for wider fields."],
-  Hard: ["Broad search region", "Search a broad region that grows with the field size."],
-  Hardcore: ["Entire sky", "Start all-sky without an outline. Use the image and its clues to find your bearings."],
+  Easy: "Tight search guide",
+  Medium: "Wider search guide",
+  Hard: "Broad search guide",
+  Hardcore: "No search guide",
 }
+const catalogCopy = {
+  off: "",
+  "zoom-in": "Zoom in to see SIMBAD objects.",
+  loading: "Looking up SIMBAD objects…",
+  ready: "",
+  limited: "Showing a limited set of SIMBAD objects.",
+  empty: "No SIMBAD objects in this field.",
+  unavailable: "SIMBAD is unavailable right now.",
+} satisfies Record<SimbadStatus, string>
 
 const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).make({
   init: $ => $.set({
     ...resetRound, phase: "Loading", mode: "Observation", error: "", atlas: false, atlasError: false,
     rounds: [], index: 0, results: {}, galactic: false, tour: 0, difficulty: "Medium", seed: "",
     layers: initialLayers, layersOpen: false, expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
+    detailStatus: "idle", catalogStatus: "off",
     online: "Closed", scoreMode: "Medium", scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
     netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, guesses: [], music: "Off", mosaic: false,
   }).run(load.make()),
@@ -462,7 +488,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       if (Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }), steer.make({ action: "reveal" }))
       return update.run(steer.make({ action: "reveal" }))
     },
-    AtlasFailed: $ => $.evolve({ atlasError: true }),
+    AtlasFailed: $ => $.evolve({ atlasError: true, detailStatus: "idle", catalogStatus: "off" }),
     Retry: $ => {
       const round = current($.model)
       if ($.model.atlas || !$.model.atlasError || !round) return $.model
@@ -475,6 +501,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve({ mosaic: true }).run(stopMotion.make())
     },
     CloseMosaic: $ => $.evolve({ mosaic: false }).run(HtmlCommand.focus(SelectFocus, done)),
+    DetailChanged: ($, { status }) => $.evolve({ detailStatus: status }),
+    CatalogChanged: ($, { status }) => $.evolve({ catalogStatus: status }),
     ToggleCamera: $ => $.evolve({ cameraOpen: !$.model.cameraOpen, hintsOpen: false, layersOpen: false })
       .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
     ResultDetails: $ => {
@@ -714,6 +742,20 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
   },
   subscriptions: ({ model }) => [
+    Subscription.make("sky-detail", Stream.fromEventListener(events, "sky-detail").pipe(
+      Stream.filterMap(event => {
+        if (!(event instanceof CustomEvent)) return Result.fail("Expected atlas detail status")
+        return Result.fromOption(decodeDetailStatus(event.detail), () => "Invalid atlas detail status")
+      }),
+      Stream.map(status => M.DetailChanged({ status })),
+    )),
+    Subscription.make("simbad-status", Stream.fromEventListener(events, "simbad-status").pipe(
+      Stream.filterMap(event => {
+        if (!(event instanceof CustomEvent)) return Result.fail("Expected SIMBAD catalog status")
+        return Result.fromOption(decodeCatalogStatus(event.detail), () => "Invalid SIMBAD catalog status")
+      }),
+      Stream.map(status => M.CatalogChanged({ status })),
+    )),
     Subscription.make("music", Stream.fromEventListener(events, "music").pipe(
       Stream.filterMap(event => {
         if (event instanceof CustomEvent) return Result.fromOption(decodeMusic(event.detail), () => "Invalid music state")
@@ -893,7 +935,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           h.kbd.attr("title", "Swap view").children("V"),
         ),
         h.div.class("flight-data instrument").children(
-          h.span.class("flight-stat difficulty-stat").children(h.span.children("MODE"), h.strong.children(m.difficulty)),
+          h.span.class("flight-stat difficulty-stat").children(h.span.children("DIFF"), h.strong.children(m.difficulty)),
           h.span.class("flight-stat").children(h.span.children("SCORE"), h.strong.children(total(m))),
           h.span.class("flight-stat elapsed").children(h.span.children("TIME"), h.strong.children(clock(Math.max(0, Math.floor((m.now - m.started) / 1000))))),
         ),
@@ -935,27 +977,31 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         }).on("click", M.ToggleCamera()).children("Camera"),
         guessing && !observation && h.button.class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.layersOpen), "aria-controls": "layer-drawer",
-        }).on("click", M.ToggleLayers()).children("Layers"),
+        }).on("click", M.ToggleLayers()).children("Overlays"),
         guessing && h.button.ref(HintFocus).class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.hintsOpen), "aria-describedby": m.tour === 2 && "guide-2" || undefined,
         }).on("click", M.ToggleHints()).children("Hints", h.span.children(`${m.hint}/2`)),
         guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attr("type", "button").on("click", M.TourStart()).children("Guide"),
         guessing && !observation && tip(2),
         guessing && !observation && m.layersOpen && h.aside.class("drawer instrument layer-drawer").attrs({
-          id: "layer-drawer", "aria-label": "Sky map layers",
+          id: "layer-drawer", "aria-label": "Sky map overlays",
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Sky map layers"), tool("×", "Close sky map layers", M.ToggleLayers())),
-          h.div.class("layer-switches").attrs({ role: "group", "aria-label": "Map legend and layers" }).children(
+          h.div.class("drawer-title").children(h.strong.children("Sky map overlays"), tool("×", "Close sky map overlays", M.ToggleLayers())),
+          h.div.class("layer-switches").attrs({ role: "group", "aria-label": "Map legend and overlays" }).children(
             ...LayerName.literals.map(layer => {
-              const name = `${layer.charAt(0).toUpperCase()}${layer.slice(1)}`
+              const name = layer === "simbad" && "SIMBAD" || `${layer.charAt(0).toUpperCase()}${layer.slice(1)}`
               return h.button.class("eu-toggle layer-toggle").attrs({
                 type: "button", "aria-pressed": yes(m.layers[layer]), "data-layer": layer,
+                "aria-describedby": layer === "simbad" && "simbad-status" || undefined,
               }).on("click", M.Layer({ layer })).children(h.i.attr("aria-hidden", "true"), name,
                 h.span.attr("aria-hidden", "true").children(m.layers[layer] && "On" || "Off"))
             }),
           ),
+          h.p.attr("id", "simbad-status").attr("role", "status").children(m.layers.simbad && catalogCopy[m.catalogStatus]),
           h.p.children("Labels change with zoom."),
+          h.p.children("DSS is an optical survey. Colors and fine detail can differ from the observation."),
           h.a.attrs({ href: `${BASE}sky-credits.txt`, target: "_blank", rel: "noopener noreferrer" }).children("Map data credits ↗"),
+          " · ", h.a.attrs({ href: "https://simbad.cds.unistra.fr/simbad/", target: "_blank", rel: "noopener noreferrer" }).children("SIMBAD · CDS ↗"),
         ),
         m.hintsOpen && guessing && h.aside.class("drawer instrument hint-drawer").attr("aria-label", "Observation hints").children(
           h.div.class("drawer-title").children(h.strong.children("Observation hints"), tool("×", "Close hints", M.ToggleHints())),
@@ -1009,19 +1055,22 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.class("launch-inner").children(
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
           h.h1.ref(SelectFocus).attrs({ id: "launch-title", tabindex: "-1" }).children(identity()),
-          h.p.class("launch-intro").children(`${m.rounds.length} telescope exposures. Find each field in the sky and estimate its distance.`),
+          h.p.class("launch-intro").children("Choose what to search and how much guidance to start with."),
           h.div.class("launch-options").attrs({ role: "group", "aria-label": "Search difficulty" }).children(
-            h.span.class("channel").children("SELECT SEARCH REGION"),
+            h.span.class("channel").children("DIFFICULTY · BOTH SEARCHES"),
             ...Difficulty.literals.map(difficulty => h.button.class("eu-toggle launch-option").attrs({
               type: "button", "aria-pressed": yes(m.difficulty === difficulty), "data-difficulty": difficulty,
             }).on("click", M.Difficulty({ difficulty })).children(
-              h.i.attr("aria-hidden", "true"), h.strong.children(difficulty), h.span.children(difficultyCopy[difficulty][0]),
+              h.i.attr("aria-hidden", "true"), h.strong.children(difficulty), h.span.children(difficultyCopy[difficulty]),
             )),
           ),
-          h.p.class("launch-detail").children(difficultyCopy[m.difficulty][1], " You can navigate anywhere in every mode."),
-          h.div.class("launch-play").children(
-            button(`Start ${m.difficulty} flight`, M.Start(), "launch-start", "primary"),
-            button("Play Roman Mosaic", M.OpenMosaic(), "mosaic-launch"),
+          h.div.class("launch-play").attrs({ role: "group", "aria-label": "Search activity" }).children(
+            h.div.class("launch-activity instrument").children(
+              h.p.attr("id", "sky-search-description").children(`Find ${m.rounds.length} telescope exposures in the sky and estimate each distance.`),
+              button("Start Sky Search", M.Start(), "launch-start", "primary").attr("aria-describedby", "sky-search-description")),
+            h.div.class("launch-activity instrument").children(
+              h.p.attr("id", "mosaic-search-description").children("Match close-up crops to their locations on a Roman Space Telescope mosaic."),
+              button("Start Mosaic Search", M.OpenMosaic(), "launch-start mosaic-launch").attr("aria-describedby", "mosaic-search-description")),
           ),
           h.div.class("launch-secondary").children(button("High scores", M.Online({ panel: "Scores" })),
             button("Multiplayer", M.Online({ panel: "Rooms" }))),
@@ -1188,11 +1237,15 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.class("report-actions").children(button("New flight", M.Reselect(), "reselect"),
           !m.room && button(m.savedScore && "High scores" || "Save score / High scores", M.Online({ panel: "Scores" }))),
       ),
+      flight && !observation && m.atlas && m.detailStatus !== "idle" && h.div.class("atlas-refining")
+        .attrs({ role: "status", "data-detail": m.detailStatus }).children(
+          m.detailStatus === "refining" && h.i.attr("aria-hidden", "true"),
+          h.span.children(m.detailStatus === "refining" && "Refining sky imagery…" || "DSS detail limit")),
       flight && h.a.class("survey-credit").attrs({
         href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
-      }).children("DSS2 · CDS ALADIN LITE"),
+      }).children("DSS2 · ALADIN LITE"),
     )
-    return h.div.children(skyGame, m.mosaic && MosaicGame(h, { props: { music: m.music }, onEmit: () => M.CloseMosaic() }))
+    return h.div.children(skyGame, m.mosaic && MosaicGame(h, { props: { music: m.music, difficulty: m.difficulty }, onEmit: () => M.CloseMosaic() }))
   },
 })
 
@@ -1210,6 +1263,8 @@ window.addEventListener("pagehide", event => {
   optics?.destroy()
   labelLayout?.disconnect()
   labels?.destroy()
+  stopDetailStatus?.()
+  stopCatalogStatus?.()
   atlas?.dispose()
   Effect.runFork(Fiber.interrupt(game))
 })
