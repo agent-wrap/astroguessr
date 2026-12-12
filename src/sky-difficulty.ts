@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { separation, wrap, vector, type Vector } from "./astro.js"
+import { maxLog, minLog, separation, wrap, vector, type Vector } from "./astro.js"
 import type { Point } from "./catalog.js"
 
 // These IDs enter the guide seed and saved results; changing a label must not change a challenge.
@@ -16,6 +16,7 @@ export interface SkyDifficulty {
 export interface SkyCap {
   readonly center: Point
   readonly radius: number
+  readonly openingRadius: number
   at(fraction: number): Point
 }
 
@@ -52,17 +53,46 @@ export function searchCap({ difficulty, seed }: SkyDifficulty, roundId: string, 
   if (difficulty === "Hardcore") return
   const fieldRadius = footprint.reduce((furthest, corner) => Math.max(furthest, separation(target, corner)), 0)
   const { floor, growth, room } = radiusPolicy[difficulty]
-  const radius = Math.max(floor + growth * Math.sqrt(fieldRadius), room * fieldRadius)
+  const priorRadius = Math.max(floor + growth * Math.sqrt(fieldRadius), room * fieldRadius)
   const random = seeded(JSON.stringify([seed, roundId, difficulty]))
   const bearing = random() * 2 * Math.PI
-  // By the spherical triangle inequality the whole footprint stays inside,
-  // even when its longest diagonal points away from the new center.
-  const maxOffset = Math.min(radius * 0.78, radius * 0.9 - fieldRadius)
-  const inner = Math.cos(radius * rad * 0.2)
+  // Compute the legacy offset before shrinking Guided so replay keeps its bearing and relative offset.
+  const maxOffset = Math.min(priorRadius * 0.78, priorRadius * 0.9 - fieldRadius)
+  const inner = Math.cos(priorRadius * rad * 0.2)
   const outer = Math.cos(maxOffset * rad)
   const distance = Math.acos(inner + random() * (outer - inner))
-  const center = skyPoint(target, bearing, distance)
-  return { center, radius, at: fraction => skyPoint(center, fraction * 2 * Math.PI, radius * rad) }
+  let radius = priorRadius, openingRadius = priorRadius, offset = distance
+  if (difficulty === "Guided") {
+    radius /= 10
+    offset /= 10
+    openingRadius = radius * 3
+  }
+  const center = skyPoint(target, bearing, offset)
+  return { center, radius, openingRadius, at: fraction => skyPoint(center, fraction * 2 * Math.PI, radius * rad) }
+}
+
+export function distanceGuide({ difficulty, seed }: SkyDifficulty, roundId: string, targetDistanceLy: number):
+  { readonly min: number; readonly max: number } | undefined {
+  if (difficulty !== "Guided") return
+  const targetLog = Math.log10(targetDistanceLy)
+  if (!Number.isFinite(targetLog) || targetLog < minLog || targetLog > maxLog) return
+  const width = (maxLog - minLog) / 10, step = width / 4
+  const random = seeded(JSON.stringify([seed, roundId, "distance-guide"]))
+  // Endpoints come from a seeded grid, not from adding a reversible offset to the true range.
+  const origin = minLog + random() * step
+  const lastStart = maxLog - width
+  const start = (inset: number) => Math.max(minLog, Math.min(lastStart,
+    origin + Math.floor((targetLog - inset * width - origin) / step) * step))
+  let inset = 1 / 8
+  if (random() < 0.5) inset = 5 / 8
+  let min = start(inset)
+  // At a global edge, clamping can center the target; try the opposite side of the window.
+  if (Math.abs((targetLog - min) / width - 0.5) < 1 / 16) {
+    min = start(3 / 4 - inset)
+  }
+  let max = min + width
+  if (min === lastStart) max = maxLog
+  return { min, max }
 }
 
 export function capFov(radius: number, width: number, height: number) {

@@ -21,7 +21,7 @@ import { groupJournal, JournalEntry, JournalReveal, JournalSort, JournalThumbnai
   ObservationJournal, ObservationJournalLive } from "./observation-journal.js"
 import { opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
-import { DifficultySchema as Difficulty, difficultyLabels } from "./sky-difficulty.js"
+import { DifficultySchema as Difficulty, difficultyLabels, distanceGuide } from "./sky-difficulty.js"
 import { skyProjections } from "./sky-geometry.js"
 import { type mountSkyLabels } from "./sky-labels.js"
 import { activeSurveys, bindSurveyReorder, completeSurveyOrder, decodePreferences, defaults, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
@@ -62,6 +62,7 @@ const Model = Schema.Struct({
   journalReviewFailed: Schema.Boolean,
   sources: Schema.Array(TelescopeSource), availableSources: Schema.Array(TelescopeSource),
   range: Schema.Struct({ log: Schema.Number, accepted: Schema.Boolean }),
+  fullRange: Schema.Boolean,
   missingGuess: Schema.Struct({ pin: Schema.Boolean, range: Schema.Boolean }),
   hint: Schema.Number, hintsOpen: Schema.Boolean, galactic: Schema.Boolean,
   started: Schema.Number, now: Schema.Number, tour: Tour,
@@ -89,7 +90,7 @@ const M = UiSchema.TaggedEnum({
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
   ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
   Mode: { mode: Mode }, Swap: {}, Frame: {}, Pin: { point: Coordinate },
-  Range: { value: Schema.Number }, SetRange: {},
+  Range: { value: Schema.Number }, RangeLandmark: { value: Schema.Number }, SetRange: {}, ToggleRangeDomain: {},
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
@@ -151,10 +152,19 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   }
   return flightCache.flight.round(index)
 }
-const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
+const resetRound = { pin: Option.none<Point>(), range: initialRange, fullRange: false, result: null, hint: 0, hintsOpen: false, science: false,
   attemptId: "", journalThumb: null,
   missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
+function rangeGuide(round: Observation | null, difficulty: typeof Difficulty.Type, seed: string) {
+  if (!round) return undefined
+  return distanceGuide({ difficulty, seed }, round.id, round.distanceLy)
+}
+function openingRange(round: Observation, difficulty: typeof Difficulty.Type, seed: string) {
+  const guide = rangeGuide(round, difficulty, seed)
+  if (!guide) return initialRange
+  return { log: (guide.min + guide.max) / 2, accepted: false }
+}
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
 const decodeMusic = Schema.decodeUnknownOption(MusicState)
@@ -563,6 +573,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       let tour: typeof Tour.Type = 0
       if (!hasSeenTour()) tour = 1
       const update = $.evolve({ phase: "Guessing", round, romanCrop: entry.kind === "mosaic", tour,
+        range: openingRange(round, m.difficulty, m.seed), fullRange: false,
         attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
         photo: "Loading", photoRequest: request, photoAttempt: 0 })
       const roundArgs = { round, difficulty: m.difficulty, seed: m.seed }
@@ -801,8 +812,25 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return $.evolve(placed).run(command)
     },
     Range: ($, { value }) => {
-      if ($.model.phase !== "Guessing") return $.model
-      return $.evolve({ range: reviseRange($.model.range, value) })
+      const m = $.model
+      if (m.phase !== "Guessing" || !Number.isFinite(value)) return m
+      const guide = !m.fullRange && rangeGuide(m.round, m.difficulty, m.seed)
+      if (guide) return $.evolve({ range: reviseRange(m.range, Math.min(guide.max, Math.max(guide.min, value))) })
+      return $.evolve({ range: reviseRange(m.range, value) })
+    },
+    RangeLandmark: ($, { value }) => {
+      const m = $.model
+      if (m.phase !== "Guessing" || !Number.isFinite(value)) return m
+      const guide = rangeGuide(m.round, m.difficulty, m.seed)
+      return $.evolve({ range: reviseRange(m.range, value),
+        fullRange: m.fullRange || Boolean(guide && (value < guide.min || value > guide.max)) })
+    },
+    ToggleRangeDomain: $ => {
+      const m = $.model, guide = rangeGuide(m.round, m.difficulty, m.seed)
+      if (m.phase !== "Guessing" || !guide) return m
+      let log = m.range.log
+      if (m.fullRange && (log < guide.min || log > guide.max)) log = (guide.min + guide.max) / 2
+      return $.evolve({ fullRange: !m.fullRange, range: { log, accepted: false } })
     },
     SetRange: $ => {
       const m = $.model
@@ -881,6 +909,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const index = m.index + 1, entry = observationAt(m.catalog, m.seed, sources.value, index), round = entry.observation
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
+        range: openingRange(round, m.difficulty, m.seed),
         attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
         tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 })
         .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }),
@@ -1083,6 +1112,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     let fieldScale = ""
     if (round) fieldScale = `${(round.fovDeg[0] * 60).toPrecision(3)}′ × ${(round.fovDeg[1] * 60).toPrecision(3)}′`
     const rangeReading = lightYears(10 ** m.range.log)
+    const guide = rangeGuide(round, m.difficulty, m.seed)
+    const guided = !m.fullRange && guide || undefined
+    const sliderMin = guided?.min ?? minLog
+    const sliderMax = guided?.max ?? maxLog
     const rangeUnitStart = rangeReading.lastIndexOf(" ") + 1
     let nextHint = "Read first hint"
     if (m.hint > 0) nextHint = "Read second hint"
@@ -1423,19 +1456,26 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             h.p.class("range-confirm").attr("id", "range-confirm").children(
               rangeSet && "Moving the slider unsets this estimate." ||
                 m.missingGuess.range && "Distance missing. Select Set range." || "Select Set range to use this value."),
+            guide && h.div.class("range-domain").children(
+              h.span.children(guided && "Easy guide" || "Full log scale"),
+              button(guided && "Full range" || "Use Easy guide", M.ToggleRangeDomain(), "range-domain-button"),
+            ),
             h.div.class("eu-slider").children(h.div.class("eu-slider-ctrl").children(
               h.div.class("eu-slider-track").attr("aria-hidden", "true").children(
-                h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
+                h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - sliderMin) / (sliderMax - sliderMin)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
-              id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001",
+              id: "range", type: "range", min: String(sliderMin), max: String(sliderMax), step: guided && "any" || "0.001",
                 "aria-valuetext": rangeReading, "aria-describedby": "range-instruction range-confirm range-scale" + (m.tour === 7 && " guide-7" || ""),
               }).value(String(m.range.log)).on("input", ({ value }) => M.Range({ value: Number(value) })),
             )),
             h.div.class("range-scale").attr("id", "range-scale").children(
-              h.span.children("Moon"), h.span.attr("style", `left:${100 * -minLog / (maxLog - minLog)}%`).children("1 ly"),
-              h.span.children("46.3B ly"), h.span.class("visually-hidden").children("Log scale. Equal steps multiply distance.")),
+              h.span.children(guided && formatDistance(10 ** sliderMin) || "Moon"),
+              h.span.attr("style", `left:${guided && 50 || 100 * -minLog / (maxLog - minLog)}%`)
+                .children(guided && formatDistance(10 ** ((sliderMin + sliderMax) / 2)) || "1 ly"),
+              h.span.children(guided && formatDistance(10 ** sliderMax) || "46.3B ly"),
+              h.span.class("visually-hidden").children("Log scale. Equal steps multiply distance.")),
             h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
-              h.select.attrs({ "aria-label": "Range landmarks" }).on("change", ({ value }) => M.Range({ value: Number.parseFloat(value) })).children(
+              h.select.attrs({ "aria-label": "Range landmarks" }).on("change", ({ value }) => M.RangeLandmark({ value: Number.parseFloat(value) })).children(
                 h.option.attrs({ value: "", disabled: "", selected: "" }).children("Jump to landmark…"),
                 ...landmarks.map(([name, distance]) => h.option.attr("value", String(Math.log10(distance))).children(`${name} · ${formatDistance(distance)}`)),
               )),

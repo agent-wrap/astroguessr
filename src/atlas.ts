@@ -72,6 +72,7 @@ export function startAtlas(
   let exploringSaved = false
   let simbadRequested = false
   let fieldActive = false
+  let easyGuide = false
   let comparison: SkyArc | undefined
   let frame = 0
   let fieldDirty = false
@@ -304,8 +305,17 @@ export function startAtlas(
     if (region && !revealed) {
       fieldActive = false
       boxLayer.removeAll()
-      viewer.gotoRaDec(...region.center)
-      setFov(capFov(region.radius, ...viewport()))
+      const [width, height] = viewport()
+      const fitted = capFov(region.openingRadius, width, height)
+      const floor = easyGuide && nativeSurveyFov(viewer.getSize()[0], sampling) || 0
+      const fov = Math.max(fitted, floor)
+      let pointing = region.center
+      if (easyGuide && width > 0 && width <= 550 && height > width) {
+        // Frame above the lock console without reading a not-yet-painted camera transform.
+        pointing = offset(pointing, 0, -fov * 0.165 * height / width)
+      }
+      viewer.gotoRaDec(...pointing)
+      setFov(fov)
     } else {
       viewer.gotoRaDec(0, 0)
       setFov(viewportFov())
@@ -644,6 +654,7 @@ export function startAtlas(
       pin = undefined
       comparison = undefined
       region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
+      easyGuide = difficulty?.difficulty === "Guided"
       fieldActive = !region
       if (!first || region) reset()
       resetDetail()

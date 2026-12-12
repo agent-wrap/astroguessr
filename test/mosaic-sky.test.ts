@@ -2,11 +2,11 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
 import { Schema } from "effect"
-import { fieldContains, score, separation } from "../src/astro.js"
+import { fieldContains, maxLog, minLog, score, separation } from "../src/astro.js"
 import { Coordinate } from "../src/catalog.js"
 import { mosaicSkyObservation } from "../src/mosaic-sky.js"
 import { decodeMosaicBoards, sampleMosaicRound, type MosaicRound } from "../src/mosaic.js"
-import { difficulties, searchCap } from "../src/sky-difficulty.js"
+import { difficulties, distanceGuide, searchCap } from "../src/sky-difficulty.js"
 
 const readJson = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"))
 const boards = decodeMosaicBoards(await readJson("../public/mosaics/boards.json"))
@@ -71,8 +71,10 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
       const cap = searchCap({ difficulty, seed }, result.id, result.center, result.footprint)
       if (difficulty === "Hardcore") {
         assert.equal(cap, undefined)
+      } else if (difficulty === "Guided") {
+        assert.ok(cap && separation(result.center, cap.center) < cap.radius)
       } else {
-        assert.ok(cap)
+        assert.ok(cap && cap.openingRadius === cap.radius)
         assert.ok(result.footprint.every(point => separation(point, cap.center) < cap.radius))
       }
     }
@@ -81,19 +83,29 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
   }
 })
 
-await test("the default Easy fits every generated Roman crop without centering on it", () => {
+await test("Easy guides the center and range of every generated Roman crop without giving either away", () => {
   assert.equal(boards.length, 2)
   for (const board of boards) {
-    const seed = "roman-guide"
-    for (let index = 0; index < board.crops.length; index++) {
-      const round = sampleMosaicRound(board, seed, index)
-      const target = mosaicSkyObservation(board, round)
-      const easy = searchCap({ difficulty: "Guided", seed }, target.id, target.center, target.footprint)
-      const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
-      assert.ok(easy && medium)
-      assert.ok(easy.radius < medium.radius * 0.55)
-      assert.ok(separation(easy.center, target.center) >= easy.radius * 0.2 - 1e-9)
-      assert.ok(target.footprint.every(corner => separation(easy.center, corner) <= easy.radius * 0.9 + 1e-9))
+    assert.ok(board.crops.length > 0)
+    for (const seed of ["roman-guide", "roman-replay", "roman-long-flight"]) {
+      const challenge: { difficulty: "Guided"; seed: string } = { difficulty: "Guided", seed }
+      for (let index = 0; index < board.crops.length; index++) {
+        const round = sampleMosaicRound(board, seed, index)
+        const target = mosaicSkyObservation(board, round)
+        const easy = searchCap(challenge, target.id, target.center, target.footprint)
+        const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
+        assert.ok(easy && medium)
+        assert.ok(easy.radius < medium.radius / 10)
+        assert.equal(easy.openingRadius, easy.radius * 3)
+        const offset = separation(easy.center, target.center)
+        assert.ok(offset >= easy.radius * 0.2 - 1e-9 && offset <= easy.radius * 0.78 + 1e-9)
+        const guide = distanceGuide(challenge, target.id, target.distanceLy)
+        assert.ok(guide)
+        const width = guide.max - guide.min
+        assert.ok(Math.abs(width * 10 - (maxLog - minLog)) < 1e-12)
+        const fraction = (Math.log10(target.distanceLy) - guide.min) / width
+        assert.ok(fraction > 0 && fraction < 1 && Math.abs(fraction - 0.5) >= 1 / 16 - 1e-12)
+      }
     }
   }
 })

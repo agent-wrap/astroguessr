@@ -476,6 +476,11 @@ kbd {
 .range-entry output strong { font: 650 clamp(15px, 4.4vw, 20px)/1.12 var(--mono); }
 .range-unit { white-space: nowrap; }
 .range-instruction { margin-top: 3px; color: var(--dim); font-size: 11px; line-height: 1.25; }
+.range-domain { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px 7px; color: var(--mint); font: 10px var(--mono); }
+.flight[data-fui] .range-domain-button { min-height: 32px; padding: 3px 6px; }
+@media (pointer: coarse) {
+  .flight[data-fui] .range-domain-button { min-height: 40px; }
+}
 .range-confirm { margin-top: 4px; color: var(--dim); font-size: 11px; line-height: 1.25; }
 [data-status="missing"] :is(.range-confirm, #pin-status) { color: var(--guess-state); }
 .range-scale {
@@ -1230,6 +1235,9 @@ kbd {
   .flight[data-fui][data-fui] :is(.help-tools, .utility) { gap: 2px; }
   .flight[data-fui][data-fui][data-fui] .eu-btn.utility-button { padding-inline: 3px; font-size: 8.5px; }
   .flight[data-fui][data-fui] .help-tools .music-toggle { min-width: 32px; }
+}
+@media (max-width: 370px) and (orientation: portrait) {
+  .lock-console:has(.range-domain) { max-height: 57dvh; }
 }
 
 @media (max-width: 550px) {
