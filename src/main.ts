@@ -12,7 +12,6 @@ import { mountMosaicClue } from "./mosaic-clue.js"
 import { loadMosaicBoards, loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
 import { bindMusic, musicControl, MusicState } from "./music.js"
-import { createOnlineClient, Guess, Leaderboard, leaderboardSampleSize, OnlineError, RoomCredentials, RoomState } from "./online.js"
 import { drawOpticBackdrop, imageOpticalSource, mountOptics, opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { difficulties } from "./sky-difficulty.js"
@@ -38,8 +37,6 @@ const RoundResult = Schema.Struct({
   angle: Schema.Number, within: Schema.Boolean, error: Schema.Number,
   direction: Schema.Number, distance: Schema.Number, guessLy: Schema.Number,
 })
-const OnlinePanel = Schema.Literals(["Closed", "Scores", "Rooms"])
-const OnlineAction = Schema.Literals(["create", "join", "resume", "start", "lock", "advance", "finish", "scores", "submit"])
 const FlightStats = Schema.Struct({ count: Schema.Int, sum: Schema.Int, best: Schema.Int })
 const HistoryRound = Schema.Struct({ name: Schema.String, index: Schema.Int, score: Schema.Int })
 const noStats = { count: 0, sum: 0, best: 0 }
@@ -54,14 +51,10 @@ const Model = Schema.Struct({
   hint: Schema.Number, hintsOpen: Schema.Boolean, galactic: Schema.Boolean,
   started: Schema.Number, now: Schema.Number, tour: Tour,
   science: Schema.Boolean,
-  difficulty: Difficulty, preferredDifficulty: Difficulty, seed: Schema.String,
+  difficulty: Difficulty, seed: Schema.String,
   overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, backdropStatus: BackdropStatus,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
-  online: OnlinePanel, scoreMode: Difficulty, scores: Leaderboard, nickname: Schema.String, roomCode: Schema.String,
-  credentials: Schema.NullOr(RoomCredentials), room: Schema.NullOr(RoomState), netEpoch: Schema.Number,
-  pending: Schema.NullOr(OnlineAction), onlineError: Schema.String, pollError: Schema.String, savedScore: Schema.Boolean,
-  guesses: Schema.Array(Guess),
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
@@ -71,7 +64,7 @@ type Step = Exclude<typeof Tour.Type, 0>
 const M = UiSchema.TaggedEnum({
   Loaded: { rounds: Catalog, seed: Schema.String }, Failed: { error: Schema.String }, AtlasReady: {}, AtlasFailed: {}, Retry: {}, Done: {},
   Next: {}, Finish: {}, Source: { source: TelescopeSource }, AllSources: {}, Hint: {}, ToggleHints: {}, Submit: {}, Tick: {}, TourStart: {}, TourNext: {}, TourEnd: {},
-  Difficulty: { difficulty: Difficulty }, Start: {}, Reselect: {}, Expand: {},
+  Difficulty: { difficulty: Difficulty }, Start: {}, Home: {}, Expand: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) }, DismissInspector: {}, ChooseProjection: { id: ProjectionId },
   ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
@@ -84,20 +77,13 @@ const M = UiSchema.TaggedEnum({
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
   ToggleCamera: {}, ResultDetails: {}, DetailChanged: { status: DetailStatus }, CatalogChanged: { status: CatalogStatus },
-  Online: { panel: OnlinePanel }, ScoreMode: { difficulty: Difficulty },
-  Nickname: { value: Schema.String }, RoomCode: { value: Schema.String }, Net: { action: OnlineAction }, LeaveRoom: {},
-  RoomReceived: { epoch: Schema.Number, poll: Schema.Boolean, credentials: RoomCredentials, room: RoomState },
-  ScoresReceived: { epoch: Schema.Number, scores: Leaderboard, submitted: Schema.Boolean },
-  OnlineFailed: { epoch: Schema.Number, message: Schema.String, code: Schema.String, poll: Schema.Boolean },
 })
 type Message = typeof M.Type
 const BASE = import.meta.env.BASE_URL
 const tourKey = "astra-tour-pip"
-const roomKey = "astra-room"
 const sourcesKey = "astra-sources-v1"
 const difficultyKey = "astra-difficulty-v1"
 const defaultDifficulty = "Easy"
-const client = createOnlineClient(import.meta.env["VITE_ASTRAGUESSR_API_ORIGIN"] ?? "")
 const number = new Intl.NumberFormat("en-US")
 const distanceNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 })
 function lightYears(ly: number) {
@@ -122,9 +108,8 @@ const newSeed = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), val
 const current = (m: Model) => m.round
 const readSources = Schema.decodeUnknownOption(TelescopeSources)
 const selectedSources = (m: Model) => readSources(normalizeSources(m.sources))
-const total = (m: Model) => number.format(m.room?.standings.find(player => player.id === m.room?.selfId)?.score
-  ?? m.stats.sum)
-const noHistory = { result: null, stats: noStats, history: [], guesses: [] }
+const total = (m: Model) => number.format(m.stats.sum)
+const noHistory = { result: null, stats: noStats, history: [] }
 function recordResult(m: Model, round: Observation, index: number, result: typeof RoundResult.Type) {
   const points = result.direction + result.distance
   return {
@@ -171,7 +156,6 @@ const InspectorFocus = {
 const RevealFocus = Html.ref("reveal", "h1")
 const SummaryFocus = Html.ref("summary", "h1")
 const SelectFocus = Html.ref("select", "h1")
-const OnlineFocus = Html.ref("online-title", "h2")
 let atlas: Atlas | undefined
 let stopDetailStatus: (() => void) | undefined
 let stopCatalogStatus: (() => void) | undefined
@@ -260,62 +244,8 @@ const saveSources = Command.make("SaveSources", { args: { sources: Schema.Array(
     }
     return M.Done()
   }))
-function savedRoom() {
-  try {
-    return Schema.decodeUnknownSync(RoomCredentials)(JSON.parse(localStorage.getItem(roomKey) ?? "null"))
-  } catch {
-    return null
-  }
-}
-const saveRoom = Command.make("SaveRoom", { args: { credentials: Schema.NullOr(RoomCredentials) } }, ({ credentials }) => Effect.sync(() => {
-  try {
-    if (credentials) localStorage.setItem(roomKey, JSON.stringify(credentials))
-    else localStorage.removeItem(roomKey)
-  } catch {
-    // A live room works even if the browser cannot remember it.
-  }
-  return M.Done()
-}))
-function onlineFailure(error: unknown, epoch: number, poll = false) {
-  if (error instanceof OnlineError) return M.OnlineFailed({ epoch, message: error.message, code: error.code, poll })
-  return M.OnlineFailed({ epoch, message: "Online play is unavailable. Try again or continue solo.", code: "unreachable", poll })
-}
-const net = Command.make("OnlineRequest", { args: {
-  action: OnlineAction, epoch: Schema.Number, nickname: Schema.String, code: Schema.String, difficulty: Difficulty,
-  credentials: Schema.NullOr(RoomCredentials), index: Schema.Number, guess: Schema.optionalKey(Guess), guesses: Schema.Array(Guess),
-  sources: TelescopeSources, seed: Schema.String,
-} }, args => Effect.promise(async () => {
-  const { action, epoch, nickname, code, difficulty, credentials, index, guess, guesses, sources, seed } = args
-  try {
-    if (action === "scores") return M.ScoresReceived({ epoch, scores: await client.leaderboard(difficulty, sources), submitted: false })
-    if (action === "submit") return M.ScoresReceived({ epoch, scores: await client.submitSolo({ nickname, difficulty, sources, seed, guesses }), submitted: true })
-    if (action === "create" || action === "join") {
-      let session
-      if (action === "create") session = await client.createRoom({ nickname, difficulty, sources })
-      else session = await client.joinRoom({ nickname, code })
-      return M.RoomReceived({ epoch, poll: false, credentials: session.credentials, room: session.state })
-    }
-    if (!credentials) return M.OnlineFailed({ epoch, message: "Join or create a room first.", code: "invalid_session", poll: false })
-    let room
-    if (action === "start") room = await client.startRoom(credentials)
-    else if (action === "advance") room = await client.advanceRoom(credentials, index)
-    else if (action === "finish") room = await client.finishRoom(credentials, index)
-    else if (action === "lock" && guess) room = await client.lockRound(credentials, index, guess)
-    else room = await client.getRoom(credentials)
-    return M.RoomReceived({ epoch, poll: false, credentials, room })
-  } catch (error) {
-    return onlineFailure(error, epoch)
-  }
-}))
-const requestArgs = (m: Model, action: typeof OnlineAction.Type, sources: typeof TelescopeSources.Type, difficulty = m.difficulty) => ({
-  action, difficulty, epoch: m.netEpoch, nickname: m.nickname, code: m.roomCode,
-  credentials: m.credentials, index: m.index, guesses: m.guesses, sources, seed: m.seed,
-})
-const roomSubmitted = (m: Model) => !!m.room?.submittedPlayerIds.includes(m.room.selfId)
-const roomReady = (m: Model) => !!m.room?.readyPlayerIds.includes(m.room.selfId)
-const guessWaiting = (m: Model) => roomSubmitted(m) || m.pending === "lock"
 const canAttemptLock = (m: Model) => m.phase === "Guessing" && m.mode === "Guess" &&
-  m.atlas && m.photo === "Ready" && !guessWaiting(m) && !(m.room && m.pending)
+  m.atlas && m.photo === "Ready"
 
 function frameSource(round: Observation, attempt = 0) {
   const source = `${BASE}${round.image}`
@@ -618,13 +548,12 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     const difficulty = savedDifficulty()
     return $.set({
     ...resetRound, phase: "Loading", mode: "Observation", error: "", atlas: false, atlasError: false,
-    ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty, preferredDifficulty: difficulty, seed: "",
+    ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty, seed: "",
     sources: [], availableSources: [],
     overlays: wantedOverlays,
     soloSurvey: null, imageryStatuses: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
-    online: "Closed", scoreMode: difficulty, scores: [], nickname: "", roomCode: "", credentials: savedRoom(), room: null,
-    netEpoch: 0, pending: null, onlineError: "", pollError: "", savedScore: false, music: "Off",
+    music: "Off",
     }).run(load.make())
   },
   update: {
@@ -636,23 +565,23 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     Difficulty: ($, { difficulty }) => {
       if ($.model.phase !== "Select") return $.model
-      return $.evolve({ difficulty, preferredDifficulty: difficulty }).run(saveDifficulty.make({ difficulty }))
+      return $.evolve({ difficulty }).run(saveDifficulty.make({ difficulty }))
     },
     Source: ($, { source }) => {
       const m = $.model
-      if (m.phase !== "Select" || m.room || !m.availableSources.includes(source)) return m
+      if (m.phase !== "Select" || !m.availableSources.includes(source)) return m
       const included = m.sources.includes(source)
       const sources = m.availableSources.filter(entry => (entry !== source && m.sources.includes(entry)) || entry === source && !included)
       return $.evolve({ sources }).run(saveSources.make({ sources, all: sources.length === m.availableSources.length }))
     },
     AllSources: $ => {
       const m = $.model
-      if (m.phase !== "Select" || m.room) return m
+      if (m.phase !== "Select") return m
       return $.evolve({ sources: m.availableSources }).run(saveSources.make({ sources: m.availableSources, all: true }))
     },
     Start: $ => {
       const m = $.model, sources = selectedSources(m)
-      if (m.phase !== "Select" || m.room || Option.isNone(sources)) return m
+      if (m.phase !== "Select" || Option.isNone(sources)) return m
       const entry = observationAt(m.catalog, m.seed, sources.value, 0)
       const round = entry.observation, request = m.photoRequest + 1
       let tour: typeof Tour.Type = 0
@@ -664,15 +593,13 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       if (tour === 1) return update.run(...commands, HtmlCommand.focus(PipFocus, done))
       return update.run(...commands, HtmlCommand.focus(OpticFocus, done))
     },
-    Reselect: $ => {
+    Home: $ => {
       const m = $.model
-      if (m.phase !== "Summary") return m
+      if (!isFlight(m) && m.phase !== "Summary") return m
       return $.evolve({
         ...resetRound, ...noHistory, phase: "Select", mode: "Observation", index: 0, expanded: false, round: null, romanCrop: false, seed: newSeed(),
-        difficulty: m.preferredDifficulty,
-        online: "Closed", room: null, pending: null, onlineError: "", pollError: "", netEpoch: m.netEpoch + 1, savedScore: false,
-        photo: "Loading", photoAttempt: 0,
-      }).run(discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
+        tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1,
+      }).run(stopMotion.make(), setLabels.make({ layers: noLayers }), discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
     },
     Photo: ($, { request, ready }) => {
       const m = $.model
@@ -814,7 +741,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     },
     Pin: ($, { point }) => {
       const m = $.model
-      if (m.phase !== "Guessing" || m.mode !== "Guess" || roomSubmitted(m) || m.pending === "lock") return m
+      if (m.phase !== "Guessing" || m.mode !== "Guess") return m
       const command = syncAtlas.make({ point })
       const placed = { pin: Option.some(point), missingGuess: { ...m.missingGuess, pin: false } }
       if (m.tour === 2 || m.tour === 3) return $.evolve({ ...placed, tour: 4, inspector: "projection" })
@@ -822,12 +749,12 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve(placed).run(command)
     },
     Range: ($, { value }) => {
-      if ($.model.phase !== "Guessing" || roomSubmitted($.model) || $.model.pending === "lock") return $.model
+      if ($.model.phase !== "Guessing") return $.model
       return $.evolve({ range: reviseRange($.model.range, value) })
     },
     SetRange: $ => {
       const m = $.model
-      if (m.phase !== "Guessing" || roomSubmitted(m) || m.pending === "lock") return m
+      if (m.phase !== "Guessing") return m
       const range = { ...m.range, accepted: true }
       const confirmed = { range, missingGuess: { ...m.missingGuess, range: false } }
       if (m.tour === 7) return $.evolve({ ...confirmed, tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
@@ -870,8 +797,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
     },
     Submit: $ => {
-      const m = $.model, round = current(m), sources = selectedSources(m)
-      if (!canAttemptLock(m) || !round || Option.isNone(sources)) return m
+      const m = $.model, round = current(m)
+      if (!canAttemptLock(m) || !round) return m
       const guess = lockedGuess(m.pin, m.range)
       if (!guess) {
         const missingGuess = { pin: Option.isNone(m.pin), range: !m.range.accepted }
@@ -879,25 +806,15 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         if (missingGuess.pin) return update.run(HtmlCommand.focus(PinCenterFocus, done))
         return update.run(HtmlCommand.focus(SetRangeFocus, done))
       }
-      const knownGuess = { roundId: round.id, ...guess }
-      if (m.room) {
-        return $.evolve({ pending: "lock", onlineError: "" }).run(net.make({ ...requestArgs(m, "lock", sources.value), guess: knownGuess }))
-      }
       const result = { ...score(round, guess.pin, guess.lightYears), guessLy: guess.lightYears }
-      let guesses = m.guesses
-      if (guesses.length < leaderboardSampleSize) guesses = [...guesses, knownGuess]
       return $.evolve({ ...recordResult(m, round, m.index, result), phase: "Reveal", mode: "Guess", tour: 0,
-        hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false, guesses })
+        hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(), HtmlCommand.focus(RevealFocus, done))
     },
     Next: $ => {
       const m = $.model
       const sources = selectedSources(m)
       if (m.phase !== "Reveal" || Option.isNone(sources)) return m
-      if (m.room) {
-        if (m.pending || roomReady(m)) return m
-        return $.evolve({ pending: "advance", onlineError: "" }).run(net.make(requestArgs(m, "advance", sources.value)))
-      }
       const index = m.index + 1, entry = observationAt(m.catalog, m.seed, sources.value, index), round = entry.observation
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
@@ -908,137 +825,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     Finish: $ => {
       const m = $.model
       if (m.phase !== "Reveal") return m
-      if (m.room) {
-        if (m.pending || m.room.selfId !== m.room.hostId) return m
-        return $.evolve({ pending: "finish", onlineError: "" }).run(net.make(requestArgs(m, "finish", m.room.sources)))
-      }
       return $.evolve({ phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, inspector: null })
         .run(stopMotion.make(), discardPhoto.make(), HtmlCommand.focus(SummaryFocus, done))
-    },
-    Online: ($, { panel }) => {
-      const m = $.model
-      if (m.room || (m.phase !== "Select" && m.phase !== "Summary")) return m
-      const epoch = m.netEpoch + 1
-      const sources = selectedSources(m)
-      if (panel === "Scores" && Option.isSome(sources)) {
-        return $.evolve({ online: panel, scoreMode: m.difficulty, scores: [], netEpoch: epoch, pending: "scores", onlineError: "" })
-          .run(net.make({ ...requestArgs(m, "scores", sources.value), epoch }), HtmlCommand.focus(OnlineFocus, done))
-      }
-      if (panel === "Scores") return m
-      const update = $.evolve({ online: panel, netEpoch: epoch, pending: null, onlineError: "" })
-      if (panel === "Rooms") return update.run(HtmlCommand.focus(OnlineFocus, done))
-      if (m.phase === "Summary") return update.run(HtmlCommand.focus(SummaryFocus, done))
-      return update.run(HtmlCommand.focus(SelectFocus, done))
-    },
-    ScoreMode: ($, { difficulty }) => {
-      const m = $.model
-      const sources = selectedSources(m)
-      if (m.online !== "Scores" || m.pending === "submit" || Option.isNone(sources)) return m
-      const epoch = m.netEpoch + 1
-      return $.evolve({ scoreMode: difficulty, scores: [], onlineError: "", pending: "scores", netEpoch: epoch })
-        .run(net.make({ ...requestArgs(m, "scores", sources.value, difficulty), epoch }))
-    },
-    Nickname: ($, { value }) => $.evolve({ nickname: value }),
-    RoomCode: ($, { value }) => $.evolve({ roomCode: value.toUpperCase() }),
-    Net: ($, { action }) => {
-      const m = $.model
-      if (m.pending) return m
-      if ((action === "create" || action === "join" || action === "submit") && !m.nickname.trim()) {
-        return $.evolve({ onlineError: "Enter a guest name first." })
-      }
-      if (action === "join" && !/^[A-Z2-9]{8}$/.test(m.roomCode.trim())) {
-        return $.evolve({ onlineError: "Enter the eight-character room code shared by your host." })
-      }
-      if (action === "submit" && (m.phase !== "Summary" || m.room || m.savedScore || m.guesses.length !== leaderboardSampleSize)) return m
-      const sources = selectedSources(m)
-      if (Option.isNone(sources) && action !== "join" && action !== "resume") return $.evolve({ onlineError: "Select at least one telescope." })
-      const args = requestArgs(m, action, Option.getOrElse(sources, () => m.availableSources))
-      if (action === "scores") return $.evolve({ pending: action, onlineError: "" })
-        .run(net.make({ ...args, difficulty: m.scoreMode }))
-      return $.evolve({ pending: action, onlineError: "" }).run(net.make(args))
-    },
-    LeaveRoom: $ => {
-      const m = $.model
-      return $.evolve({
-        ...resetRound, ...noHistory, phase: "Select", mode: "Observation", online: "Closed", room: null, credentials: null,
-        difficulty: m.preferredDifficulty,
-        pending: null, onlineError: "", pollError: "", netEpoch: m.netEpoch + 1, index: 0, round: null, romanCrop: false, seed: newSeed(),
-        savedScore: false, expanded: false, tour: 0, photo: "Loading", photoAttempt: 0,
-      }).run(saveRoom.make({ credentials: null }), stopMotion.make(), setLabels.make({ layers: noLayers }),
-        discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
-    },
-    ScoresReceived: ($, { epoch, scores, submitted }) => {
-      const m = $.model
-      if (m.netEpoch !== epoch) return m
-      if (submitted) return $.evolve({ pending: null, onlineError: "", savedScore: true, scoreMode: m.difficulty, scores })
-      return $.evolve({ pending: null, onlineError: "", scores })
-    },
-    OnlineFailed: ($, { epoch, message, code, poll }) => {
-      const m = $.model
-      if (m.netEpoch !== epoch) return m
-      if ((code === "invalid_room" || code === "invalid_session") && (m.room || m.pending === "resume")) {
-        return $.evolve({ credentials: null, pending: null, onlineError: message, pollError: "" })
-          .run(saveRoom.make({ credentials: null }))
-      }
-      if (poll) return $.evolve({ pollError: "Room connection interrupted. Reconnecting…" })
-      return $.evolve({ pending: null, onlineError: message })
-    },
-    RoomReceived: ($, { epoch, poll, credentials, room }) => {
-      const m = $.model
-      if (m.netEpoch !== epoch || (poll && !m.credentials)) return m
-      const sameRound = m.room?.phase === room.phase && m.room.roundIndex === room.roundIndex
-      const base = { pending: poll && m.pending || null, pollError: "", onlineError: poll && sameRound && m.onlineError || "" }
-      if (m.room && room.revision <= m.room.revision) return $.evolve(base)
-      const updateState = { ...base, credentials, room }
-      if (room.phase === "lobby") {
-        const update = $.evolve({ ...updateState, online: "Rooms", difficulty: room.difficulty, sources: room.sources })
-        if (!m.room) return update.run(saveRoom.make({ credentials }))
-        return update
-      }
-      if (!room.sources.every(source => m.availableSources.includes(source))) {
-        return $.evolve({ ...base, onlineError: "This room uses a telescope not available in this version. Reload to update the game." })
-      }
-      const entry = observationAt(m.catalog, room.seed, room.sources, room.roundIndex), round = entry.observation
-      if (round.id !== room.roundId) {
-        return $.evolve({ ...base, onlineError: "Room and image catalog versions differ. Reload to update the game." })
-      }
-      const incoming = { ...updateState, round, romanCrop: entry.kind === "mosaic", sources: room.sources,
-        difficulty: room.difficulty, seed: room.seed, index: room.roundIndex }
-      if (room.phase === "finished") return $.evolve({ ...incoming, credentials: null, online: "Closed",
-        phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, inspector: null })
-        .run(saveRoom.make({ credentials: null }), stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers }),
-          HtmlCommand.focus(SummaryFocus, done))
-      const newRound = !m.room || m.room.phase === "lobby" || m.index !== room.roundIndex
-      const args = { round, difficulty: room.difficulty, seed: room.seed }
-      if (room.phase === "reveal") {
-        if (!newRound && m.phase === "Reveal") return $.evolve(incoming)
-        const own = room.ownResult
-        const revealPin = Option.fromNullishOr(own?.guess.pin)
-        const record = own && recordResult(m, round, room.roundIndex, { ...own, guessLy: own.guess.lightYears })
-        const request = m.photoRequest + Number(newRound)
-        const update = $.evolve({ ...incoming, ...record, pin: revealPin, phase: "Reveal", mode: "Guess", online: "Closed",
-          tour: 0, hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false,
-          photo: newRound && "Loading" || m.photo, photoRequest: request, photoAttempt: 0 })
-        const commands = [stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(RevealFocus, done), saveRoom.make({ credentials })]
-        if (newRound) {
-          const photoCommand = decodePhoto.make(photoArgs(m, room.sources, request, room.roundIndex, room.seed))
-          if (!m.atlas) return update.run(...commands, photoCommand, boot.make(args))
-          if (own) commands.push(syncAtlas.make({ ...args, point: own.guess.pin }))
-          else commands.push(syncAtlas.make(args))
-          return update.run(...commands, photoCommand, steer.make({ action: "reveal" }), saveTour.make())
-        }
-        if (own) commands.push(syncAtlas.make({ point: own.guess.pin }))
-        return update.run(...commands, steer.make({ action: "reveal" }), saveTour.make())
-      }
-      if (!newRound) return $.evolve(incoming)
-      const request = m.photoRequest + 1
-      let tour: typeof Tour.Type = 0
-      if (room.roundIndex === 0 && !hasSeenTour()) tour = 1
-      const update = $.evolve({ ...resetRound, ...incoming, mode: "Observation", phase: "Guessing", online: "Closed",
-        tour, photo: "Loading", photoRequest: request, photoAttempt: 0 })
-      return update.run(saveRoom.make({ credentials }), stopMotion.make(), setLabels.make({ layers: noLayers }),
-        m.atlas && syncAtlas.make(args) || boot.make(args),
-        decodePhoto.make(photoArgs(m, room.sources, request, room.roundIndex, room.seed)), HtmlCommand.focus(OpticFocus, done))
     },
   },
   subscriptions: ({ model }) => [
@@ -1104,17 +892,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       }),
     )),
     model.phase === "Guessing" && model.started > 0 && Subscription.make("clock", Stream.tick("1 second").pipe(Stream.map(() => M.Tick()))),
-    model.room && model.credentials && model.room.phase !== "finished" && Subscription.make("room", Stream.tick("1500 millis").pipe(
-      Stream.mapEffect(() => Effect.promise(async () => {
-        const { credentials, netEpoch: epoch } = model
-        if (!credentials) return M.Done()
-        try {
-          return M.RoomReceived({ epoch, poll: true, credentials, room: await client.getRoom(credentials) })
-        } catch (error) {
-          return onlineFailure(error, epoch, true)
-        }
-      })),
-    )),
   ],
   view: (h, m) => {
     const round = current(m), result = m.result
@@ -1125,15 +902,10 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     })
     const flight = isFlight(m), reveal = m.phase === "Reveal", guessing = m.phase === "Guessing"
     const allSources = m.sources.length === m.availableSources.length
-    const canFinish = !m.room || m.room.selfId === m.room.hostId
-    const canRank = !m.room && m.guesses.length === leaderboardSampleSize
     const sourceNames = m.sources.join(" · ")
-    let roomCount = 0
-    if (m.room) roomCount = m.room.roundIndex + 1
     const observation = m.mode === "Observation", preview = opposite(m.mode)
     const pipGuide = observation && guessing && m.tour === 1
     const pinSet = Option.isSome(m.pin), rangeSet = m.range.accepted
-    const waiting = guessWaiting(m)
     const canLock = canAttemptLock(m)
     const fieldStatus = (set: boolean, missing: boolean) => {
       if (set) return "provided"
@@ -1172,16 +944,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     const identity = () => h.img.class("identity-lockup").attrs({
       src: `${BASE}astraguessr-lockup.svg`, alt: "AstraGuessr", width: "1876", height: "280",
     })
-    const netButton = (label: string, action: typeof OnlineAction.Type, disabled = false, variant = "secondary") => h.button
-      .class("eu-btn").attrs({ type: "button", disabled: present(disabled || m.pending !== null), "data-variant": variant })
-      .on("click", M.Net({ action })).children(label)
-    const guest = () => h.label.class("online-field").children("Guest name",
-      h.input.attrs({ type: "text", maxlength: "24", autocomplete: "nickname", placeholder: "Your nickname" })
-        .value(m.nickname).on("input", ({ value }) => M.Nickname({ value })))
-    const standings = (room: RoomState) => h.ol.class("standings").attr("aria-label", "Room standings").children(
-      ...room.standings.map(player => h.li.children(h.strong.children(player.nickname),
-        player.id === room.selfId && h.span.children("You"), h.output.children(number.format(player.score)))),
-    )
     const badge = (label: string, status: ReturnType<typeof fieldStatus>) => {
       let variant = "amber"
       if (status === "provided") variant = "mint"
@@ -1227,11 +989,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     else if (m.missingGuess.range) lockCopy = "Distance is missing."
     if (!m.atlas) lockCopy = "Waiting for the atlas."
     if (m.photo !== "Ready") lockCopy = "Waiting for the observation image."
-    if (m.pending === "lock") lockCopy = "Sending your guess…"
-    if (roomSubmitted(m)) lockCopy = "Guess locked. Waiting for other players."
-    let next = "Next observation"
-    if (m.room) next = "Ready for next round"
-    if (roomReady(m)) next = "Waiting for other players"
     const cameraOpen = m.cameraOpen || m.tour === 3
     const cameraLabel = cameraOpen && "Hide sky camera" || "Show sky camera"
     const detailLabel = m.resultOpen && "Hide details" || "Details"
@@ -1282,8 +1039,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       flight && h.div.class("sight-frame").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
       flight && h.header.class("flight-head").children(
         h.button.class("identity instrument cockpit-home").attrs({
-          type: "button", "aria-label": "Home", title: "Return to home", disabled: present(!!m.room && m.pending !== null),
-        }).on("click", M.LeaveRoom()).children(
+          type: "button", "aria-label": "Home", title: "Return to home",
+        }).on("click", M.Home()).children(
           identity(),
         ),
         h.div.class("view-select instrument").children(
@@ -1490,7 +1247,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         m.photo === "Loading" && h.progress.attr("aria-label", "Exposure download and decode"),
         m.photo === "Error" && button("Retry exposure", M.RetryPhoto()),
       ),
-      m.phase === "Select" && m.online === "Closed" && h.section.class("launch").attr("aria-labelledby", "launch-title").children(
+      m.phase === "Select" && h.section.class("launch").attr("aria-labelledby", "launch-title").children(
         h.div.class("launch-art").attr("aria-hidden", "true"),
         h.div.class("launch-inner").children(
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
@@ -1517,8 +1274,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           ),
           h.div.class("launch-play").children(button("Start", M.Start(), "launch-start", "primary")
             .attrs({ disabled: present(!m.sources.length), "aria-describedby": "source-status" })),
-          h.div.class("launch-secondary").children(button("High scores", M.Online({ panel: "Scores" })).attr("disabled", present(!m.sources.length)),
-            button("Multiplayer", M.Online({ panel: "Rooms" }))),
           h.div.class("launch-audio").children(musicControl(h, m.music, false),
             h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer",
               title: "Hymn To The Dawn by Scott Buckley · CC BY 4.0" }).children("Music credits ↗")),
@@ -1526,57 +1281,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       ),
       m.phase === "Loading" && h.div.class("system-message").attr("role", "status").children("Loading observation catalog…"),
       m.phase === "Error" && h.div.class("system-message").attr("role", "alert").children(m.error),
-      m.online !== "Closed" && h.section.class("online-console instrument").attr("aria-labelledby", "online-title").children(
-        h.div.class("drawer-title").children(
-          h.h2.ref(OnlineFocus).attrs({ id: "online-title", tabindex: "-1" }).children(m.online === "Scores" && "High scores" || "Multiplayer"),
-          !m.room && tool("×", "Close online panel", M.Online({ panel: "Closed" })),
-        ),
-        m.online === "Scores" && h.div.class("online-content").children(
-          h.p.children(sourceNames, ` · Average points per observation across the first ${leaderboardSampleSize} ranked observations.`),
-          h.div.class("eu-toggle-group").attrs({ role: "group", "aria-label": "Leaderboard difficulty" }).children(
-            ...Difficulty.literals.map(difficulty => toggle(difficulty, m.scoreMode === difficulty, M.ScoreMode({ difficulty }))),
-          ),
-          m.pending === "scores" && h.p.attr("role", "status").children("Loading scores…"),
-          m.pending === null && !m.onlineError && m.scores.length === 0 && h.p.children("No scores for this difficulty and source selection yet."),
-          m.scores.length > 0 && h.ol.class("leaderboard").children(...m.scores.map(entry =>
-            h.li.children(h.strong.children(entry.nickname), h.output.children(number.format(entry.score))))),
-          m.phase === "Summary" && canRank && !m.savedScore && h.div.class("online-form").children(
-            h.p.children(`Saving posts your average for the first ${leaderboardSampleSize} observations, not your flight total.`),
-            guest(), netButton(`Save ${m.difficulty} score`, "submit", false, "primary")),
-          m.savedScore && h.p.attr("role", "status").children("Score saved."),
-          !!m.onlineError && netButton("Retry leaderboard", "scores"),
-        ),
-        m.online === "Rooms" && !m.room && h.div.class("online-content").children(
-          h.p.children("Share a room code to find the same observations together. No account is required."),
-          h.p.children("New room sources: ", sourceNames || "Select at least one telescope on the start screen."),
-          h.div.class("online-form").children(guest(),
-            netButton(`Create ${m.difficulty} room`, "create", !m.sources.length, "primary"),
-            h.label.class("online-field").children("Room code",
-              h.input.attrs({ type: "text", maxlength: "8", autocomplete: "off", autocapitalize: "characters", placeholder: "8-character code" })
-                .value(m.roomCode).on("input", ({ value }) => M.RoomCode({ value }))),
-            netButton("Join room", "join"),
-          ),
-          m.credentials && netButton(`Resume room ${m.credentials.code}`, "resume"),
-        ),
-        m.online === "Rooms" && m.room && h.div.class("online-content").children(
-          h.p.class("channel").children(`${m.room.difficulty.toUpperCase()} / ROOM CODE`),
-          h.p.class("room-code").children(m.room.code),
-          h.p.children("Room sources: ", sourceNames),
-          h.p.children("Share this code. Start when at least two guests have joined."),
-          h.ul.class("room-guests").attr("aria-label", "Room guests").children(...m.room.players.map(player =>
-            h.li.children(player.nickname, player.id === m.room?.hostId && h.span.children(" Host")))),
-          h.div.class("online-actions").children(
-            m.room.selfId === m.room.hostId && netButton("Start room flight", "start", m.room.players.length < 2 || !m.credentials, "primary"),
-            m.room.selfId !== m.room.hostId && h.span.attr("role", "status").children("Waiting for the host to start"),
-            button("Leave room", M.LeaveRoom()),
-          ),
-        ),
-        (m.onlineError || m.pollError) && h.p.class("online-alert").attr("role", "status").children(m.onlineError || m.pollError),
-      ),
-      flight && m.room && (m.pollError || m.onlineError || observation && waiting) && h.div.class("room-signal instrument").attr("role", "status").children(
-        m.onlineError || m.pollError || "Guess locked. Waiting for other players.",
-        (!m.credentials || !!m.pollError) && button("Return to solo", M.LeaveRoom()),
-      ),
       guessing && !observation && h.section.class("lock-console instrument").attr("aria-labelledby", "lock-title").children(
         h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates"), h.span.children(`0${Number(pinSet) + Number(rangeSet)} / 02`)),
         h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Pin and range controls" }).children(
@@ -1593,7 +1297,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
                 !pinSet && h.span.children(m.missingGuess.pin && "Missing. Place a sky pin." || "Click or tap the sky to pin."),
               ),
               h.button.ref(PinCenterFocus).class("eu-btn pin-command").attrs({
-                type: "button", "data-variant": "secondary", "aria-describedby": "pin-status", disabled: present(!m.atlas || waiting),
+                type: "button", "data-variant": "secondary", "aria-describedby": "pin-status", disabled: present(!m.atlas),
               }).on("click", M.Camera({ action: "pinCenter" })).children("Pin center"),
             ),
           ),
@@ -1611,7 +1315,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
                 h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(rangeReading)),
               h.button.ref(SetRangeFocus).class("eu-btn range-set").attrs({
                 type: "button", "aria-pressed": yes(rangeSet), "data-variant": rangeSet && "nominal" || "secondary",
-                "aria-describedby": "range-preview range-confirm", disabled: present(waiting),
+                "aria-describedby": "range-preview range-confirm",
               })
                 .on("click", M.SetRange()).children("Set range")),
             h.p.class("range-confirm").attr("id", "range-confirm").children(
@@ -1621,7 +1325,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
               h.div.class("eu-slider-track").attr("aria-hidden", "true").children(
                 h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
-              id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001", disabled: present(waiting),
+              id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001",
                 "aria-valuetext": rangeReading, "aria-describedby": "range-instruction range-confirm range-scale" + (m.tour === 7 && " guide-7" || ""),
               }).value(String(m.range.log)).on("input", ({ value }) => M.Range({ value: Number(value) })),
             )),
@@ -1629,7 +1333,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
               h.span.children("Moon"), h.span.attr("style", `left:${100 * -minLog / (maxLog - minLog)}%`).children("1 ly"),
               h.span.children("46.3B ly"), h.span.class("visually-hidden").children("Log scale. Equal steps multiply distance.")),
             h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
-              h.select.attrs({ "aria-label": "Range landmarks", disabled: present(waiting) }).on("change", ({ value }) => M.Range({ value: Number.parseFloat(value) })).children(
+              h.select.attrs({ "aria-label": "Range landmarks" }).on("change", ({ value }) => M.Range({ value: Number.parseFloat(value) })).children(
                 h.option.attrs({ value: "", disabled: "", selected: "" }).children("Jump to landmark…"),
                 ...landmarks.map(([name, distance]) => h.option.attr("value", String(Math.log10(distance))).children(`${name} · ${formatDistance(distance)}`)),
               )),
@@ -1641,16 +1345,15 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.class("lock-commit").children(h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
           h.button.ref(LockFocus).class("eu-btn commit").attrs({
             type: "button", "data-variant": "primary", disabled: present(!canLock), "aria-describedby": "lock-status",
-          }).on("click", M.Submit()).children(waiting && "Guess locked" || "Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
+          }).on("click", M.Submit()).children("Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
         ),
         tip(7), tip(8),
       ),
-      reveal && round && (result || m.room) && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
+      reveal && round && result && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
         h.div.class("result-header").children(
           h.span.class("channel").children("TARGET VERIFIED"),
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
           comparison && h.p.class("result-points").children(`Points: ${comparison.points}`),
-          !result && h.p.class("result-breakdown").children("No guess was recorded for you this round."),
         ),
         h.div.class("result-copy").attrs({ id: "round-result-details", tabindex: "0", role: "region", "aria-label": "Result details" }).children(
           comparison && h.div.class("result-comparison").children(
@@ -1663,7 +1366,6 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
               renderRangeDiagram(h, comparison), h.p.children(comparison.rangeFactor, ". ", comparison.rangeExplanation)),
           ),
           result?.within && h.span.class("within").children("Inside the footprint"),
-          m.room && standings(m.room),
           !observation && h.div.class("comparison-controls").attr("aria-label", "Comparison viewpoints").children(
             button("Pair", M.Camera({ action: "reveal" }), "pair-action"),
             result && button("◇ Your Pin", M.Camera({ action: "guess" }), "pin-action"),
@@ -1676,9 +1378,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             type: "button", "aria-controls": "round-result-details", "aria-expanded": yes(m.resultOpen),
           }).on("click", M.ResultDetails()).children(detailLabel),
           result && button("Science & credits", M.Science(), "science-action"),
-          canFinish && button("Finish flight", M.Finish(), "finish-action").attr("disabled", present(m.pending !== null)),
-          h.button.class("eu-btn next-action").attrs({ type: "button", "data-variant": "primary", disabled: present(roomReady(m) || m.pending !== null) })
-            .on("click", M.Next()).children(next)),
+          button("Finish flight", M.Finish(), "finish-action"),
+          button("Next observation", M.Next(), "next-action", "primary")),
       ),
       reveal && round && result && m.science && h.aside.class("drawer science-drawer instrument").attr("aria-label", "Science and credits").children(
         h.div.class("drawer-title").children(h.strong.children("Science & credits"), tool("×", "Close science and credits", M.Science())),
@@ -1689,22 +1390,19 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.p.children(h.a.attrs({ href: round.distanceSource, target: "_blank", rel: "noreferrer" }).children("Distance citation"), ` · ${round.distanceCitation}`),
         h.p.children(h.a.attrs({ href: round.source, target: "_blank", rel: "noreferrer" }).children("Image source"), ` · ${round.credit} · ${round.license}`),
       ),
-      m.phase === "Summary" && m.online === "Closed" && h.section.class("flight-report instrument").children(
+      m.phase === "Summary" && h.section.class("flight-report instrument").children(
         h.span.class("channel").children(`FLIGHT REPORT / ${m.difficulty.toUpperCase()}`),
         h.h1.ref(SummaryFocus).attr("tabindex", "-1").children("Flight complete"),
         h.p.children(sourceNames),
         h.div.class("report-score").children(total(m), h.span.children(" total pts")),
-        m.room && standings(m.room),
-        m.room && h.p.children(`${number.format(roomCount)} observations completed by the room`),
-        !m.room && h.p.class("report-statistics").children(
+        h.p.class("report-statistics").children(
           `${number.format(m.stats.count)} played`, " · ",
           `${number.format(Math.round(m.stats.sum / Math.max(1, m.stats.count)))} avg`, " · ",
           `${number.format(m.stats.best)} best round`),
         !!m.history.length && h.ol.class("report-rounds").attrs({ tabindex: "0", "aria-label": "Recent observation results" }).children(
           ...m.history.map(entry => h.li.children(h.span.children(zero(entry.index + 1)), h.strong.children(entry.name),
             h.output.children(number.format(entry.score))))),
-        h.div.class("report-actions").children(button("New flight", M.Reselect(), "reselect"),
-          !m.room && button(canRank && !m.savedScore && "Save score / High scores" || "High scores", M.Online({ panel: "Scores" }))),
+        h.div.class("report-actions").children(button("New flight", M.Home(), "reselect")),
       ),
       flight && !observation && m.atlas && m.detailStatus !== "idle" && h.div.class("atlas-refining")
         .attrs({ role: "status", "data-detail": m.detailStatus }).children(
