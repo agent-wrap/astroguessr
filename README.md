@@ -14,9 +14,9 @@ npm run build
 npm run preview
 ```
 
-Open `http://localhost:4173/astraguessr/`. No API key is required. The game
-fetches DSS2 HiPS tiles through Aladin Lite. The static base path is `/astraguessr/`;
-GitHub Pages and its deployment workflow are intentionally not configured.
+Open `http://localhost:4173/astraguessr/`. The game is local solo only; no game
+server or API key is required. To host it, serve `dist/` under `/astraguessr/`.
+Aladin Lite still fetches sky imagery from public survey providers.
 
 Launch artwork: [Cosmic Cliffs](https://esawebb.org/images/weic2205a/) from
 Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and shaded).
@@ -88,16 +88,12 @@ Pin it in Aladin just like any other observation. The range refers to the
 parent galaxy or region, not a distance measured for the crop or its stars.
 See the reveal for the image and distance citations.
 
-## Optional online play
+## Local data
 
-Solo play does not contact the online service. To use high scores and
-multiplayer, build the app and run `npm run server` on Node 22.13 or newer,
-then open `http://127.0.0.1:4174/astraguessr/`. Choose **Multiplayer** to create
-or join a room, or open **High scores** to view a difficulty and source set.
-After a solo flight you can opt in to ranking using a guest name if you
-completed the first ten observations. The ranked score is the average of that
-sample; the flight report covers all completed observations.
-See [online setup and persistence](ONLINE.md) for configuration and limits.
+Local scores and preferences belong to the browser profile and site address
+you play on. The former online server and shared leaderboard are no longer
+used. Existing SQLite files, including `.cache/astraguessr.sqlite`, are not
+deleted or imported by the game.
 
 ## Science build
 

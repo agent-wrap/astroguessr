@@ -10,7 +10,6 @@
     "typecheck": "npm run prepare:vendor-types && npm run check:types",
     "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.declarations.json",
     "preview": "vite preview",
-    "server": "tsx server/index.ts",
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
