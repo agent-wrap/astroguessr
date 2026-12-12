@@ -1281,7 +1281,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       h.div.class("edge-shade").attr("aria-hidden", "true"),
       flight && h.div.class("sight-frame").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
       flight && h.header.class("flight-head").children(
-        h.div.class("identity instrument").children(
+        h.button.class("identity instrument cockpit-home").attrs({
+          type: "button", "aria-label": "Home", title: "Return to home", disabled: present(!!m.room && m.pending !== null),
+        }).on("click", M.LeaveRoom()).children(
           identity(),
         ),
         h.div.class("view-select instrument").children(

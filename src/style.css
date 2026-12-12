@@ -151,6 +151,9 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 .flight-head > * { width: max-content; min-width: 0; pointer-events: auto; }
 .identity { display: flex; align-items: center; padding: 8px; min-height: 51px; border-left-color: var(--edge-strong); }
+.cockpit-home { color: inherit; cursor: pointer; text-align: left; }
+.cockpit-home:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.cockpit-home:disabled { cursor: not-allowed; }
 .identity-lockup { display: block; width: 140px; max-width: 100%; height: auto; }
 .channel { color: var(--mint); font: 9px/1.25 var(--mono); letter-spacing: .15em; }
 .view-select { display: flex; gap: 8px; align-items: center; padding: 4px 7px 4px 4px; }
