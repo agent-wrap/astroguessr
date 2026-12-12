@@ -10,14 +10,14 @@ const cardSchema = Schema.Struct({ id: Schema.String, title: Schema.String, cred
 const model = Schema.Struct({
   phase: Schema.Literals(["LoadingBoards", "Choose", "LoadingImage", "Search", "Reveal", "BoardsError", "ImageError"]),
   boards: Schema.Array(cardSchema), boardId: Schema.String, request: Schema.Number, seed: Schema.String, index: Schema.Number,
-  pin: Schema.Option(pointSchema), view: Schema.Literals(["Clue", "Board"]), total: Schema.Number,
+  pin: Schema.Option(pointSchema), view: Schema.Literals(["Clue", "Board"]), expanded: Schema.Boolean, total: Schema.Number,
 })
 type Model = typeof model.Type
 const Motion = Schema.Literals(["zoomIn", "zoomOut", "fit", "center"])
 const M = UiSchema.TaggedEnum({
   Boards: { boards: Schema.Array(cardSchema) }, BoardsError: {}, LoadBoards: {},
   Choose: { id: Schema.String }, Image: { id: Schema.String, request: Schema.Number, ready: Schema.Boolean },
-  Swap: {}, Pin: { point: pointSchema }, Motion: { action: Motion }, Lock: {}, Next: {}, Replay: {}, Rechoose: {}, Home: {}, Closed: {}, Done: {},
+  Swap: {}, PreviewSize: {}, Pin: { point: pointSchema }, Motion: { action: Motion }, Lock: {}, Next: {}, Replay: {}, Rechoose: {}, Home: {}, Closed: {}, Done: {},
 })
 const E = UiSchema.TaggedEnum({ SkySelector: {} })
 const BoardFocus = Html.ref("mosaic-board", "canvas")
@@ -100,7 +100,7 @@ export const MosaicGame = Html.component({
 }).make({
   init: $ => $.set({
     phase: "LoadingBoards", boards: [], boardId: "", request: 0, seed: "", index: 0, pin: Option.none(),
-    view: "Clue", total: 0,
+    view: "Clue", expanded: false, total: 0,
   }).run(loadBoards.make()),
   update: {
     Done: $ => $.model,
@@ -111,7 +111,7 @@ export const MosaicGame = Html.component({
       const m = $.model
       if (!m.boards.some(board => board.id === id) || m.phase !== "Choose" && m.phase !== "ImageError") return m
       const request = m.request + 1
-      return $.evolve({ phase: "LoadingImage", boardId: id, seed: freshSeed(), request, index: 0, total: 0, pin: Option.none(), view: "Clue" })
+      return $.evolve({ phase: "LoadingImage", boardId: id, seed: freshSeed(), request, index: 0, total: 0, pin: Option.none(), view: "Clue", expanded: false })
         .run(loadImage.make({ id, request }))
     },
     Image: ($, { id, request, ready }) => {
@@ -126,6 +126,7 @@ export const MosaicGame = Html.component({
       if (m.view === "Clue") return $.evolve({ view: "Board" }).run(HtmlCommand.focus(BoardFocus, done))
       return $.evolve({ view: "Clue" }).run(HtmlCommand.focus(ClueFocus, done))
     },
+    PreviewSize: $ => $.evolve({ expanded: !$.model.expanded }),
     Pin: ($, { point }) => {
       const m = $.model
       if (m.phase !== "Search" || m.view !== "Board") return m
@@ -196,7 +197,7 @@ export const MosaicGame = Html.component({
         h.a.attrs({ href: entry.source, target: "_blank", rel: "noopener noreferrer" }).children("NASA source ↗")),
     )
     return h.main.class("eu-shell flight mosaic-flight").attrs({
-      "data-theme": "modern", "data-fui": "", "data-mosaic-phase": m.phase, "data-mosaic-view": m.view,
+      "data-theme": "modern", "data-fui": "", "data-mosaic-phase": m.phase, "data-mosaic-view": m.view, "data-expanded": String(m.expanded),
     }).children(
       !playing && h.section.class("mosaic-choose instrument").attr("aria-labelledby", "mosaic-title").children(
         h.span.class("channel").children("ROMAN MOSAIC / SOLO"),
@@ -233,6 +234,9 @@ export const MosaicGame = Html.component({
         type: "button", "aria-label": showingClue && "Show board" || "Show clue",
       }).on("click", M.Swap()).children(h.span.class("pip-corner").attr("aria-hidden", "true"),
         h.span.class("pip-legend").children(h.i.attr("aria-hidden", "true"), showingClue && "Board" || "Clue", h.b.attr("aria-hidden", "true").children("↗"))),
+      playing && h.button.class("eu-btn pip-size").attrs({
+        type: "button", "aria-label": m.expanded && "Collapse preview" || "Expand preview", "aria-pressed": m.expanded && "true" || "false",
+      }).on("click", M.PreviewSize()).children(m.expanded && "⊡" || "⛶"),
       playing && !showingClue && h.div.class("optic-tools instrument mosaic-tools").children(
         icon("−", "Zoom board out", "zoomOut"), icon("+", "Zoom board in", "zoomIn"),
         btn("Fit board", M.Motion({ action: "fit" })),

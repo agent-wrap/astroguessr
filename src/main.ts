@@ -46,6 +46,7 @@ const Model = Schema.Struct({
   guesses: Schema.Array(Guess),
   music: MusicState,
   mosaic: Schema.Boolean,
+  cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
 })
 type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
@@ -60,6 +61,7 @@ const M = UiSchema.TaggedEnum({
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
   OpenMosaic: {}, CloseMosaic: {},
+  ToggleCamera: {}, ResultDetails: {},
   Online: { panel: OnlinePanel }, ScoreMode: { difficulty: Difficulty },
   Nickname: { value: Schema.String }, RoomCode: { value: Schema.String }, Net: { action: OnlineAction }, LeaveRoom: {},
   RoomReceived: { epoch: Schema.Number, poll: Schema.Boolean, credentials: RoomCredentials, room: RoomState },
@@ -95,7 +97,8 @@ const newSeed = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), val
 const current = (m: Model) => m.rounds[m.index]
 const total = (m: Model) => number.format(m.room?.standings.find(player => player.id === m.room?.selfId)?.score
   ?? Object.values(m.results).reduce((n, r) => n + r.direction + r.distance, 0))
-const resetRound = { pin: Option.none<Point>(), range: initialRange, hint: 0, hintsOpen: false, science: false, started: 0, now: 0 }
+const resetRound = { pin: Option.none<Point>(), range: initialRange, hint: 0, hintsOpen: false, science: false,
+  cameraOpen: false, resultOpen: false, started: 0, now: 0 }
 const initialLayers = { stars: true, constellations: true, galaxies: false }
 const noLayers = { stars: false, constellations: false, galaxies: false }
 const events = new EventTarget()
@@ -472,6 +475,15 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       return $.evolve({ mosaic: true }).run(stopMotion.make())
     },
     CloseMosaic: $ => $.evolve({ mosaic: false }).run(HtmlCommand.focus(SelectFocus, done)),
+    ToggleCamera: $ => $.evolve({ cameraOpen: !$.model.cameraOpen, hintsOpen: false, layersOpen: false })
+      .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
+    ResultDetails: $ => {
+      const m = $.model
+      if (m.phase !== "Reveal") return m
+      const update = $.evolve({ resultOpen: !m.resultOpen, cameraOpen: false, science: false })
+      if (m.resultOpen && m.mode === "Guess") return update.run(steer.make({ action: "reveal" }))
+      return update
+    },
     Mode: ($, { mode }) => {
       if (!isFlight($.model) || mode === $.model.mode) return $.model
       const update = $.evolve({ mode, layersOpen: false })
@@ -558,7 +570,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         return $.evolve({ pending: "lock", onlineError: "" }).run(net.make({ ...requestArgs(m, "lock"), guess: knownGuess }))
       }
       const result = { ...score(round, guess.pin, guess.lightYears), guessLy: guess.lightYears }
-      return $.evolve({ phase: "Reveal", mode: "Guess", tour: 0, hintsOpen: false, layersOpen: false,
+      return $.evolve({ phase: "Reveal", mode: "Guess", tour: 0, hintsOpen: false, layersOpen: false, cameraOpen: false, resultOpen: false,
         results: { ...m.results, [round.id]: result }, guesses: [...m.guesses, knownGuess] })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(), HtmlCommand.focus(RevealFocus, done))
     },
@@ -676,7 +688,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         if (own) results[round.id] = { ...own, guessLy: own.guess.lightYears }
         const request = m.photoRequest + Number(newRound)
         const update = $.evolve({ ...incoming, results, pin: revealPin, phase: "Reveal", mode: "Guess", online: "Closed",
-          tour: 0, hintsOpen: false, layersOpen: false, photo: newRound && "Loading" || m.photo, photoRequest: request, photoAttempt: 0 })
+          tour: 0, hintsOpen: false, layersOpen: false, cameraOpen: false, resultOpen: false,
+          photo: newRound && "Loading" || m.photo, photoRequest: request, photoAttempt: 0 })
         const commands = [stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(RevealFocus, done), saveRoom.make({ credentials })]
         if (newRound) {
           commands.push(fitOptics.make({ fill: false }))
@@ -823,6 +836,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     if (m.room) next = "Ready for next round"
     if (m.room && m.index + 1 === m.rounds.length) next = "Ready for final report"
     if (roomReady(m)) next = "Waiting for other players"
+    const cameraOpen = m.cameraOpen || m.tour === 3
+    const cameraLabel = cameraOpen && "Hide sky camera" || "Show sky camera"
+    const detailLabel = m.resultOpen && "Hide details" || "Details"
     let surveyLabel = "Starting atlas"
     if (m.atlasError) surveyLabel = "Atlas unavailable"
     let pipSize = "Expand preview", pipGlyph = "⛶"
@@ -840,7 +856,8 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
     const skyGame = h.main.class("eu-shell flight").attrs({
       "data-theme": "modern", "data-fui": "", "data-mode": m.mode, "data-phase": m.phase,
       "data-expanded": yes(m.expanded), "data-photo": m.photo,
-      "data-pip-guide": yes(pipGuide), hidden: present(m.mosaic),
+      "data-pip-guide": yes(pipGuide), "data-camera-open": yes(cameraOpen),
+      "data-result-open": yes(m.resultOpen), hidden: present(m.mosaic),
     }).children(
       h.div.class("view optical").attr("data-primary", yes(observation)).children(
         h.div.ref(OpticFocus).class("optic-port").attrs({
@@ -913,6 +930,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       ),
       flight && h.div.class("utility").children(
         musicControl(h, m.music, true),
+        !observation && m.tour !== 3 && h.button.class("eu-btn utility-button camera-toggle").attrs({
+          type: "button", "aria-label": cameraLabel, "aria-expanded": yes(cameraOpen), "aria-controls": "sky-camera-controls",
+        }).on("click", M.ToggleCamera()).children("Camera"),
         guessing && !observation && h.button.class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.layersOpen), "aria-controls": "layer-drawer",
         }).on("click", M.ToggleLayers()).children("Layers"),
@@ -951,7 +971,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.div.children(h.span.children(frameB), h.output.attr("id", "coord-b")),
         h.div.class("coordinate-region").children(h.span.children("IAU"), h.output.attr("id", "coord-region")),
       ),
-      flight && h.div.class("pilot instrument").attrs({ hidden: present(observation), role: "group", "aria-label": "Atlas camera controls" }).children(
+      flight && h.div.class("pilot instrument").attrs({
+        id: "sky-camera-controls", hidden: present(observation), role: "group", "aria-label": "Atlas camera controls",
+      }).children(
         h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true")),
         h.div.class("pilot-group").children(
           h.div.class("pilot-label").children(h.span.children("ROLL"), h.small.class("gesture-cue").children("Shift + drag"), h.output.attrs({ id: "roll-reading", "aria-label": "Camera roll" })),
@@ -1059,7 +1081,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
       ),
       guessing && !observation && h.section.class("lock-console instrument").attr("aria-labelledby", "lock-title").children(
         h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates"), h.span.children(`0${Number(pinSet) + Number(rangeSet)} / 02`)),
-        h.div.class("lock-stage").children(
+        h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Pin and range controls" }).children(h.div.class("lock-stage").children(
           h.span.class("stage-id").children("01"),
           h.div.class("stage-content").children(
             h.div.class("stage-head").children(h.strong.children("Sky pin"), badge(pinSet && "Pinned" || "Not pinned", pinSet)),
@@ -1101,22 +1123,24 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
             h.details.class("range-help").children(h.summary.children("Scale & examples"),
               h.p.class("instrument").children("The slider multiplies distance as you move right. Each equal step is a bigger jump in light-years. ",
                 "Proxima Centauri is about 4.25 light-years away; the center of our galaxy is about 26,700, and Andromeda is about 2.54 million.")),
-            tip(4),
           ),
-        ),
+        )),
         h.div.class("lock-commit").children(h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
           h.button.ref(LockFocus).class("eu-btn commit").attrs({
             type: "button", "data-variant": "primary", "aria-disabled": yes(!canLock), "aria-describedby": "lock-status",
           }).on("click", M.Submit()).children(waiting && "Guess locked" || "Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
-          tip(5),
         ),
+        tip(4), tip(5),
       ),
       reveal && round && (result || m.room) && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
-        h.div.class("result-copy").children(
+        h.div.class("result-header").children(
           h.span.class("channel").children("TARGET VERIFIED"),
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
+          comparison && h.p.class("result-points").children(`Points: ${comparison.points}`),
+          !result && h.p.class("result-breakdown").children("No guess was recorded for you this round."),
+        ),
+        h.div.class("result-copy").attrs({ id: "round-result-details", tabindex: "0", role: "region", "aria-label": "Result details" }).children(
           comparison && h.div.class("result-comparison").children(
-            h.p.class("result-points").children(`Points: ${comparison.points}`),
             h.div.class("sighting-grid").children(sighting("Your pin", comparison.guess), sighting("Target", comparison.target)),
             h.p.class("result-misses").children(h.strong.children("Angular miss: "), comparison.angularMiss),
             h.p.class("result-misses").children(h.strong.children("Range miss: "),
@@ -1126,15 +1150,19 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
               renderRangeDiagram(h, comparison), h.p.children(comparison.rangeFactor, ". ", comparison.rangeExplanation)),
           ),
           result?.within && h.span.class("within").children("Inside the footprint"),
-          !result && h.p.class("result-breakdown").children("No guess was recorded for you this round."),
           m.room && standings(m.room),
           !observation && h.div.class("comparison-controls").attr("aria-label", "Comparison viewpoints").children(
             button("Pair", M.Camera({ action: "reveal" }), "pair-action"),
             result && button("◇ Your Pin", M.Camera({ action: "guess" }), "pin-action"),
             button("⊙ Target", M.Camera({ action: "target" }), "target-action"),
           ),
+          result && button("Science & credits", M.Science(), "science-action-mobile"),
         ),
-        h.div.class("result-actions").children(result && button("Science & credits", M.Science(), "science-action"),
+        h.div.class("result-actions").children(
+          h.button.class("eu-btn result-toggle").attrs({
+            type: "button", "aria-controls": "round-result-details", "aria-expanded": yes(m.resultOpen),
+          }).on("click", M.ResultDetails()).children(detailLabel),
+          result && button("Science & credits", M.Science(), "science-action"),
           h.button.class("eu-btn next-action").attrs({ type: "button", "data-variant": "primary", disabled: present(roomReady(m) || m.pending === "advance") })
             .on("click", M.Next()).children(next)),
       ),

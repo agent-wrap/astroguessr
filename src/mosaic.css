@@ -61,6 +61,13 @@
   padding: 8px 10px 10px;
 }
 .mosaic-tools { top: calc(var(--top) + 56px); left: auto; right: var(--gutter); bottom: auto; }
+.mosaic-flight[data-fui] .pip-size {
+  right: var(--gutter);
+  bottom: calc(var(--bottom) + var(--pip-height) + 4px);
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
+}
 .mosaic-meta, .mosaic-pin, .mosaic-panel-actions, .mosaic-legend { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; }
 .mosaic-meta, .mosaic-pin { justify-content: space-between; font: 10px var(--mono); color: var(--dim); }
 .mosaic-console h2 { margin: 3px 0; font-size: clamp(15px, 3vw, 22px); line-height: 1.16; letter-spacing: -.03em; }
@@ -81,4 +88,8 @@
   .mosaic-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .mosaic-flight[data-fui][data-fui] .mosaic-nav .eu-btn { padding-inline: 5px; font-size: 9px; }
   .mosaic-console { padding: 7px 8px 8px; }
+}
+@media (max-width: 550px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .mosaic-flight[data-fui][data-fui] :is(.mosaic-panel-actions, .mosaic-nav, .mosaic-pin) .eu-btn { min-height: 40px; }
+  .mosaic-flight .mosaic-tools { top: calc(var(--top) + 54px); }
 }

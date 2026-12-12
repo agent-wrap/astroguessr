@@ -483,8 +483,10 @@ kbd {
   overflow: auto;
 }
 .flight[data-mode="Observation"][data-phase="Reveal"] .result-console::before { top: 0; left: 0; }
-.result-copy { padding: 10px var(--result-inset) 8px; overflow: auto; }
-.result-copy h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
+.result-header { padding: 10px var(--result-inset) 6px; flex: none; }
+.result-copy { padding: 2px var(--result-inset) 8px; overflow: auto; overscroll-behavior: contain; }
+.result-copy:focus-visible { outline-offset: -2px; }
+.result-header h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
 .result-comparison { display: grid; gap: 5px; }
 .sighting-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .sighting { border: 1px solid var(--edge); padding: 6px 8px; min-width: 0; }
@@ -504,6 +506,7 @@ kbd {
 .result-actions, .comparison-controls { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .comparison-controls { margin-top: 7px; }
 .result-actions { flex: none; padding: 8px var(--result-inset) 10px; border-top: 1px solid var(--edge); }
+.camera-toggle, .result-toggle, .science-action-mobile { display: none !important; }
 .flight[data-fui] :is(.result-actions, .comparison-controls) .eu-btn {
   min-height: 32px;
   min-width: 0;
@@ -690,7 +693,6 @@ kbd {
   }
   .flight[data-phase="Reveal"] .pilot-head { display: none; }
   .flight[data-phase="Reveal"] .pilot-group + .pilot-group { border-left: 1px solid var(--edge); }
-  .flight[data-mode="Guess"][data-phase="Reveal"] .result-console { max-height: min(56dvh, calc(100% - var(--top) - var(--bottom) - 210px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }
@@ -879,4 +881,62 @@ kbd {
 }
 @media (hover: none), (pointer: coarse) {
   .gesture-cue { visibility: hidden; }
+}
+
+@media (max-width: 550px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight {
+    --gutter: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --top: max(7px, env(safe-area-inset-top));
+    --bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .flight[data-fui] .eu-btn.camera-toggle,
+  .flight[data-fui] .eu-btn.result-toggle,
+  .flight[data-fui] .eu-btn.science-action-mobile { display: inline-flex !important; }
+  .flight[data-fui][data-fui] .utility { gap: 3px; }
+  .flight[data-fui][data-fui] .utility-button { min-height: 40px; padding-inline: 5px; font-size: 9px; letter-spacing: .02em; }
+  .flight[data-mode="Guess"][data-camera-open="false"] .pilot { display: none; }
+  .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 139px); z-index: 8; }
+  .flight[data-mode="Guess"] .coordinate-ribbon { top: calc(var(--top) + 98px); }
+  .flight[data-fui][data-fui] .pilot .eu-btn { min-height: 36px; }
+
+  .flight[data-fui][data-fui] .optic-tools .eu-btn { min-height: 42px; min-width: 39px; padding-inline: 4px; }
+  .flight[data-fui][data-fui] .optic-tools .fit-control { min-width: 39px; font-size: 10px; }
+  .flight[data-fui] .pip-size { min-width: 36px; min-height: 36px; }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console { width: min(305px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px)); }
+  .lock-console {
+    display: flex;
+    flex-direction: column;
+    max-height: min(53dvh, calc(100% - var(--top) - var(--bottom) - 150px));
+  }
+  .lock-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .lock-heading, .lock-commit { flex: none; }
+  .lock-heading { padding: 6px 7px; gap: 4px; }
+  .lock-heading h1 { font-size: 15px; }
+  .lock-console .pin-entry { display: flex; flex-wrap: wrap; }
+  .lock-console .pin-entry > div { flex: 1 1 64px; }
+  .lock-console .stage-id { display: none; }
+  .lock-stage { padding-block: 5px; }
+  .range-help p { position: static; padding: 6px; width: 100%; }
+  .range-help summary { min-height: 28px; display: list-item; align-content: center; }
+  .landmark-picker select { min-height: 29px; }
+  .lock-commit > span { line-height: 1.2; }
+  .flight[data-fui] .lock-commit .commit { min-height: 44px; }
+  .flight[data-fui] .eu-btn:is(.range-set, .pin-command) { min-height: 38px; }
+
+  .result-header { padding: 7px var(--result-inset); }
+  .result-header h1 { font-size: clamp(17px, 4.4vw, 23px); line-height: 1.08; margin: 3px 0 4px; }
+  .flight[data-result-open="false"] .result-copy { display: none; }
+  .flight[data-result-open="true"] .result-copy { padding-top: 7px; border-top: 1px solid var(--edge); }
+  .flight[data-result-open="true"] .result-console { max-height: min(66dvh, calc(100% - var(--top) - var(--bottom) - 68px)); }
+  .flight[data-fui] .result-actions .science-action { display: none; }
+  .result-actions { padding-block: 4px; }
+  .flight[data-fui][data-fui] .result-actions .eu-btn { min-height: 44px; font-size: 10px; }
+  .flight[data-fui] .science-action-mobile { margin-top: 7px; min-height: 38px; padding-inline: 6px; }
+}
+
+@media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 135px); grid-template-columns: max-content; }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console { width: min(255px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px)); }
+  .lock-console { max-height: min(70dvh, calc(100% - var(--top) - var(--bottom) - 62px)); }
+  .flight[data-result-open="true"] .result-console { max-height: calc(100% - var(--top) - var(--bottom) - 62px); }
 }

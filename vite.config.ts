@@ -1,14 +1,19 @@
 import { defineConfig } from "vite"
 import { gzipSync } from "node:zlib"
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: "/astraguessr/",
+  optimizeDeps: { exclude: ["aladin-lite"] },
   plugins: [{
     name: "aladin-streaming-wasm",
-    apply: "build",
     enforce: "pre",
     transform(code, id) {
-      if (!id.endsWith("/aladin-lite/dist/aladin.js")) return
+      if (!id.split("?")[0]?.endsWith("/aladin-lite/dist/aladin.js")) return
+      // Aladin 3.9.5 starts a long-press timer even with its menu disabled and uninitialized.
+      const startMenu = 'c=setTimeout(()=>{M(b),E.dragging=!1},h),J=Date.now()'
+      if (!code.includes(startMenu)) this.error("The pinned Aladin touch menu handler has changed.")
+      code = code.replace(startMenu, `E.aladin.options.showContextMenu&&(${startMenu.split(",J=")[0]}),J=Date.now()`)
+      if (command !== "build") return { code, map: null }
       const embedded = /new URL\("data:application\/wasm;base64,([A-Za-z0-9+/=]+)",self\.location\)/.exec(code)
       if (!embedded?.[1]) this.error("The pinned Aladin build no longer contains the expected WASM initializer.")
       // Serve portable compressed bytes even when the static host does not compress WASM.
@@ -28,4 +33,4 @@ export default defineConfig({
       return { code: code.replace(embedded[0], response), map: null }
     },
   }],
-})
+}))
