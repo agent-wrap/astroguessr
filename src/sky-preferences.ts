@@ -22,6 +22,11 @@ export function defaultSurvey(id: Survey): Layer {
   return { id, enabled: false, opacity: id === "dss2" && 1 || 0.55 }
 }
 
+export function completeSurveyOrder(layers: readonly Layer[]): readonly Layer[] {
+  const missing = SurveyId.literals.filter(id => !layers.some(layer => layer.id === id))
+  return [...layers, ...missing.reverse().map(defaultSurvey)]
+}
+
 export function editSurvey(layers: readonly Layer[], id: Survey, change: (layer: Layer) => Layer): readonly Layer[] {
   if (!layers.some(layer => layer.id === id)) return [...layers, change(defaultSurvey(id))]
   return layers.map(layer => {

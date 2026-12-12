@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { activeSurveys, decodePreferences, defaults, editSurvey, moveSurvey, storagePreferences,
+import { activeSurveys, completeSurveyOrder, decodePreferences, defaults, editSurvey, moveSurvey, storagePreferences,
   type SurveyLayer } from "../src/sky-preferences.js"
 
 const stack: readonly typeof SurveyLayer.Type[] = [
@@ -8,6 +8,17 @@ const stack: readonly typeof SurveyLayer.Type[] = [
   { id: "2mass", enabled: false, opacity: 0.7 },
   { id: "fermi", enabled: true, opacity: 0.3 },
 ]
+
+await test("legacy partial stacks complete once and keep row order across zero and enabled states", () => {
+  const surveyRows = completeSurveyOrder(stack)
+  assert.equal(new Set(surveyRows.map(row => row.id)).size, 10)
+  assert.deepEqual(surveyRows.slice(0, stack.length), stack)
+  const zero = editSurvey(surveyRows, "panstarrs", row => ({ ...row, opacity: 0 }))
+  const enabled = editSurvey(zero, "panstarrs", row => ({ ...row, enabled: true }))
+  assert.deepEqual(completeSurveyOrder(enabled).map(row => row.id), surveyRows.map(row => row.id))
+  assert.deepEqual(activeSurveys(enabled, null).find(row => row.id === "panstarrs"), { id: "panstarrs", opacity: 0, enabled: true })
+  assert.deepEqual(decodePreferences(JSON.stringify({ ...defaults, surveys: enabled })).surveys, enabled)
+})
 
 await test("an off survey remembers opacity without joining the stack, then enables in one edit", () => {
   const edited = editSurvey(defaults.surveys, "chandra", layer => ({ ...layer, opacity: 0.37 }))

@@ -24,7 +24,7 @@ import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
 import { DifficultySchema as Difficulty, difficultyLabels } from "./sky-difficulty.js"
 import { skyProjections } from "./sky-geometry.js"
 import { type mountSkyLabels } from "./sky-labels.js"
-import { activeSurveys, bindSurveyReorder, decodePreferences, defaults, defaultSurvey, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
+import { activeSurveys, bindSurveyReorder, completeSurveyOrder, decodePreferences, defaults, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
   moveSurvey, noCatalogLayers, Opacity, OverlayPreferences, projectionCopy, ProjectionId, SkyLayers, storagePreferences,
   SurveyId, surveySettingsKey } from "./sky-preferences.js"
 import { SurveyReader } from "./survey.js"
@@ -69,6 +69,7 @@ const Model = Schema.Struct({
   difficulty: Difficulty, seed: Schema.String,
   overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, backdropStatus: BackdropStatus,
+  surveyDetails: Schema.NullOr(SurveyId),
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
@@ -83,6 +84,7 @@ const M = UiSchema.TaggedEnum({
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) }, DismissInspector: {}, ChooseProjection: { id: ProjectionId },
   ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
+  ToggleSurveyDetails: { id: SurveyId },
   CompareSurveys: {}, MoveSurvey: { id: SurveyId, index: Schema.Int }, ResetOverlays: {}, ResetSurveys: {},
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
   ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
@@ -151,7 +153,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
   attemptId: "", journalThumb: null,
-  missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 }
+  missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
@@ -713,13 +715,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     Expand: $ => $.evolve({ expanded: !$.model.expanded }).run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
     ToggleInspector: ($, { inspector }) => $.evolve({
-      inspector: $.model.inspector !== inspector && inspector || null, cameraOpen: false, hintsOpen: false,
+      inspector: $.model.inspector !== inspector && inspector || null, cameraOpen: false, hintsOpen: false, surveyDetails: null,
     })
       .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
     DismissInspector: $ => {
       const m = $.model
       if (!m.inspector) return m
-      return $.evolve({ inspector: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+      return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
     },
     ChooseProjection: ($, { id }) => {
       const m = $.model
@@ -728,10 +730,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     ToggleSurvey: ($, { id }) => {
       const m = $.model
-      const surveys = editSurvey(m.overlays.surveys, id, layer => ({ ...layer, enabled: !layer.enabled }))
+      const surveys = editSurvey(completeSurveyOrder(m.overlays.surveys), id, layer => ({ ...layer, enabled: !layer.enabled }))
       const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays, soloSurvey: null }).run(setOverlays.make({ preferences: overlays, solo: null }))
     },
+    ToggleSurveyDetails: ($, { id }) => $.evolve({ surveyDetails: $.model.surveyDetails !== id && id || null }),
     RetrySurvey: ($, { id }) => {
       const m = $.model
       if (m.imageryStatuses[id] !== "unavailable" && !(id === "dss2" && m.backdropStatus === "unavailable")) return m
@@ -745,14 +748,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     CompareSurveys: $ => $.evolve({ soloSurvey: null }).run(setOverlays.make({ preferences: $.model.overlays, solo: null })),
     MoveSurvey: ($, { id, index }) => {
       const m = $.model
-      const surveys = moveSurvey(m.overlays.surveys, id, index)
-      if (surveys === m.overlays.surveys) return m
+      const current = completeSurveyOrder(m.overlays.surveys)
+      const surveys = moveSurvey(current, id, index)
+      if (surveys === current) return m
       const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays }).run(setOverlays.make({ preferences: overlays, solo: m.soloSurvey }))
     },
     SurveyOpacity: ($, { id, value }) => {
       const m = $.model
-      const surveys = editSurvey(m.overlays.surveys, id, layer => ({ ...layer, opacity: value }))
+      const surveys = editSurvey(completeSurveyOrder(m.overlays.surveys), id, layer => ({ ...layer, opacity: value }))
       const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays }).run(setOverlays.make({ preferences: overlays, solo: m.soloSurvey }))
     },
@@ -784,7 +788,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const m = $.model
       if (m.tour !== 0) return $.evolve({ tour: 0, inspector: null })
         .run(saveTour.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(GuideFocus, done))
-      if (m.inspector) return $.evolve({ inspector: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+      if (m.inspector) return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
       return m
     },
     Pin: ($, { point }) => {
@@ -1002,13 +1006,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.output.children(`${percentage}%`),
       )
     }
-    const enabledSurveys = m.overlays.surveys.filter(layer => layer.enabled).reverse()
-    const surveyRows = [...enabledSurveys, ...skySurveys.flatMap(({ id }) => {
-      const layer = m.overlays.surveys.find(candidate => candidate.id === id) ?? defaultSurvey(id)
-      if (layer.enabled) return []
-      return [layer]
-    })]
-    const surveyIndex = (id: typeof SurveyId.Type) => m.overlays.surveys.findIndex(layer => layer.id === id)
+    const surveyOrder = completeSurveyOrder(m.overlays.surveys)
+    const surveyRows = [...surveyOrder].reverse()
+    const enabledSurveys = surveyRows.filter(layer => layer.enabled)
+    const surveyIndex = (id: typeof SurveyId.Type) => surveyOrder.findIndex(layer => layer.id === id)
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
     const identity = () => h.img.class("identity-lockup").attrs({
@@ -1204,39 +1205,54 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           ),
           enabledSurveys.length > lightStackLimit && h.p.class("stack-caution")
             .children("Large stacks use more graphics memory. On reload, only DSS2 will be on; your order and opacity are kept."),
-          h.div.class("inspector-heading").children(h.span.class("channel").children("IMAGERY LAYERS"), h.small.children("Enabled layers first · top is drawn last")),
-          h.ol.class("survey-stack").attr("aria-label", "Surveys, enabled layers first").children(
-            ...surveyRows.map((layer, rank) => {
+          h.div.class("inspector-heading").children(h.span.class("channel").children("IMAGERY LAYERS"), h.small.children("Top is drawn last")),
+          h.ol.class("survey-stack").attr("aria-label", "Survey stack").children(
+            ...surveyRows.map(layer => {
               const meta = skySurveys.find(item => item.id === layer.id)
               if (!meta) return null
               const active = m.soloSurvey === layer.id || !m.soloSurvey && layer.enabled
               const status = active && (m.imageryStatuses[layer.id] ?? "loading") || "off"
+              const rank = enabledSurveys.findIndex(item => item.id === layer.id)
               const above = enabledSurveys[rank - 1], below = enabledSurveys[rank + 1]
+              const expanded = m.surveyDetails === layer.id, detailsId = `survey-details-${layer.id}`
               return h.li.class("survey-row").key(layer.id).attrs({
                 "data-survey-row": layer.id, "data-survey-index": layer.enabled && String(surveyIndex(layer.id)) || undefined,
                 "data-status": status, "data-enabled": yes(layer.enabled),
               }).children(
                 h.div.class("survey-row-main").children(
-                  h.label.class("survey-name").children(
-                    h.input.attrs({ type: "checkbox", "aria-label": `Show ${meta.label}` })
-                      .checked(layer.enabled).on("change", M.ToggleSurvey({ id: layer.id })),
-                    h.strong.children(meta.label),
+                  h.button.class("eu-toggle layer-toggle survey-toggle").attrs({
+                    type: "button", "aria-pressed": yes(layer.enabled), "aria-describedby": `survey-status-${layer.id}`,
+                    "aria-label": `Show ${meta.label}`,
+                  }).on("click", M.ToggleSurvey({ id: layer.id })).children(
+                    h.i.attr("aria-hidden", "true"), h.strong.children(meta.label),
+                    h.span.attr("aria-hidden", "true").children(layer.enabled && "On" || "Off"),
                   ),
-                  h.small.class("survey-status").attr("role", "status").children(
-                    status === "off" && (layer.enabled && "Hidden by Solo" || "Off") || status !== "off" && imageryCopy[status]),
+                  h.button.class("eu-btn survey-expand").attrs({ type: "button", "aria-controls": detailsId,
+                    "aria-expanded": yes(expanded), "aria-label": `${meta.label} details`,
+                  }).on("click", M.ToggleSurveyDetails({ id: layer.id })).children(expanded && "−" || "+"),
                 ),
-                h.p.class("survey-meta").children(meta.band, " · ", meta.coverage, " · ",
-                  h.a.attrs({ href: meta.creditUrl, target: "_blank", rel: "noreferrer", "aria-label": `${meta.label} credit: ${meta.credit}` }).children("Credit ↗")),
-                opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
-                layer.enabled && h.div.class("survey-row-controls").children(
+                h.div.class("survey-blend").children(
+                  opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
+                  h.small.class("survey-status").attrs({ id: `survey-status-${layer.id}`, role: "status" }).children(
+                    status === "off" && (layer.enabled && "Hidden by Solo" || "Off")
+                      || status === "ready" && layer.opacity === 0 && "Transparent"
+                      || status !== "off" && imageryCopy[status]),
+                ),
+                h.div.class("survey-details").attrs({ id: detailsId, hidden: present(!expanded) }).children(
+                  h.p.class("survey-meta").children(meta.band, " · ", meta.coverage, " · ",
+                    h.a.attrs({ href: meta.creditUrl, target: "_blank", rel: "noreferrer", "aria-label": `${meta.label} credit: ${meta.credit}` }).children("Credit ↗")),
+                  h.div.class("survey-row-controls").children(
+                  layer.enabled && h.span.children(
                   h.span.class("survey-grip").attrs({ "aria-hidden": "true", "data-survey-grip": layer.id, title: "Drag to reorder" }).children("⠿"),
                   tool("↑", `Move ${meta.label} up`, M.MoveSurvey({ id: layer.id, index: above && surveyIndex(above.id) || 0 }))
                     .attr("disabled", present(!above)),
                   tool("↓", `Move ${meta.label} down`, M.MoveSurvey({ id: layer.id, index: below && surveyIndex(below.id) || 0 }))
                     .attr("disabled", present(!below)),
+                  ),
                   h.button.class("eu-btn survey-solo").attrs({ type: "button", "aria-pressed": yes(m.soloSurvey === layer.id), "aria-label": `Solo ${meta.label}` })
                     .on("click", M.SoloSurvey({ id: layer.id })).children("Solo"),
                   status === "unavailable" && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
+                  ),
                 ),
               )
             }),
