@@ -3,9 +3,10 @@ import { test } from "node:test"
 import { readFileSync } from "node:fs"
 import { separation } from "../src/astro.js"
 import { decodeCatalog, type Point } from "../src/catalog.js"
-import { capFov, searchCap } from "../src/sky-difficulty.js"
+import { capFov, difficultyLabels, searchCap, type Difficulty } from "../src/sky-difficulty.js"
 import { greatCircle } from "../src/sky-geometry.js"
 import { cameraMotion } from "../src/sky-motion.js"
+import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 
 await test("caps vary across flight seeds, rounds and difficulties; poles and wrap preserve a spherical margin", () => {
   const bearings = new Set<number>()
@@ -80,6 +81,52 @@ await test("catalog footprints and their edges fit exposure-scaled caps with sph
     assert.ok(larger && smaller)
     assert.ok(larger.easy > smaller.easy && larger.medium > smaller.medium && larger.hard > smaller.hard)
   }
+})
+
+await test("the new Easy is smaller, off center and initially closer on every catalog exposure", () => {
+  const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
+  const rounds = mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), decodeCatalog(read("../public/rounds.json")))
+  assert.equal(rounds.length, 19)
+  assert.equal(searchCap({ difficulty: "Guided", seed: "empty" }, "target", [0, 0])?.radius, 0.55)
+  for (const target of rounds) {
+    const centers = new Set<string>()
+    for (let n = 0; n < 32; n++) {
+      const seed = `easy-flight-${n}`
+      const easy = searchCap({ difficulty: "Guided", seed }, target.id, target.center, target.footprint)
+      const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
+      assert.ok(easy && medium)
+      assert.ok(easy.radius <= medium.radius * 0.55)
+      centers.add(easy.center.join(","))
+      const offset = separation(easy.center, target.center)
+      assert.ok(offset >= easy.radius * 0.2 - 1e-9)
+      for (let i = 0; i < target.footprint.length; i++) {
+        const a = target.footprint[i], b = target.footprint[(i + 1) % target.footprint.length]
+        assert.ok(a && b)
+        const edge = greatCircle(a, b)
+        for (const t of [0, 0.25, 0.5, 0.75, 1]) assert.ok(separation(easy.center, edge.at(t)) <= easy.radius * 0.9 + 1e-9)
+      }
+      for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
+        assert.ok(width && height)
+        assert.ok(capFov(easy.radius, width, height) < capFov(medium.radius, width, height))
+      }
+    }
+    assert.equal(centers.size, 32)
+  }
+})
+
+await test("renamed levels reproduce pre-change seeded challenge geometry", () => {
+  const expected: readonly (readonly [Difficulty, string, Point, number])[] = [
+    ["Easy", "Medium", [3.086858482935554, 68.74558994477307], 4.794808091230202],
+    ["Medium", "Hard", [23.14296567965465, 63.71705913122651], 18.140914159652855],
+    ["Hard", "Hardcore", [353.5443566582807, 42.84952139726884], 48.589616182460404],
+  ]
+  for (const [id, label, center, radius] of expected) {
+    assert.equal(difficultyLabels[id], label)
+    const cap = searchCap({ difficulty: id, seed: "legacy-replay" }, "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]])
+    assert.ok(cap && separation(cap.center, center) < 1e-9 && Math.abs(cap.radius - radius) < 1e-9)
+  }
+  assert.equal(difficultyLabels.Hardcore, "Singularity")
+  assert.equal(searchCap({ difficulty: "Hardcore", seed: "legacy-replay" }, "wrap", [359.8, 67.1]), undefined)
 })
 
 await test("tapping and repeats produce only one fine step; another source can stop independently", () => {

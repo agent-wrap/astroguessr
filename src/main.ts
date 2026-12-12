@@ -14,7 +14,7 @@ import { bindMotionControls } from "./motion-controls.js"
 import { bindMusic, musicControl, MusicState } from "./music.js"
 import { drawOpticBackdrop, imageOpticalSource, mountOptics, opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
-import { difficulties } from "./sky-difficulty.js"
+import { DifficultySchema as Difficulty, difficultyLabels } from "./sky-difficulty.js"
 import { skyProjections } from "./sky-geometry.js"
 import { type mountSkyLabels } from "./sky-labels.js"
 import { activeSurveys, bindSurveyReorder, decodePreferences, defaults, defaultSurvey, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
@@ -28,7 +28,6 @@ import "./style.css"
 const Mode = Schema.Literals(["Observation", "Guess"])
 const Inspector = Schema.NullOr(Schema.Literals(["surveys", "overlays", "projection"]))
 const BackdropStatus = Schema.Literals(["off", "loading", "ready", "unavailable"]) satisfies Schema.Codec<SkyImageryBackdropStatus>
-const Difficulty = Schema.Literals(difficulties)
 const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) satisfies Schema.Codec<SkyDetailStatus>
 const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
@@ -82,8 +81,9 @@ type Message = typeof M.Type
 const BASE = import.meta.env.BASE_URL
 const tourKey = "astra-tour-pip"
 const sourcesKey = "astra-sources-v1"
-const difficultyKey = "astra-difficulty-v1"
-const defaultDifficulty = "Easy"
+const difficultyKey = "astra-difficulty-v2"
+const legacyDifficultyKey = "astra-difficulty-v1"
+const defaultDifficulty = "Guided"
 const number = new Intl.NumberFormat("en-US")
 const distanceNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 })
 function lightYears(ly: number) {
@@ -220,10 +220,15 @@ function savedSources(available: typeof TelescopeSources.Type) {
 }
 function savedDifficulty() {
   try {
-    return Schema.decodeUnknownSync(Difficulty)(localStorage.getItem(difficultyKey))
+    const decode = Schema.decodeUnknownOption(Difficulty)
+    const saved = decode(localStorage.getItem(difficultyKey))
+    if (Option.isSome(saved)) return saved.value
+    const legacy = decode(localStorage.getItem(legacyDifficultyKey))
+    if (Option.isSome(legacy) && legacy.value !== "Easy") return legacy.value
   } catch {
-    return defaultDifficulty
+    // Play does not depend on remembering the selection.
   }
+  return defaultDifficulty
 }
 const saveDifficulty = Command.make("SaveDifficulty", { args: { difficulty: Difficulty } },
   ({ difficulty }) => Effect.sync(() => {
@@ -512,6 +517,7 @@ const visibleLayers = (m: Model) => {
   return noLayers
 }
 const difficultyCopy = {
+  Guided: "Small search guide",
   Easy: "Tight search guide",
   Medium: "Wider search guide",
   Hard: "Broad search guide",
@@ -1054,7 +1060,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           h.kbd.attr("title", "Swap view").children("V"),
         ),
         h.div.class("flight-data instrument").children(
-          h.span.class("flight-stat difficulty-stat").children(h.span.children("DIFF"), h.strong.children(m.difficulty)),
+          h.span.class("flight-stat difficulty-stat").children(h.span.children("DIFF"), h.strong.children(difficultyLabels[m.difficulty])),
           h.span.class("flight-stat").children(h.span.children("SCORE"), h.strong.children(total(m))),
           round && h.span.class("flight-stat compact-observation").children(
             h.span.attr("aria-label", "Observation").children("OBS"), h.strong.children(zero(m.index + 1)),
@@ -1259,9 +1265,9 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
           h.div.class("launch-options").attrs({ role: "group", "aria-label": "Search difficulty" }).children(
             h.span.class("channel").children("DIFFICULTY"),
             ...Difficulty.literals.map(difficulty => h.button.class("eu-toggle launch-option").attrs({
-              type: "button", "aria-pressed": yes(m.difficulty === difficulty), "data-difficulty": difficulty,
+              type: "button", "aria-pressed": yes(m.difficulty === difficulty), "data-difficulty": difficultyLabels[difficulty],
             }).on("click", M.Difficulty({ difficulty })).children(
-              h.i.attr("aria-hidden", "true"), h.strong.children(difficulty), h.span.children(difficultyCopy[difficulty]),
+              h.i.attr("aria-hidden", "true"), h.strong.children(difficultyLabels[difficulty]), h.span.children(difficultyCopy[difficulty]),
             )),
           ),
           h.div.class("launch-sources").attrs({ role: "group", "aria-labelledby": "sources-title" }).children(
@@ -1394,7 +1400,7 @@ const Game = Html.component({ name: "AstraGuessr", model: Model, message: M }).m
         h.p.children(h.a.attrs({ href: round.source, target: "_blank", rel: "noreferrer" }).children("Image source"), ` · ${round.credit} · ${round.license}`),
       ),
       m.phase === "Summary" && h.section.class("flight-report instrument").children(
-        h.span.class("channel").children(`FLIGHT REPORT / ${m.difficulty.toUpperCase()}`),
+        h.span.class("channel").children(`FLIGHT REPORT / ${difficultyLabels[m.difficulty].toUpperCase()}`),
         h.h1.ref(SummaryFocus).attr("tabindex", "-1").children("Flight complete"),
         h.p.children(sourceNames),
         h.div.class("report-score").children(total(m), h.span.children(" total pts")),

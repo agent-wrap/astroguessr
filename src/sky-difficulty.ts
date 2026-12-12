@@ -1,8 +1,14 @@
+import { Schema } from "effect"
 import { separation, wrap, vector, type Vector } from "./astro.js"
 import type { Point } from "./catalog.js"
 
-export const difficulties: readonly ["Easy", "Medium", "Hard", "Hardcore"] = ["Easy", "Medium", "Hard", "Hardcore"]
-export type Difficulty = (typeof difficulties)[number]
+// These IDs enter the guide seed and saved results; changing a label must not change a challenge.
+export const difficulties: readonly ["Guided", "Easy", "Medium", "Hard", "Hardcore"] = ["Guided", "Easy", "Medium", "Hard", "Hardcore"]
+export const DifficultySchema = Schema.Literals(difficulties)
+export type Difficulty = typeof DifficultySchema.Type
+export const difficultyLabels = {
+  Guided: "Easy", Easy: "Medium", Medium: "Hard", Hard: "Hardcore", Hardcore: "Singularity",
+}
 export interface SkyDifficulty {
   readonly difficulty: Difficulty
   readonly seed: string
@@ -36,6 +42,7 @@ function seeded(material: string) {
 }
 
 const radiusPolicy = {
+  Guided: { floor: 0.55, growth: 1.05, room: 1.9 },
   Easy: { floor: 3, growth: 4, room: 3.6 },
   Medium: { floor: 15, growth: 7, room: 4.2 },
   Hard: { floor: 45, growth: 8, room: 5 },

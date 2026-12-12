@@ -944,9 +944,10 @@ kbd {
 .flight[data-fui] .launch-option[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); background: #132421e8; }
 .launch-option span { color: var(--dim); }
 .launch-option i { width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 50%; }
-.launch-option[data-difficulty="Medium"] i { width: 14px; height: 14px; }
-.launch-option[data-difficulty="Hard"] i { width: 18px; height: 18px; }
-.launch-option[data-difficulty="Hardcore"] i { width: 20px; height: 20px; border-style: dashed; }
+.launch-option[data-difficulty="Medium"] i { width: 12px; height: 12px; }
+.launch-option[data-difficulty="Hard"] i { width: 15px; height: 15px; }
+.launch-option[data-difficulty="Hardcore"] i { width: 18px; height: 18px; }
+.launch-option[data-difficulty="Singularity"] i { width: 20px; height: 20px; border-style: dashed; }
 .launch-option strong { white-space: nowrap; }
 .launch-play { margin-top: 12px; }
 .launch-sources { margin-top: 12px; container-type: inline-size; }

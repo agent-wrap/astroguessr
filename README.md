@@ -23,10 +23,11 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
 
 ## Controls
 
-- Choose **Easy**, **Medium**, **Hard**, or **Hardcore**, select one or more
+- Choose **Easy**, **Medium**, **Hard**, **Hardcore**, or **Singularity**, select one or more
   telescope sources (all are selected initially), then select **Start**.
-  The first three difficulties give progressively wider search guides;
-  Hardcore has no outline. The guides never restrict navigation.
+  Easy is the default and opens on a small, off-center search guide sized to
+  the exposure. Medium, Hard, and Hardcore use progressively wider search
+  guides; Singularity has no outline. The guides never restrict navigation.
   After a reveal, choose **Next observation** or **Finish flight**.
 - Each exposure opens in **Observation**, fitted to show the whole image
   without distortion. Use **+** and **−**, pinch, or scroll to zoom.

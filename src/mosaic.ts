@@ -137,7 +137,7 @@ function seededRandom(key: string) {
   }
 }
 
-const searchAreaScales = { Easy: 2.4, Medium: 4, Hard: 6.5 }
+const searchAreaScales = { Guided: 1.65, Easy: 2.4, Medium: 4, Hard: 6.5 }
 
 export function mosaicSearchArea(round: MosaicRound, difficulty: Difficulty, seed: string): Rect {
   if (difficulty === "Hardcore") return { x: 0, y: 0, width: 1, height: 1 }

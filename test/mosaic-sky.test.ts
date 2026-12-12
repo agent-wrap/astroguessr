@@ -80,3 +80,20 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
     assert.throws(() => mosaicSkyObservation(board, { ...round, crop: { ...round.crop, x: board.width } }), /does not match/)
   }
 })
+
+await test("the default Easy fits every generated Roman crop without centering on it", () => {
+  assert.equal(boards.length, 2)
+  for (const board of boards) {
+    const seed = "roman-guide"
+    for (let index = 0; index < board.crops.length; index++) {
+      const round = sampleMosaicRound(board, seed, index)
+      const target = mosaicSkyObservation(board, round)
+      const easy = searchCap({ difficulty: "Guided", seed }, target.id, target.center, target.footprint)
+      const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
+      assert.ok(easy && medium)
+      assert.ok(easy.radius < medium.radius * 0.55)
+      assert.ok(separation(easy.center, target.center) >= easy.radius * 0.2 - 1e-9)
+      assert.ok(target.footprint.every(corner => separation(easy.center, corner) <= easy.radius * 0.9 + 1e-9))
+    }
+  }
+})
