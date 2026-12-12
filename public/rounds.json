@@ -1,0 +1,936 @@
+[
+  {
+    "name": "Carina Nebula Complex",
+    "telescope": "Roman",
+    "instrument": "Wide Field Instrument",
+    "source": "https://science.nasa.gov/asset/roman/carina-nebula-complex/",
+    "filters": [
+      "F062",
+      "F087",
+      "F106",
+      "F129",
+      "F158",
+      "F184",
+      "F213"
+    ],
+    "colors": [
+      "Blue: F062 + F087",
+      "Green: F106 + F129",
+      "Red: F158 + F184 + F213"
+    ],
+    "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Joseph DePasquale (STScI), Alyssa Pagan (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)",
+    "distanceLy": 7500,
+    "uncertaintyLy": 800,
+    "distanceCitation": "SIMBAD literature; 2013A&A...554A..42O (Gum 31, 2.3 kpc). Conservative spread.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Gum+31&output.format=ASCII",
+    "hint": "Stars crowd the frame and dust glows around a bubble, both clues that you are looking through the Galactic disk.",
+    "explanation": "Hot young stars hollowed out the bubble known as Gum 31.",
+    "difficultyDeg": 24,
+    "license": "NASA media usage guidelines; resized",
+    "id": "64405c0691d6",
+    "image": "frames/64405c0691d6.webp",
+    "center": [
+      159.5555505581794,
+      -58.57655745828364
+    ],
+    "footprint": [
+      [
+        160.63210597564833,
+        -59.18129219503109
+      ],
+      [
+        160.12326443784454,
+        -57.811266786750416
+      ],
+      [
+        158.5158133864317,
+        -57.9631283603285
+      ],
+      [
+        158.96250496223777,
+        -59.33923066004773
+      ]
+    ],
+    "fovDeg": [
+      1.39561860697783,
+      0.8679317743388104
+    ],
+    "astrometry": "Gaia DR3 mosaic registration; held-out median 0.91\u2033",
+    "constellation": "Carina"
+  },
+  {
+    "name": "Large Magellanic Cloud",
+    "telescope": "Roman",
+    "instrument": "Wide Field Instrument",
+    "source": "https://science.nasa.gov/asset/roman/large-magellanic-cloud/",
+    "filters": [
+      "F062",
+      "F087",
+      "F106",
+      "F146",
+      "F158",
+      "F184",
+      "F213"
+    ],
+    "colors": [
+      "Blue: F062",
+      "Cyan: F087 + F106",
+      "Green: F146 + F158",
+      "Orange: F184",
+      "Red: F213"
+    ],
+    "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC), Rachel Akeson (Caltech/IPAC), Andrea Bellini (STScI)",
+    "distanceLy": 162000,
+    "uncertaintyLy": 3500,
+    "distanceCitation": "SIMBAD LMC; detached eclipsing binaries, 2019Natur.567..200P.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=LMC&output.format=ASCII",
+    "hint": "A carpet of stars away from the Milky Way plane can be the bar of a nearby satellite galaxy.",
+    "explanation": "Roman used the variable stars in this satellite galaxy to help calibrate its Wide Field Instrument.",
+    "difficultyDeg": 20,
+    "license": "NASA media usage guidelines; resized",
+    "id": "a875e8e469f9",
+    "image": "frames/a875e8e469f9.webp",
+    "center": [
+      80.33836756263484,
+      -69.50686166451423
+    ],
+    "footprint": [
+      [
+        82.05501634289307,
+        -70.22362042023127
+      ],
+      [
+        81.33474277587467,
+        -68.64883283905604
+      ],
+      [
+        78.73420143196155,
+        -68.77438994336241
+      ],
+      [
+        79.25895468014312,
+        -70.35886174789503
+      ]
+    ],
+    "fovDeg": [
+      1.595037390782395,
+      0.952542446536235
+    ],
+    "astrometry": "Gaia DR3 mosaic registration; held-out median 1.22\u2033",
+    "constellation": "Dorado"
+  },
+  {
+    "name": "Fornax A",
+    "telescope": "Roman",
+    "instrument": "Wide Field Instrument",
+    "source": "https://science.nasa.gov/asset/roman/fornax-a/",
+    "filters": [
+      "F062",
+      "F146",
+      "F158",
+      "F213"
+    ],
+    "colors": [
+      "Blue: F062",
+      "Green: F158",
+      "Red: F213",
+      "Luminance: F146"
+    ],
+    "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)",
+    "distanceLy": 65000000,
+    "uncertaintyLy": 5000000,
+    "distanceCitation": "NED-D redshift-independent distances; roughly 20 Mpc.",
+    "distanceSource": "https://ned.ipac.caltech.edu/cgi-bin/nDistance?name=NGC+1316",
+    "hint": "The sweeping shells around the bright galaxy are a clue to a merger, while the spiky stars are much closer.",
+    "explanation": "NGC 1316 still wears the shells and streams left behind by a merger.",
+    "difficultyDeg": 14,
+    "license": "NASA media usage guidelines; resized",
+    "id": "70a07c6e89ab",
+    "image": "frames/70a07c6e89ab.webp",
+    "center": [
+      50.6815316511339,
+      -37.24703397015377
+    ],
+    "footprint": [
+      [
+        50.67600516086482,
+        -36.693247988093496
+      ],
+      [
+        50.04172656719562,
+        -37.46705190364158
+      ],
+      [
+        50.6874153240292,
+        -37.8005994172854
+      ],
+      [
+        51.31720814802668,
+        -37.024011670802004
+      ]
+    ],
+    "fovDeg": [
+      0.9241698599114563,
+      0.6104822400257519
+    ],
+    "astrometry": "Astrometry.net solution against Gaia DR3",
+    "constellation": "Fornax"
+  },
+  {
+    "name": "Abell 3128",
+    "telescope": "Roman",
+    "instrument": "Wide Field Instrument",
+    "source": "https://science.nasa.gov/asset/roman/abell-3128/",
+    "filters": [
+      "F062",
+      "F106",
+      "F146",
+      "F158",
+      "F213",
+      "G150"
+    ],
+    "colors": [
+      "Blue: F062",
+      "Green: F106",
+      "Red: F158 + F213",
+      "Luminance: F146"
+    ],
+    "credit": "Image: NASA, Caltech/IPAC, STScI; Image Processing: Robert Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Joseph DePasquale (STScI), Dario Fadda (STScI), Vihang Mehta (Caltech/IPAC), Maxime Rizzo (NASA-GSFC)",
+    "distanceLy": 846391549.6228435,
+    "uncertaintyLy": 71000000,
+    "distanceCitation": "SIMBAD z = 0.0594 \u00b1 0.0050 (2022A&A...658A..59X); Planck18 comoving distance.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Abell+3128&output.format=ASCII",
+    "hint": "Most of the little smudges are galaxies, not stars. Deep fields are generally far from the Galactic plane.",
+    "explanation": "The G150 grism spread the galaxies\u2019 light into spectra. This frame looks through a nearby part of the cosmic web.",
+    "difficultyDeg": 12,
+    "license": "NASA media usage guidelines; resized",
+    "id": "9a65ff4969d3",
+    "image": "frames/9a65ff4969d3.webp",
+    "center": [
+      52.64928979479147,
+      -52.59146896031566
+    ],
+    "footprint": [
+      [
+        52.34115856579317,
+        -52.058247200158746
+      ],
+      [
+        51.944857541140514,
+        -52.9632017361838
+      ],
+      [
+        52.965671384827324,
+        -53.12403257128252
+      ],
+      [
+        53.34230157143208,
+        -52.21564032778451
+      ]
+    ],
+    "fovDeg": [
+      0.9366150809460697,
+      0.6343946732626404
+    ],
+    "astrometry": "Astrometry.net solution against Gaia DR3",
+    "constellation": "Horologium"
+  },
+  {
+    "name": "Galactic Center",
+    "telescope": "Roman",
+    "instrument": "Wide Field Instrument",
+    "source": "https://science.nasa.gov/asset/roman/galactic-center/",
+    "filters": [
+      "F062",
+      "F106",
+      "F158",
+      "F184",
+      "F213"
+    ],
+    "colors": [
+      "Blue: F062 + F106",
+      "Green: F158",
+      "Red: F184 + F213"
+    ],
+    "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)",
+    "distanceLy": 26670,
+    "uncertaintyLy": 320,
+    "distanceCitation": "SIMBAD Sgr A*; 2019A&A...625L..10G, orbital geometric distance.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Sgr+A%2A&output.format=ASCII",
+    "hint": "An exceptionally dense star field and a broad lane of dust mark a view through the Galactic plane toward its core.",
+    "explanation": "Twenty-eight Roman fields make up this commissioning mosaic of the Milky Way\u2019s crowded central region.",
+    "difficultyDeg": 31,
+    "license": "NASA media usage guidelines; resized",
+    "id": "de8cd1f63d53",
+    "image": "frames/de8cd1f63d53.webp",
+    "center": [
+      266.99965951653155,
+      -28.948182886388363
+    ],
+    "footprint": [
+      [
+        267.77166811833985,
+        -31.063773290971813
+      ],
+      [
+        269.4713954908836,
+        -28.479821100272584
+      ],
+      [
+        266.25860598977243,
+        -26.82838816111291
+      ],
+      [
+        264.5065550627157,
+        -29.37099181230262
+      ]
+    ],
+    "fovDeg": [
+      2.9765867084025563,
+      3.291141509422141
+    ],
+    "astrometry": "Gaia DR3 mosaic registration; held-out median 3.81\u2033",
+    "constellation": "Sagittarius"
+  },
+  {
+    "name": "Orion Nebula",
+    "telescope": "Roman",
+    "instrument": "Wide Field Instrument",
+    "source": "https://science.nasa.gov/asset/roman/orion-nebula/",
+    "filters": [
+      "F062",
+      "F106",
+      "F146",
+      "F213"
+    ],
+    "colors": [
+      "Blue: F062",
+      "Green: F106",
+      "Red: F213",
+      "Luminance: F146"
+    ],
+    "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)",
+    "distanceLy": 1350,
+    "uncertaintyLy": 160,
+    "distanceCitation": "SIMBAD M42 literature; VLBI 2007A&A...474..515M, 414 \u00b1 7 pc; game uncertainty allows cloud depth and rounded estimates.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+42&output.format=ASCII",
+    "hint": "This is nearby star formation, not a deep field. In visible light the glow sits along the sword below a famous three-star belt.",
+    "explanation": "This mosaic stitches eight Roman fields around one of the nearest massive stellar nurseries.",
+    "difficultyDeg": 30,
+    "license": "NASA media usage guidelines; resized",
+    "id": "d2904d391167",
+    "image": "frames/d2904d391167.webp",
+    "center": [
+      83.85512502651048,
+      -5.41640809091165
+    ],
+    "footprint": [
+      [
+        85.03210007346944,
+        -5.070586100142116
+      ],
+      [
+        83.56211032027768,
+        -4.229460264995373
+      ],
+      [
+        82.6761868881796,
+        -5.7601565157042725
+      ],
+      [
+        84.14953722327559,
+        -6.603396769136315
+      ]
+    ],
+    "fovDeg": [
+      1.6899822631401191,
+      1.766857923009937
+    ],
+    "astrometry": "Astrometry.net solution against Gaia DR3",
+    "constellation": "Orion"
+  },
+  {
+    "name": "Beta Carinae \u00b7 Miaplacidus",
+    "telescope": "Roman",
+    "instrument": "Coronagraph Instrument",
+    "source": "https://science.nasa.gov/asset/roman/roman-cancels-out-beta-carinaes-light/",
+    "filters": [
+      "1A",
+      "1B",
+      "1C"
+    ],
+    "colors": [
+      "Published display is a composite of 1A + 1B + 1C; individual color assignments are not specified."
+    ],
+    "credit": "NASA, Caltech/IPAC, STScI; Image Processing: Garreth Ruane (JPL), Joon Seo (JPL)",
+    "distanceLy": 113.17015187950844,
+    "uncertaintyLy": 0.4319471445782765,
+    "distanceCitation": "SIMBAD Hipparcos re-reduction parallax (2007A&A...474..653V).",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=bet+Car&output.format=ASCII",
+    "hint": "It is a bright naked-eye star in the far southern sky.",
+    "explanation": "The coronagraph blocks the starlight to search for faint companions.",
+    "difficultyDeg": 6,
+    "license": "NASA media usage guidelines; resized",
+    "id": "4349d913e3af",
+    "image": "frames/4349d913e3af.webp",
+    "center": [
+      138.29653096136803,
+      -69.71639284953903
+    ],
+    "footprint": [
+      [
+        138.29653096136803,
+        -69.71626930787238
+      ],
+      [
+        138.29662319607297,
+        -69.71627351742845
+      ],
+      [
+        138.29670914523905,
+        -69.71628585922718
+      ],
+      [
+        138.29678295164865,
+        -69.7163054922086
+      ],
+      [
+        138.29683958554475,
+        -69.71633107843542
+      ],
+      [
+        138.2968751873931,
+        -69.71636087426661
+      ],
+      [
+        138.29688733091058,
+        -69.71639284917866
+      ],
+      [
+        138.29687518843267,
+        -69.71642482413898
+      ],
+      [
+        138.29683958734532,
+        -69.7164546201021
+      ],
+      [
+        138.29678295372773,
+        -69.7164802065091
+      ],
+      [
+        138.2967091470396,
+        -69.71649983967072
+      ],
+      [
+        138.29662319711252,
+        -69.71651218160136
+      ],
+      [
+        138.29653096136803,
+        -69.7165163912057
+      ],
+      [
+        138.29643872562357,
+        -69.71651218160136
+      ],
+      [
+        138.29635277569648,
+        -69.71649983967072
+      ],
+      [
+        138.29627896900834,
+        -69.7164802065091
+      ],
+      [
+        138.29622233539075,
+        -69.7164546201021
+      ],
+      [
+        138.2961867343034,
+        -69.71642482413898
+      ],
+      [
+        138.2961745918255,
+        -69.71639284917866
+      ],
+      [
+        138.29618673534296,
+        -69.71636087426661
+      ],
+      [
+        138.29622233719132,
+        -69.71633107843542
+      ],
+      [
+        138.29627897108742,
+        -69.7163054922086
+      ],
+      [
+        138.29635277749702,
+        -69.71628585922718
+      ],
+      [
+        138.2964387266631,
+        -69.71627351742845
+      ]
+    ],
+    "fovDeg": [
+      0.0002470833333333333,
+      0.0002470833333333333
+    ],
+    "astrometry": "host-star pointing (coronagraph)",
+    "constellation": "Carina"
+  },
+  {
+    "name": "Pillars of Creation",
+    "telescope": "Webb",
+    "instrument": "NIRCam",
+    "source": "https://esawebb.org/images/weic2216a/",
+    "filters": [
+      "F090W",
+      "F187N",
+      "F200W",
+      "F335M",
+      "F444W",
+      "F470N"
+    ],
+    "colors": [
+      "Blue: 0.9 / 1.87 \u00b5m",
+      "Cyan: 2.0 \u00b5m",
+      "Yellow: 3.35 \u00b5m",
+      "Orange: 4.44 \u00b5m",
+      "Red: 4.7 \u00b5m"
+    ],
+    "credit": "NASA, ESA, CSA, STScI; J. DePasquale, A. Koekemoer, A. Pagan (STScI).",
+    "distanceLy": 6100,
+    "uncertaintyLy": 600,
+    "distanceCitation": "SIMBAD M16 cluster parallax, 2020A&A...633A..99C; conservative uncertainty includes cloud distance estimates.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+16&output.format=ASCII",
+    "hint": "Tall fingers of opaque dust surrounded by foreground stars suggest a nearby Galactic nebula.",
+    "explanation": "Young stars form inside the columns of cool gas in the Eagle Nebula.",
+    "difficultyDeg": 27,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "087d11dda9a8",
+    "image": "frames/087d11dda9a8.webp",
+    "center": [
+      274.7305435603018,
+      -13.844913256952578
+    ],
+    "footprint": [
+      [
+        274.7650793846428,
+        -13.881576334249857
+      ],
+      [
+        274.69277549497207,
+        -13.878437524972307
+      ],
+      [
+        274.6960186279063,
+        -13.808245344567188
+      ],
+      [
+        274.76830073373014,
+        -13.811383206240764
+      ]
+    ],
+    "fovDeg": [
+      0.07026279112865004,
+      0.07026279112863408
+    ],
+    "astrometry": "Release AVM geometry checked against MAST jw02739-o001_t001_nircam_clear-f200w_i2d.fits and Gaia DR3",
+    "constellation": "Serpens"
+  },
+  {
+    "name": "Tarantula Nebula",
+    "telescope": "Webb",
+    "instrument": "NIRCam",
+    "source": "https://esawebb.org/images/weic2212a/",
+    "filters": [
+      "F090W",
+      "F200W",
+      "F444W",
+      "F470N"
+    ],
+    "colors": [
+      "Blue: 0.90 \u00b5m",
+      "Green: 2.0 \u00b5m",
+      "Red: 4.44 \u00b5m",
+      "Orange: 4.7 \u00b5m"
+    ],
+    "credit": "NASA, ESA, CSA, and STScI",
+    "distanceLy": 162000,
+    "uncertaintyLy": 8500,
+    "distanceCitation": "SIMBAD LMC; 2019Natur.567..200P. Range includes the nebula's location within the LMC.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=LMC&output.format=ASCII",
+    "hint": "A very bright young star cluster opens a cavity in the dust. This star-forming region belongs to a satellite galaxy.",
+    "explanation": "Radiation from the young massive stars in 30 Doradus is clearing out the bright central cavity.",
+    "difficultyDeg": 21,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "79b8e5f5f4c6",
+    "image": "frames/79b8e5f5f4c6.webp",
+    "center": [
+      84.69834643739617,
+      -69.09526284866303
+    ],
+    "footprint": [
+      [
+        84.88665478050837,
+        -69.11514985724345
+      ],
+      [
+        84.55563387508033,
+        -69.14341584704292
+      ],
+      [
+        84.51038179199809,
+        -69.07516992110962
+      ],
+      [
+        84.84043158696876,
+        -69.04699188320033
+      ]
+    ],
+    "fovDeg": [
+      0.12126969717158302,
+      0.07012767496386266
+    ],
+    "astrometry": "Release AVM geometry checked against MAST jw02729-o001_t001_nircam_clear-f200w_i2d.fits and Gaia DR3",
+    "constellation": "Dorado"
+  },
+  {
+    "name": "Cosmic Cliffs",
+    "telescope": "Webb",
+    "instrument": "NIRCam",
+    "source": "https://esawebb.org/images/weic2205a/",
+    "filters": [
+      "F090W",
+      "F187N",
+      "F200W",
+      "F335M",
+      "F444W",
+      "F470N"
+    ],
+    "colors": [
+      "Short near-infrared: blue/cyan",
+      "Long near-infrared: orange/red"
+    ],
+    "credit": "NASA, ESA, CSA, and STScI",
+    "distanceLy": 8400,
+    "uncertaintyLy": 950,
+    "distanceCitation": "SIMBAD NGC 3324; cluster parallax (2020A&A...633A..99C) and nearby cloud range.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+3324&output.format=ASCII",
+    "hint": "The cliff is not a mountain. It is a dust wall sculpted by intense ultraviolet light from young stars.",
+    "explanation": "The cliffs are the eroded edge of a star-forming cavity in the Carina complex.",
+    "difficultyDeg": 24,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "4c3c6aa26233",
+    "image": "frames/4c3c6aa26233.webp",
+    "center": [
+      159.2130372989585,
+      -58.62016759655853
+    ],
+    "footprint": [
+      [
+        159.12087640549905,
+        -58.67141058624618
+      ],
+      [
+        159.173499557032,
+        -58.55307999070737
+      ],
+      [
+        159.30492813401764,
+        -58.56885889953712
+      ],
+      [
+        159.2527271247583,
+        -58.68724302632875
+      ]
+    ],
+    "fovDeg": [
+      0.12146319475936065,
+      0.07034449963244521
+    ],
+    "astrometry": "Release AVM geometry checked against MAST jw02731-o001_t017_nircam_clear-f200w_i2d.fits and Gaia DR3",
+    "constellation": "Carina"
+  },
+  {
+    "name": "Southern Ring Nebula",
+    "telescope": "Webb",
+    "instrument": "NIRCam",
+    "source": "https://esawebb.org/images/weic2207b/",
+    "filters": [
+      "F090W",
+      "F187N",
+      "F212N",
+      "F356W",
+      "F405N",
+      "F470N"
+    ],
+    "colors": [
+      "Short near-infrared: blue/cyan",
+      "Long near-infrared: orange/red"
+    ],
+    "credit": "NASA, ESA, CSA, STScI, and the Webb ERO Production Team",
+    "distanceLy": 2471,
+    "uncertaintyLy": 80,
+    "distanceCitation": "SIMBAD Gaia EDR3 parallax (2020yCat.1350....0G).",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+3132&output.format=ASCII",
+    "hint": "A single dying star leaves concentric shells; such a round nebula is not a galaxy.",
+    "explanation": "An aging star shed the dusty shells, while its brighter companion helped shape them.",
+    "difficultyDeg": 16,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "5738dca561d4",
+    "image": "frames/5738dca561d4.webp",
+    "center": [
+      151.75589161844565,
+      -40.43593551734226
+    ],
+    "footprint": [
+      [
+        151.72312777253813,
+        -40.4475826302432
+      ],
+      [
+        151.74295420882038,
+        -40.410236693850734
+      ],
+      [
+        151.78864411109294,
+        -40.42427915837418
+      ],
+      [
+        151.76883892145017,
+        -40.461632897929164
+      ]
+    ],
+    "fovDeg": [
+      0.04028015353455558,
+      0.03751313304822631
+    ],
+    "astrometry": "Release AVM geometry checked against MAST jw02733-o001_t001_nircam_clear-f090w_i2d.fits and Gaia DR3",
+    "constellation": "Vela"
+  },
+  {
+    "name": "Pillars of Creation \u00b7 visible light",
+    "telescope": "Hubble",
+    "instrument": "WFC3",
+    "source": "https://esahubble.org/images/heic1501a/",
+    "filters": [
+      "F502N",
+      "F657N",
+      "F673N"
+    ],
+    "colors": [
+      "Blue: [O III], 502 nm",
+      "Green: H\u03b1, 657 nm",
+      "Red: [S II], 673 nm"
+    ],
+    "credit": "NASA, ESA/Hubble and the Hubble Heritage Team",
+    "distanceLy": 6100,
+    "uncertaintyLy": 750,
+    "distanceCitation": "SIMBAD M16 cluster parallax (2020A&A...633A..99C).",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+16&output.format=ASCII",
+    "hint": "The tall pillars are silhouettes in visible light, so the field is not showing the stars deep within their dust.",
+    "explanation": "Hubble maps optical emission from the illuminated edges of the gas columns in the Eagle Nebula.",
+    "difficultyDeg": 27,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "f2e6bb924a13",
+    "image": "frames/f2e6bb924a13.webp",
+    "center": [
+      274.7196455131633,
+      -13.839430618623208
+    ],
+    "footprint": [
+      [
+        274.7747367848913,
+        -13.850038546425752
+      ],
+      [
+        274.7110354732614,
+        -13.893318587051068
+      ],
+      [
+        274.6645592696408,
+        -13.8288103888912
+      ],
+      [
+        274.7282515640679,
+        -13.785542349832886
+      ]
+    ],
+    "fovDeg": [
+      0.07548363478096888,
+      0.07872341810721813
+    ],
+    "astrometry": "Release AVM geometry checked against MAST hst_13926_10_wfc3_uvis_f502n_ick910_drc.fits and Gaia DR3",
+    "constellation": "Serpens"
+  },
+  {
+    "name": "Bubble Nebula",
+    "telescope": "Hubble",
+    "instrument": "WFC3",
+    "source": "https://esahubble.org/images/heic1608a/",
+    "filters": [
+      "F502N",
+      "F656N",
+      "F658N"
+    ],
+    "colors": [
+      "502 nm: [O III]",
+      "656 nm: H\u03b1",
+      "658 nm: [N II]"
+    ],
+    "credit": "NASA, ESA, Hubble Heritage Team",
+    "distanceLy": 7300,
+    "uncertaintyLy": 1000,
+    "distanceCitation": "SIMBAD exciting star BD+60 2522 and its Gaia parallax; rounded for the surrounding cloud.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=BD%2B60+2522&output.format=ASCII",
+    "hint": "The unusually round wall is being blown outward by the wind of a very hot, massive star.",
+    "explanation": "A single massive star blows a wind against the surrounding material to inflate this bubble.",
+    "difficultyDeg": 21,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "703095ee9c26",
+    "image": "frames/703095ee9c26.webp",
+    "center": [
+      350.17537028794084,
+      61.191222226489664
+    ],
+    "footprint": [
+      [
+        350.297266031504,
+        61.18086692269582
+      ],
+      [
+        350.14779016269677,
+        61.13306899065275
+      ],
+      [
+        350.0533948238959,
+        61.20146795702739
+      ],
+      [
+        350.20305239724945,
+        61.24936983582614
+      ]
+    ],
+    "fovDeg": [
+      0.08651205107332051,
+      0.08216277677621231
+    ],
+    "astrometry": "Release AVM geometry checked against MAST hst_14471_03_wfc3_uvis_f502n_id3b03_drc.fits and Gaia DR3",
+    "constellation": "Cassiopeia"
+  },
+  {
+    "name": "Perseus A \u00b7 NGC 1275",
+    "telescope": "Hubble",
+    "instrument": "ACS",
+    "source": "https://esahubble.org/images/heic0817a/",
+    "filters": [
+      "F435W",
+      "F550M",
+      "F625W"
+    ],
+    "colors": [
+      "Blue: 435 nm",
+      "Green: 550 nm",
+      "Red: 625 nm"
+    ],
+    "credit": "NASA, ESA and Andy Fabian (University of Cambridge, UK)",
+    "distanceLy": 242022186.03174695,
+    "uncertaintyLy": 22000000,
+    "distanceCitation": "SIMBAD z = 0.01681333 \u00b1 0.0005 (2022ApJS..261....2K); Planck18 comoving. Allows for peculiar velocity.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+1275&output.format=ASCII",
+    "hint": "Thin red strands surround a giant galaxy, not a planetary nebula. The foreground stars are much nearer.",
+    "explanation": "The central galaxy of the Perseus Cluster is threaded with gas filaments maintained by magnetic fields.",
+    "difficultyDeg": 12,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "5588ea1403ba",
+    "image": "frames/5588ea1403ba.webp",
+    "center": [
+      49.95162962714119,
+      41.511383066886964
+    ],
+    "footprint": [
+      [
+        49.998959737093784,
+        41.491501500431724
+      ],
+      [
+        49.91412951583346,
+        41.482008027218775
+      ],
+      [
+        49.9042704502615,
+        41.53124521729461
+      ],
+      [
+        49.98916377986346,
+        41.54074591445654
+      ]
+    ],
+    "fovDeg": [
+      0.06425229046651841,
+      0.04978768928716225
+    ],
+    "astrometry": "Release AVM geometry checked against MAST hst_10546_04_acs_wfc_total_j9bb04_drc.fits and Gaia DR3",
+    "constellation": "Perseus"
+  },
+  {
+    "name": "Westerlund 2",
+    "telescope": "Hubble",
+    "instrument": "ACS / WFC3",
+    "source": "https://esahubble.org/images/heic1509a/",
+    "filters": [
+      "F555W",
+      "F814W",
+      "F125W"
+    ],
+    "colors": [
+      "555 nm: V",
+      "814 nm: I",
+      "1.25 \u00b5m: J"
+    ],
+    "credit": "NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), and the Westerlund 2 Science Team",
+    "distanceLy": 15600,
+    "uncertaintyLy": 2400,
+    "distanceCitation": "SIMBAD cluster parallax (2020A&A...633A..99C); enlarged uncertainty for published range.",
+    "distanceSource": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Westerlund+2&output.format=ASCII",
+    "hint": "A compact swarm of hot stars and dark dust is a clue to a young cluster in the Milky Way.",
+    "explanation": "Some of the Milky Way\u2019s hottest, brightest stars light up this young cluster.",
+    "difficultyDeg": 18,
+    "license": "CC BY 4.0 (cropped/resized where indicated)",
+    "id": "60889484d1ae",
+    "image": "frames/60889484d1ae.webp",
+    "center": [
+      156.02708635906663,
+      -57.76344412979887
+    ],
+    "footprint": [
+      [
+        156.15529718395257,
+        -57.799804562334415
+      ],
+      [
+        155.92541967153537,
+        -57.81874390360119
+      ],
+      [
+        155.89913377383593,
+        -57.72695451209708
+      ],
+      [
+        156.12844209559302,
+        -57.70806321025176
+      ]
+    ],
+    "fovDeg": [
+      0.12392060637797246,
+      0.09285363314292717
+    ],
+    "astrometry": "Release AVM geometry checked against MAST hst_14039_18_acs_wfc_f555w_jcs718_drc.fits and Gaia DR3",
+    "constellation": "Carina"
+  }
+]

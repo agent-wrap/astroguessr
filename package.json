@@ -1,0 +1,19 @@
+{
+  "name": "astraguessr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-catalog.mjs && vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@effect/ui": "file:vendor/effect-ui",
+    "aladin-lite": "3.9.5",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "64405c0691d6": {
+    "target": "Gum 31",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Gum+31&output.format=ASCII",
+    "point": [
+      159.42499999999998,
+      -58.65
+    ],
+    "gaiaFitStars": 834,
+    "gaiaHoldoutStars": 279,
+    "gaiaHoldoutMedianArcsec": 0.9072994641266761,
+    "gaiaHoldoutP90Arcsec": 1.934962091406175,
+    "rawProduct": null,
+    "assetSha256": "1bfc8e4a90fa543848c3504980cf1451dcf3eee2d933922841b63de365c3555b",
+    "gaiaMatches": 996
+  },
+  "a875e8e469f9": {
+    "target": "LMC",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=LMC&output.format=ASCII",
+    "point": [
+      80.89416666666666,
+      -69.75611111111111
+    ],
+    "gaiaFitStars": 489,
+    "gaiaHoldoutStars": 163,
+    "gaiaHoldoutMedianArcsec": 1.2234333772197308,
+    "gaiaHoldoutP90Arcsec": 2.648260896348097,
+    "rawProduct": null,
+    "assetSha256": "dc5afca566ee718eaf077b969c7ca5b1af922456767fca7e2fc693b39618c0e5",
+    "gaiaMatches": 667
+  },
+  "70a07c6e89ab": {
+    "target": "NGC 1316",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+1316&output.format=ASCII",
+    "point": [
+      50.674120833333326,
+      -37.208200000000005
+    ],
+    "rawProduct": null,
+    "assetSha256": "57db0d2269b76a509b01a4e87489a8805add0c53f8b44d6e99cdc50321953fd3",
+    "gaiaMatches": 282
+  },
+  "9a65ff4969d3": {
+    "target": "Abell 3128",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Abell+3128&output.format=ASCII",
+    "point": [
+      52.46083333333333,
+      -52.580000000000005
+    ],
+    "rawProduct": null,
+    "assetSha256": "a5efcbeb17515a0dfae9160d6cbef3ba144e6129d70479b20a0964198c3922a1",
+    "gaiaMatches": 387
+  },
+  "de8cd1f63d53": {
+    "target": "Sgr A*",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Sgr+A%2A&output.format=ASCII",
+    "point": [
+      266.41681662499997,
+      -29.007824972222224
+    ],
+    "gaiaFitStars": 471,
+    "gaiaHoldoutStars": 157,
+    "gaiaHoldoutMedianArcsec": 3.8118671652608374,
+    "gaiaHoldoutP90Arcsec": 6.887452505004793,
+    "rawProduct": null,
+    "assetSha256": "fd39b3dfae256fb8fb34bbaa3295fd42ce0c7f09c6769f0e6f9fc538d7eac69d",
+    "gaiaMatches": 1435
+  },
+  "d2904d391167": {
+    "target": "M 42",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+42&output.format=ASCII",
+    "point": [
+      83.82,
+      -5.3875
+    ],
+    "rawProduct": null,
+    "assetSha256": "15479c7c593f860a13e01056f27799d4b8e30ba9cd04c147863a1d553bec0d30",
+    "gaiaMatches": 3524
+  },
+  "4349d913e3af": {
+    "target": "bet Car",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=bet+Car&output.format=ASCII",
+    "point": [
+      138.29653096136803,
+      -69.71639284953903
+    ],
+    "catalogJ2000": [
+      138.2999060833333,
+      -69.71720758333333
+    ],
+    "epoch": "2026-12-03",
+    "instrumentFov": "https://arxiv.org/html/2507.23738v1",
+    "rawProduct": null,
+    "assetSha256": "a7f0fac3129835a4ec12eebea09762583ed54b4b3a4777dc9460be8253a092c6"
+  },
+  "087d11dda9a8": {
+    "target": "HH 216",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=HH+216&output.format=ASCII",
+    "point": [
+      274.73041666666666,
+      -13.863055555555555
+    ],
+    "rawProduct": "mast:JWST/product/jw02739-o001_t001_nircam_clear-f200w_i2d.fits",
+    "assetSha256": "d2a36e72ecb9bb0653159b29860105bda1fcaf95167c7915f56eafe54f19ec2f",
+    "gaiaMatches": 205
+  },
+  "79b8e5f5f4c6": {
+    "target": "NGC 2070",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+2070&output.format=ASCII",
+    "point": [
+      84.67499999999998,
+      -69.1
+    ],
+    "rawProduct": "mast:JWST/product/jw02729-o001_t001_nircam_clear-f200w_i2d.fits",
+    "assetSha256": "c4b11e8494ee968d6daf3dfaced564bf347ba327e135f5fd2a06673597877ecf",
+    "gaiaMatches": 2442
+  },
+  "4c3c6aa26233": {
+    "target": "HH 1002",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=HH+1002&output.format=ASCII",
+    "point": [
+      159.23791666666665,
+      -58.62388888888889
+    ],
+    "rawProduct": "mast:JWST/product/jw02731-o001_t017_nircam_clear-f200w_i2d.fits",
+    "assetSha256": "99771479d4d83f439c95792b54069e7fd368f416c021346b1aa85058b3ca4d79",
+    "gaiaMatches": 642
+  },
+  "5738dca561d4": {
+    "target": "NGC 3132",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+3132&output.format=ASCII",
+    "point": [
+      151.75735684270998,
+      -40.43642515362
+    ],
+    "rawProduct": "mast:JWST/product/jw02733-o001_t001_nircam_clear-f090w_i2d.fits",
+    "assetSha256": "3b6356f483e3e90c6da9fae8f408e41ed9e0a00baa301a047e5fe55cb423ce80",
+    "gaiaMatches": 32
+  },
+  "f2e6bb924a13": {
+    "target": "HH 216",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=HH+216&output.format=ASCII",
+    "point": [
+      274.73041666666666,
+      -13.863055555555555
+    ],
+    "rawProduct": "mast:HST/product/hst_13926_10_wfc3_uvis_f502n_ick910_drc.fits",
+    "assetSha256": "284191a3bbb4dddfcdd3b9064a26afde010a29edff35b12bface1fe3eb9e3ea6",
+    "gaiaMatches": 30
+  },
+  "703095ee9c26": {
+    "target": "NGC 7635",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+7635&output.format=ASCII",
+    "point": [
+      350.20124999999996,
+      61.20166666666667
+    ],
+    "rawProduct": "mast:HST/product/hst_14471_03_wfc3_uvis_f502n_id3b03_drc.fits",
+    "assetSha256": "919fea4e4572f137fa262fc54d840b5768f8cb08099061fa8a04c29df559b20e",
+    "gaiaMatches": 265
+  },
+  "5588ea1403ba": {
+    "target": "NGC 1275",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=NGC+1275&output.format=ASCII",
+    "point": [
+      49.95066662584999,
+      41.51169690301
+    ],
+    "rawProduct": "mast:HST/product/hst_10546_04_acs_wfc_total_j9bb04_drc.fits",
+    "assetSha256": "2b92c999b6589ab2dfe5508154d7bc06d6a45a64cba88916abd29526c0c307d7",
+    "gaiaMatches": 39
+  },
+  "60889484d1ae": {
+    "target": "Westerlund 2",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=Westerlund+2&output.format=ASCII",
+    "point": [
+      155.9920833333333,
+      -57.76361111111111
+    ],
+    "rawProduct": "mast:HST/product/hst_14039_18_acs_wfc_f555w_jcs718_drc.fits",
+    "assetSha256": "7c0ee37824edcad0173ece168f0e8c305d0b1fc09db46c9e5a58c44a301b77bc",
+    "gaiaMatches": 1316
+  }
+}

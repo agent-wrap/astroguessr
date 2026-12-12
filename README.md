@@ -1,0 +1,83 @@
+# AstraGuessr
+
+A daily flight through real Roman, Webb and Hubble observations. For each of five
+frames, pin the photographed direction in ICRS and estimate the distance on the
+logarithmic warp dial. The reveal shows the actual footprint, scoring, and the
+image and distance sources.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run preview
+```
+
+Open `http://localhost:4173/astraguessr/`. No API key is required. The game
+fetches DSS2 HiPS tiles from CDS. The static base path is `/astraguessr/`;
+GitHub Pages and its deployment workflow are intentionally not configured.
+
+## Controls
+
+- Click the sky to drop a pin, drag to pan, and scroll to zoom.
+- With the sky chart focused, use the arrow keys to steer, `Shift` + arrow
+  for fine movement, `+` / `−` to zoom, and `Enter` or `Space` to pin.
+- The native range input supports the arrow keys, `Home` and `End`. Distance
+  landmark buttons also jump the dial.
+- **Field scale** zooms in to show the observation's angular dimensions around
+  the reticle without revealing its location. The hints are optional.
+
+The daily set changes at 00:00 UTC. Direction earns 5,000 points inside the
+footprint and decays with great-circle separation outside it. Distance earns
+up to 5,000 points based on absolute log-ratio error. For redshift-based
+distances the catalog uses the Planck18 comoving convention; the cosmic
+microwave background tick follows that convention.
+
+## Science build
+
+The generated WebP images, IAU boundary table, audit evidence and round catalog
+are checked in, so a web build does not depend on the archive services. The
+prebuild checks the independent target position and rejects WebP metadata chunks.
+The answers are intentionally not private: a static site delivers the
+catalog to the browser. Frame names, embedded image metadata, and pre-reveal
+accessible names do not disclose the target.
+
+For a data refresh use Python 3.12, `solve-field`, `build-astrometry-index` and
+`exiftool` (Ubuntu packages: `astrometry.net`, `libimage-exiftool-perl`).
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r science/requirements.txt
+.venv/bin/python science/boundaries.py
+.venv/bin/python science/build.py
+.venv/bin/python science/oracle.py
+```
+
+`science/sources.py` specifies release images, calibrated MAST products,
+catalog identifiers and distance citations. The science build downloads FITS
+headers with HTTP ranges instead of pulling multi-gigabyte pixel arrays. Webb
+and Hubble release crops use their release AVM geometry checked for spatial
+overlap with the corresponding calibrated FITS WCS and registered Gaia stars.
+Release mosaics and archive exposures do not generally have identical pixel
+dimensions or footprints.
+
+Roman's smaller solvable release fields use astrometry.net with locally built
+Gaia DR3 indexes. The crowded mosaics use AVM to initialize distributed small
+Gaia DR3 queries. Compact image peaks determine the final transform; the
+recorded residual uses held-out matches rather than the fit's own inputs.
+The contact sheet includes sample-cone close-ups and median and 90th-percentile
+holdout residuals. These are checks of the joint mosaic fit, not independently
+solved crops.
+The Beta Carinae release does not show a normal star field: its pointing is the
+SIMBAD Hipparcos position propagated to the final observing date, and its
+footprint is the nominal Band 1 coronagraph search region.
+
+The generator writes proof to `.cache/contact-sheet.png`: the left side shows
+Gaia DR3 stars at their projected image coordinates, and the right side shows
+the same footprint on the DSS2 color survey. Image credits, wavelength
+assignments and license information are in each reveal. This is an independent
+game, not an agency product or endorsement.
+
+The user interface is built on the pinned, unmodified Effect UI runtime in
+[`vendor/effect-ui`](vendor/effect-ui/UPSTREAM.md). Sky navigation uses
+[Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) and
+[DSS2](https://alasky.cds.unistra.fr/DSS/DSSColor) from CDS.
