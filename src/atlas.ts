@@ -73,11 +73,11 @@ export function startAtlas(
   let revealed = false
   let exploringSaved = false
   let simbadRequested = false
-  let fieldActive = false
   let easyGuide = false
   let comparison: SkyArc | undefined
   let frame = 0
-  let fieldDirty = false
+  let fieldPoints: [Point, Point, Point, Point] | undefined
+  let fieldCenter: Point | undefined
   let cursorDirty = false
   let markersDirty = false
   let projectionDirty = false
@@ -234,20 +234,40 @@ export function startAtlas(
     if (point) readCursor(...point)
   }
 
-  function drawField() {
-    if (!round || revealed || !fieldActive) return
-    const [width, height] = round.fovDeg
-    const w = width / 2, h = height / 2
-    const c = center()
+  function clearField() {
+    fieldPoints = undefined
+    fieldCenter = undefined
     boxLayer.removeAll()
-    if (!c) return
-    boxLayer.add(A.polygon([offset(c, -w, -h), offset(c, w, -h), offset(c, w, h), offset(c, -w, h)]))
   }
 
-  function scheduleField() {
-    if (revealed || !fieldActive) return
-    fieldDirty = true
-    scheduleFrame()
+  function showField() {
+    if (!round || revealed || fieldPoints) return
+    const c = center()
+    if (!c) return
+    const [width, height] = round.fovDeg
+    const w = width / 2, h = height / 2
+    fieldPoints = [offset(c, -w, -h), offset(c, w, -h), offset(c, w, h), offset(c, -w, h)]
+    fieldCenter = c
+    boxLayer.add(A.polygon(fieldPoints))
+  }
+
+  // Aladin 3.9.5 retains the polygon's vertex array. Updating it at paint time
+  // uses the camera for that frame, including inertia between position events.
+  const paintField = boxLayer.draw.bind(boxLayer)
+  boxLayer.draw = context => {
+    if (!round || revealed || !fieldPoints) return
+    const c = center()
+    if (!c) return
+    if (fieldCenter?.[0] !== c[0] || fieldCenter[1] !== c[1]) {
+      const [width, height] = round.fovDeg
+      const w = width / 2, h = height / 2
+      fieldPoints[0] = offset(c, -w, -h)
+      fieldPoints[1] = offset(c, w, -h)
+      fieldPoints[2] = offset(c, w, h)
+      fieldPoints[3] = offset(c, -w, h)
+      fieldCenter = c
+    }
+    paintField(context)
   }
 
   function scheduleFrame() {
@@ -287,10 +307,6 @@ export function startAtlas(
         }
         if (point.every(Number.isFinite)) onCursor(point, constellationAt(point, boundary))
       }
-      if (fieldDirty) {
-        fieldDirty = false
-        drawField()
-      }
       if (markersDirty) {
         markersDirty = false
         const target = revealed && round?.center || undefined
@@ -299,12 +315,13 @@ export function startAtlas(
       }
       if (projectionDirty) {
         projectionDirty = false
+        const pointing = center()
+        showField()
         if (imagery.needsCoverage()) {
-          const pointing = center()
           if (pointing) imagery.checkCoverage(pointing, coverageRadius(projectionId, pointing, viewer.getSize(), worldFromPixel))
           else imagery.checkCoverage(undefined, undefined)
         }
-        imagery.updateSurveyView(center(), viewer.getSize()[0], viewer.getFov()[0])
+        imagery.updateSurveyView(pointing, viewer.getSize()[0], viewer.getFov()[0])
         updateDetail()
         simbad.cameraChanged()
         if (projections.size) {
@@ -341,8 +358,6 @@ export function startAtlas(
   function reset() {
     stopMotion()
     if (region && !revealed) {
-      fieldActive = false
-      boxLayer.removeAll()
       const [width, height] = viewport()
       const fitted = capFov(region.openingRadius, width, height)
       const floor = easyGuide && nativeSurveyFov(viewer.getSize()[0], sampling) || 0
@@ -379,7 +394,6 @@ export function startAtlas(
     if (pointing && (!after || Math.abs(after[0] - pointing[0]) > 1e-8 || Math.abs(after[1] - pointing[1]) > 1e-8)) viewer.gotoRaDec(...pointing)
     if (Math.abs(signedRoll(viewer.getRotation() - rotation)) > 1e-8) viewer.setRotation(rotation)
     setFov(width)
-    scheduleField()
     cameraChanged()
   }
 
@@ -567,7 +581,6 @@ export function startAtlas(
   viewer.on("positionChanged", ({ dragging }) => {
     // Aladin only reports its inertial motion through the throttled callback.
     if (!dragging) settling = 3
-    scheduleField()
     if (!round && exploreCameraListeners.size) cameraChanged()
     scheduleFrame()
   })
@@ -706,6 +719,8 @@ export function startAtlas(
       imagery.dispose()
       viewer.on("positionChanged", undefined)
       viewer.on("rotationChanged", undefined)
+      clearField()
+      boxLayer.draw = paintField
       overlay.dispose()
     },
     refreshReadings() {
@@ -723,12 +738,11 @@ export function startAtlas(
       comparison = undefined
       region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
       easyGuide = difficulty?.difficulty === "Guided"
-      fieldActive = !region
       if (!first || region) reset()
       resetDetail()
-      boxLayer.removeAll()
+      clearField()
+      showField()
       ringLayer.removeAll()
-      scheduleField()
       markersDirty = true
       cameraChanged()
     },
@@ -744,7 +758,7 @@ export function startAtlas(
       revealed = true
       exploringSaved = exploreSaved
       simbad.setVisible(exploreSaved && simbadRequested)
-      boxLayer.removeAll()
+      clearField()
       ringLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
       if (!pin) {
@@ -763,9 +777,7 @@ export function startAtlas(
     field() {
       if (!round || (revealed && !exploringSaved)) return
       stopMotion()
-      fieldActive = true
       setFov(fieldFraming(round.fovDeg, ...viewer.getSize(), imagery.sampling()))
-      scheduleField()
       cameraChanged()
     },
   }

@@ -1600,14 +1600,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           sharing("Explore link"), tool("×", "Close share link", M.DismissExploreShare()),
         ),
       ),
-      exploring && h.form.class("explore-location instrument").attrs({ "aria-label": "Go to sky coordinates", novalidate: "" })
+      exploring && h.form.class("explore-location").attrs({ "aria-label": "Go to sky coordinates", novalidate: "" })
         .on("submit", M.ExploreLocate(), { preventDefault: true }).children(
-          h.label.children("RA (°)", h.input.attrs({ id: "explore-ra", type: "number", step: "any", inputmode: "decimal", placeholder: "0–360" })),
-          h.label.children("Dec (°)", h.input.attrs({ id: "explore-dec", type: "number", step: "any", inputmode: "decimal", placeholder: "−90–90" })),
-          h.button.class("eu-btn").attrs({ type: "submit", disabled: present(!m.atlas) }).children("Go"),
+          h.div.class("explore-location-fields instrument").children(
+            h.label.children("RA (°)", h.input.attrs({ id: "explore-ra", type: "number", step: "any", inputmode: "decimal", placeholder: "0–360" })),
+            h.label.children("Dec (°)", h.input.attrs({ id: "explore-dec", type: "number", step: "any", inputmode: "decimal", placeholder: "−90–90" })),
+            h.button.class("eu-btn").attrs({ type: "submit", disabled: present(!m.atlas) }).children("Go"),
+            actionButton(h, M.ClearExploreMarker(), { className: "explore-clear", variant: "secondary" })
+              .attrs({ "aria-label": "Clear marker", title: "Clear marker", "data-marker-visible": yes(!!m.exploreMarker), disabled: present(!m.exploreMarker) })
+              .children(h.span.class("explore-clear-label").children("Clear marker"),
+                h.span.class("explore-clear-icon").attr("aria-hidden", "true").children("◇×")),
+          ),
           h.p.attr("role", "status").children(m.exploreLocationError),
-          button("Clear marker", M.ClearExploreMarker(), "explore-clear")
-            .attrs({ "data-marker-visible": yes(!!m.exploreMarker), disabled: present(!m.exploreMarker) }),
         ),
       flight && h.header.class("flight-head").children(
         h.button.class("identity instrument cockpit-home").attrs({

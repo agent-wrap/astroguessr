@@ -4,6 +4,7 @@ declare module "aladin-lite" {
   interface Overlay {
     add(graphic: Graphic): void
     removeAll(): void
+    draw(context: CanvasRenderingContext2D): void
   }
   interface Source {}
   export interface Catalog {
