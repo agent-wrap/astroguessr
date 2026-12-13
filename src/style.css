@@ -330,7 +330,7 @@ kbd {
 }
 .help-tools { left: var(--gutter); }
 .help-tools:has(.hint-drawer, .tour-2) { z-index: 8; }
-.utility { right: var(--gutter); }
+.utility { right: var(--gutter); align-items: center; }
 :is(.help-tools, .sky-tools) { padding: 3px; border: 1px solid var(--edge-strong); background: var(--plate); }
 .sky-tools { display: flex; flex: none; justify-content: flex-end; gap: inherit; }
 .inspector-dismiss { position: absolute; inset: 0; z-index: 9; touch-action: none; }
@@ -752,7 +752,7 @@ kbd {
   .view-select { justify-self: center; gap: 0; padding: 2px; }
   .view-select .eu-toggle-group { gap: 2px; }
   .flight[data-fui][data-fui] .view-select .eu-toggle {
-    min-height: 37px; padding-inline: 7px; font: var(--compact-action-font); letter-spacing: var(--compact-action-tracking);
+    min-height: 44px; padding-inline: 7px; font: var(--compact-action-font); letter-spacing: var(--compact-action-tracking);
   }
   .view-select kbd, .elapsed { display: none; }
   .flight-data { min-height: 43px; }
@@ -1312,19 +1312,21 @@ kbd {
   .flight[data-fui] .eu-btn.result-toggle,
   .flight[data-fui] .eu-btn.science-action-mobile { display: inline-flex !important; }
   .flight[data-fui][data-fui] :is(.help-tools, .utility) { gap: 3px; }
+  .flight[data-fui][data-fui] .view-select .eu-toggle { min-height: 44px; }
   .flight[data-fui][data-fui][data-fui] .eu-btn.utility-button {
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: 5px;
     font: var(--compact-action-font);
     letter-spacing: var(--compact-action-tracking);
   }
+  .flight[data-fui][data-fui] .help-tools .music-toggle { min-height: 44px; min-width: 44px; }
   .flight[data-mode="Guess"][data-camera-open="false"] .pilot { display: none; }
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 139px); z-index: 8; }
   .flight[data-mode="Guess"] .coordinate-ribbon { top: calc(var(--top) + 98px); }
   .flight[data-fui][data-fui] .pilot-row .eu-btn { min-height: 36px; }
 
-  .flight[data-fui][data-fui] .optic-tools .eu-btn { min-height: 42px; min-width: 39px; padding-inline: 4px; }
-  .flight[data-fui][data-fui] .optic-tools .fit-control { min-width: 39px; font: var(--compact-action-font); }
+  .flight[data-fui][data-fui] .optic-tools .eu-btn { min-height: 44px; min-width: 44px; padding-inline: 4px; }
+  .flight[data-fui][data-fui] .optic-tools .fit-control { font: var(--compact-action-font); }
   .flight[data-fui] .pip-size { min-width: 36px; min-height: 36px; }
   .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console { width: min(305px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px)); }
   .lock-console {
@@ -1377,7 +1379,6 @@ kbd {
 @media (max-width: 370px) {
   .flight[data-fui][data-fui] :is(.help-tools, .utility) { gap: 2px; }
   .flight[data-fui][data-fui][data-fui] .eu-btn.utility-button { padding-inline: 3px; }
-  .flight[data-fui][data-fui] .help-tools .music-toggle { min-width: 32px; }
 }
 @media (max-width: 340px) {
   .flight-head { grid-template-columns: auto 1fr; }
@@ -1386,11 +1387,16 @@ kbd {
 }
 
 @media (max-width: 550px) {
-  .flight[data-mode="Guess"]:not([data-phase="Explore"]) .utility { top: calc(var(--top) + 105px); }
-  .flight[data-mode="Guess"] .coordinate-ribbon { right: auto; left: var(--gutter); top: calc(var(--top) + 157px); }
-  .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 193px); }
+  .flight[data-mode="Guess"]:not([data-phase="Explore"]) .utility { top: calc(var(--top) + 111px); }
+  .flight[data-mode="Guess"] .coordinate-ribbon { right: auto; left: var(--gutter); top: calc(var(--top) + 165px); }
+  .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 201px); }
   .result-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .survey-drawer { max-height: min(56dvh, calc(100dvh - var(--top) - 156px)); }
+}
+@media (max-width: 550px) and (orientation: portrait) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console {
+    max-height: min(60dvh, calc(100% - var(--top) - var(--bottom) - 202px));
+  }
 }
 .flight[data-phase="Explore"] .utility {
   display: flex; align-items: stretch; gap: 4px; top: var(--top); min-height: var(--explore-toolbar);
