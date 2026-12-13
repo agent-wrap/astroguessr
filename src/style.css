@@ -1446,6 +1446,50 @@ kbd {
     max-height: calc(100% - var(--top) - var(--bottom) - 62px);
   }
 }
+@media (min-width: 580px) and (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"]:not(:has([data-comparison-focus])) .help-tools {
+    left: calc(var(--gutter) + 130px);
+    top: var(--top);
+  }
+  .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"] .result-console:not([data-comparison-focus]) {
+    width: min(350px, calc(100% - 2 * var(--gutter) - 310px));
+  }
+}
+@media (min-width: 781px) and (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"]:not(:has([data-comparison-focus])) .help-tools {
+    left: calc(var(--gutter) + 162px);
+  }
+}
+@media (min-width: 620px) and (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot {
+    right: calc(var(--gutter) + var(--pip) + 6px);
+    top: calc(var(--top) + 153px);
+    max-height: calc(100dvh - var(--top) - 153px - var(--bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot-head { display: none; }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot-group { padding-block: 2px; }
+}
+@media (max-width: 619px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot {
+    --landscape-pilot-top: 153px;
+    top: calc(var(--top) + var(--landscape-pilot-top));
+    max-height: calc(100dvh - var(--top) - var(--landscape-pilot-top) - var(--bottom) - var(--pip-height) - 6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 550px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot { --landscape-pilot-top: 201px; }
+}
+@media (min-width: 551px) and (max-width: 960px) and (480px < height <= 520px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot {
+    max-height: calc(100dvh - var(--top) - 102px - var(--bottom) - var(--pip-height) - 6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 .flight[data-fui] .result-actions .comparison-focus-toggle { min-height: 44px; }
 .flight[data-mode="Guess"] .result-console[data-comparison-focus] {
   width: min(350px, calc(100vw - 2 * var(--gutter) - var(--pip) - 8px));
