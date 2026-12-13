@@ -378,6 +378,7 @@ kbd {
 }
 .pilot-head { display: flex; justify-content: space-between; align-items: center; gap: 7px; padding: 7px 8px; font: 9px var(--mono); letter-spacing: .14em; color: var(--mint); }
 .pilot-head b { width: 13px; height: 7px; border-top: 1px solid var(--mint); border-right: 1px solid var(--mint); }
+.flight[data-fui] .pilot-close { display: none; }
 .pilot-group { display: grid; gap: 5px; padding: 5px 7px 6px; border-top: 1px solid var(--edge); }
 .pilot-label { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; color: var(--dim); font: 9px var(--mono); letter-spacing: .1em; }
 .pilot-label output { color: var(--mint); font-size: 11px; letter-spacing: 0; }
@@ -606,6 +607,7 @@ kbd {
 .result-copy:focus-visible { outline-offset: -2px; }
 .observation-blend {
   display: grid;
+  flex: none;
   gap: 3px;
   padding: 5px var(--result-inset);
   border-top: 1px solid var(--edge);
@@ -1244,7 +1246,7 @@ kbd {
 .journal-sky-preview[data-preview-state="ready"] .journal-sky-status { display: none; }
 .flight[data-phase="Review"] .result-console { max-height: min(430px, 49dvh); }
 .flight[data-phase="Review"] .review-viewpoints { padding-inline: var(--result-inset); margin-bottom: 6px; }
-.flight[data-phase="Review"] .review-back { min-height: 40px; }
+.flight[data-fui][data-phase="Review"] .review-back { min-height: 44px; }
 @media (max-width: 620px) {
   .journal-nav-index { display: none; }
   .journal-feed-context { width: 100%; margin-left: 0; }
@@ -1253,7 +1255,7 @@ kbd {
   .journal-metrics { padding-top: 7px; border-top: 1px solid var(--edge); }
 }
 @media (max-width: 550px) {
-  .flight[data-phase="Review"] .review-back { min-height: 34px; padding-inline: 6px; letter-spacing: 0; }
+  .flight[data-phase="Review"] .review-back { padding-inline: 6px; letter-spacing: 0; }
   .flight[data-phase="Review"] .result-console { width: min(340px, calc(100% - 2 * var(--gutter) - var(--pip) - 6px)); }
   .flight[data-phase="Review"][data-result-open="true"] .result-console,
   .flight[data-phase="Review"][data-mode="Observation"] .result-console { width: min(360px, calc(100% - 2 * var(--gutter))); max-height: 48dvh; }
@@ -1410,17 +1412,38 @@ kbd {
     max-height: min(60dvh, calc(100% - var(--top) - var(--bottom) - 202px));
   }
 }
-@media (max-width: 415px) and (orientation: portrait) {
+@media (max-width: 550px) and (orientation: portrait) {
+  .flight[data-mode="Guess"][data-phase="Guessing"][data-camera-open="true"] .lock-console { display: none; }
   .flight[data-mode="Guess"][data-phase="Guessing"] .pilot {
     width: 204px;
-    max-height: calc(100dvh - var(--top) - var(--bottom) - 265px);
+    max-height: calc(100dvh - var(--top) - 201px - var(--bottom) - var(--pip-height) - 6px);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot-head { padding-block: 0; }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot-head:has(.pilot-close) b { display: none; }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot-group { gap: 2px; padding-block: 3px; }
+  .flight[data-fui][data-phase="Guessing"] .pilot-close {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 7px;
+    font: var(--compact-action-font);
   }
   .flight[data-fui][data-phase="Guessing"] .pilot-row .eu-btn {
     flex: 1 1 0;
     min-width: 44px;
     min-height: 44px;
+  }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot .tour-3 {
+    position: static;
+    width: auto;
+    margin: 4px;
+  }
+}
+@media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) {
+  .flight[data-phase="Review"][data-mode="Guess"] .result-console:not([data-comparison-focus]) {
+    max-height: calc(100% - var(--top) - var(--bottom) - 62px);
   }
 }
 .flight[data-fui] .result-actions .comparison-focus-toggle { min-height: 44px; }

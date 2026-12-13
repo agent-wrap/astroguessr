@@ -1086,8 +1086,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ToggleCamera: $ => {
       const cameraOpen = !$.model.cameraOpen || $.model.phase === "Explore" && !!$.model.inspector
       updateExplore({ cameraOpen, inspector: null })
-      return $.evolve({ cameraOpen, hintsOpen: false, inspector: null })
+      const update = $.evolve({ cameraOpen, hintsOpen: false, inspector: null })
         .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) }))
+      if (!cameraOpen) return update.run(HtmlCommand.focus(CameraFocus, done))
+      return update
     },
     ResultDetails: $ => {
       const m = $.model
@@ -1938,7 +1940,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       skyPage && h.div.class("pilot instrument").attrs({
         id: "sky-camera-controls", hidden: present(observation), role: "group", "aria-label": "Atlas camera controls",
       }).children(
-        h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true")),
+        h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true"),
+          guessing && m.cameraOpen && m.tour !== 3 && h.button.class("eu-btn pilot-close").attrs({
+            type: "button", "aria-label": "Close sky camera",
+          }).on("click", M.ToggleCamera()).children("Close")),
         h.div.class("pilot-group").children(
           h.div.class("pilot-label").children(h.span.children("ROLL"), h.small.class("gesture-cue").children("Shift + drag"), h.output.attrs({ id: "roll-reading", "aria-label": "Camera roll" })),
           h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Roll orientation" }).children(
