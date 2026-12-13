@@ -1386,8 +1386,21 @@ kbd {
   .flight[data-mode="Guess"] .coordinate-ribbon { top: calc(var(--top) + 118px); }
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 135px); grid-template-columns: max-content; }
   .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console { width: min(255px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px)); }
-  .lock-console { max-height: min(70dvh, calc(100% - var(--top) - var(--bottom) - 62px)); }
   .flight[data-result-open="true"] .result-console { max-height: calc(100% - var(--top) - var(--bottom) - 62px); }
+}
+@media (max-width: 960px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console {
+    max-height: min(70dvh, calc(100% - var(--top) - var(--bottom) - 122px));
+    display: flex;
+    flex-direction: column;
+  }
+  .lock-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .lock-heading, .lock-commit { flex: none; }
+}
+@media (max-width: 780px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console {
+    max-height: min(70dvh, calc(100% - var(--top) - var(--bottom) - 111px));
+  }
 }
 
 @media (max-width: 370px) {
@@ -1531,6 +1544,21 @@ kbd {
   .flight:has(.result-console[data-comparison-focus]) .coordinate-ribbon > .frame-toggle { grid-row: span 2; }
   .flight:has(.result-console[data-comparison-focus]) .coordinate-ribbon > div { padding-inline: 5px; }
   .flight:has(.result-console[data-comparison-focus]) .coordinate-region { display: none; }
+}
+@media (min-width: 771px) and (max-width: 960px) and (max-height: 480px) and (orientation: landscape) {
+  .flight:has(.result-console[data-comparison-focus]) .view-select {
+    position: absolute;
+    left: 0;
+    top: 54px;
+  }
+  .flight:has(.result-console[data-comparison-focus]) .flight-head > :is(.flight-data, .review-back) {
+    grid-column: 3;
+    justify-self: end;
+  }
+  .flight:has(.result-console[data-comparison-focus]) .help-tools {
+    left: calc(var(--gutter) + 162px);
+    top: var(--top);
+  }
 }
 .flight[data-phase="Explore"] .utility {
   display: flex; align-items: stretch; gap: 4px; top: var(--top); min-height: var(--explore-toolbar);
