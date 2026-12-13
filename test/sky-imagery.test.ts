@@ -272,6 +272,7 @@ await test("retry deduplicates concurrent requests and retains the desired order
     return Promise.resolve(new Response(body))
   })
   const queue = new Map<number, FrameRequestCallback>()
+  let delayNative = false
   let nextFrame = 0
   async function drain() {
     let cycles = 0
@@ -301,7 +302,7 @@ await test("retry deduplicates concurrent requests and retains the desired order
       installed.set(name, layer)
       order.push(name)
       added.push(name)
-      host.dispatchEvent(new CustomEvent("AL:Layer.added", { detail: { layer } }))
+      if (!delayNative) host.dispatchEvent(new CustomEvent("AL:Layer.added", { detail: { layer } }))
       return layer
     },
     removeImageLayer(name) {
@@ -357,16 +358,30 @@ await test("retry deduplicates concurrent requests and retains the desired order
   imagery.updateSurveyView([84, -5.39], 1200, .05)
 
   imagery.set([{ id: "dss2", opacity: 0 }, { id: "fermi", opacity: 0 }])
+  assert.equal(installed.get("astro-fermi")?.getOpacity(), 0, "mute before the next frame")
   await drain()
-  assert.deepEqual(order, ["astro-dss2", "astro-fermi"])
-  assert.equal(backdropStatus.at(-1), "ready")
-  assert.equal(installed.get("astro-dss2")?.getOpacity(), 1)
-  assert.equal(installed.get("astro-fermi")?.getOpacity(), 0)
+  assert.equal(order.length, 0)
+  assert.equal(backdropStatus.at(-1), "off")
+  assert.deepEqual(sourceStatus.at(-1), {})
+  delayNative = true
+  imagery.set([{ id: "dss2", opacity: .6 }])
+  await drain()
+  const pending = installed.get("astro-dss2")
+  assert.ok(pending)
+  assert.equal(pending.getOpacity(), .6)
+  imagery.set([])
+  assert.equal(pending.getOpacity(), 0)
+  host.dispatchEvent(new CustomEvent("AL:Layer.added", { detail: { layer: pending } }))
+  assert.equal(order.length, 0, "a late native attachment must be removed before paint")
+  order.push("base")
+  host.dispatchEvent(new CustomEvent("AL:Layer.added", { detail: { layer: { layer: "base" } } }))
+  assert.equal(order.length, 0, "a vendor fallback also cannot paint in an empty selection")
+  delayNative = false
   imagery.set([{ id: "dss2", opacity: .5 }, { id: "fermi", opacity: 0 }])
   await drain()
   assert.equal(installed.get("astro-dss2")?.getOpacity(), .5)
   assert.equal(backdropStatus.at(-1), "off")
-  assert.equal(added.filter(id => id === "astro-dss2").length, 2)
+  assert.equal(added.filter(id => id === "astro-dss2").length, 3)
   imagery.set([{ id: "xmm", opacity: 1 }])
   assert.equal(imagery.needsCoverage(), true, "capture a stationary view before the XMM probe starts")
   imagery.set([{ id: "chandra", opacity: 1 }])

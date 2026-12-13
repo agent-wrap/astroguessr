@@ -46,6 +46,7 @@ export function mountOptics(port: HTMLElement, source: OpticalSource) {
     if (!width || !height || !portW || !portH) return
     const factor = scale()
     const w = width * factor, h = height * factor
+    port.toggleAttribute("data-exposure-framed", zoom === 1 && (w < portW - 1 || h < portH - 1))
     const clamp = (position: number, available: number) => Math.max(-available, Math.min(available, position))
     const limitX = Math.max(0, (w - portW) / 2)
     const limitY = Math.max(0, (h - portH) / 2)
@@ -152,6 +153,7 @@ export function mountOptics(port: HTMLElement, source: OpticalSource) {
     fit, magnify, stop,
     destroy() {
       stop()
+      port.removeAttribute("data-exposure-framed")
       lifecycle.abort()
       observer.disconnect()
     },

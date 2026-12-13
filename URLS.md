@@ -46,7 +46,7 @@ Version `1` uses `v=1&s=<URL-encoded JSON object>`, not Base64. `s` is a single 
 | `overlays.surveys` | Ordered array of `{id, enabled, opacity}`. Opacity is in `[0,1]` and is kept even for disabled surveys. A fresh or reset Explore view uses DSS2 at 100% beneath 2MASS at 20%. An explicit link keeps its own stack, including DSS2-only. |
 | `overlays.layers` | Boolean flags `stars`, `constellations`, `galaxies`, `simbad`, `grid`. Stars, constellations and grid default on; galaxies and SIMBAD default off. |
 | `overlays.gridOpacity` | Grid opacity in `[0,1]`, default `0.26`. |
-| `solo` | One survey ID or `null` (default). Solo does not discard the underlying stack. |
+| `solo` | One survey ID or `null` (default). Solo uses the selected survey's stored opacity (or its default if not in the stack) and does not discard the underlying stack. Zero opacity leaves the imagery blank. |
 | `marker` | Optional ICRS pin `[rightAscension, declination]` or `null` (default). |
 | `inspector` | Open section: `surveys`, `overlays`, `projection`, or `null` (closed, default). |
 | `expandedSurveys` | Expanded survey rows by ID, default `[]`. |

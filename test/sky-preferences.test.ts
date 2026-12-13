@@ -51,7 +51,8 @@ await test("the displayed reorder maps to bottom-to-top native stacking and solo
   const moved = moveSurvey(stack, "dss2", 2)
   assert.deepEqual(moved.map(layer => layer.id), ["2mass", "fermi", "dss2"])
   assert.deepEqual(activeSurveys(moved, null).map(layer => [layer.id, layer.opacity]), [["fermi", 0.3], ["dss2", 1]])
-  assert.deepEqual(activeSurveys(moved, "2mass"), [{ id: "2mass", opacity: 1 }])
+  assert.deepEqual(activeSurveys(moved, "2mass"), [{ id: "2mass", opacity: .7 }])
+  assert.deepEqual(activeSurveys(editSurvey(moved, "2mass", row => ({ ...row, opacity: 0 })), "2mass"), [{ id: "2mass", opacity: 0 }])
   assert.equal(moveSurvey(moved, "dss2", 3), moved)
 })
 

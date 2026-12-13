@@ -125,7 +125,7 @@ const M = UiSchema.TaggedEnum({
   ToggleCamera: {}, ResultDetails: {}, DetailChanged: { status: DetailStatus }, CatalogChanged: { status: CatalogStatus },
   OpenJournal: {}, CloseJournal: {}, GroupJournal: {}, SortJournal: { sort: JournalSort },
   ReviewAttempt: { attemptId: Schema.String, readId: Schema.optionalKey(Schema.Int) }, BackToJournal: {},
-  RouteChanged: {}, OpenExplore: {}, ShareScore: {}, ShareExplore: {}, ShareDone: { url: Schema.String, copied: Schema.Boolean },
+  RouteChanged: {}, OpenExplore: {}, ShareScore: {}, ShareExplore: {}, DismissExploreShare: {}, ShareDone: { url: Schema.String, copied: Schema.Boolean },
   ExploreLocate: {}, ClearExploreMarker: {}, FilterSurveys: { filters: SurveyFilters },
   ExploreCenter: { point: Coordinate },
   JournalRead: { id: Schema.Int, listing: JournalListing },
@@ -268,6 +268,7 @@ const PinCenterFocus = Html.ref("pin-center", "button")
 const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
 const CameraFocus = Html.ref("camera", "button")
+const ShareViewFocus = Html.ref("share-view", "button")
 const PipFocus = Html.ref("pip", "button")
 const GuideNext = Html.ref("guide-next", "button")
 const GuidePrevious = Html.ref("guide-previous", "button")
@@ -364,7 +365,7 @@ const load = Command.make("Load", {}, () => reader.load.pipe(
   }),
   Effect.catch(error => Effect.succeed(M.Failed({ error: error.message }))),
 ))
-const occlusionSelector = ".pip-hit, .pip-size, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .utility > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip"
+const occlusionSelector = ".pip-hit, .pip-size, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .explore-share, .utility > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip"
 function labelExclusions() {
   const host = document.getElementById("sky-labels")
   if (!host || !labels) return
@@ -892,6 +893,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const url = absoluteLink(`#/explore?${encodeExploreView(exploreView)}`)
       return $.evolve({ shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
     },
+    DismissExploreShare: $ => $.evolve({ shareLink: "", shareNotice: "" }).run(HtmlCommand.focus(ShareViewFocus, done)),
     ExploreLocate: $ => {
       if (!exploreView) return $.model
       const raField = document.getElementById("explore-ra"), decField = document.getElementById("explore-dec")
@@ -986,7 +988,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     DetailChanged: ($, { status }) => $.evolve({ detailStatus: status }),
     CatalogChanged: ($, { status }) => $.evolve({ catalogStatus: status }),
     ToggleCamera: $ => {
-      const cameraOpen = !$.model.cameraOpen
+      const cameraOpen = !$.model.cameraOpen || $.model.phase === "Explore" && !!$.model.inspector
       updateExplore({ cameraOpen, inspector: null })
       return $.evolve({ cameraOpen, hintsOpen: false, inspector: null })
         .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) }))
@@ -1116,6 +1118,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.cameraOpen) {
         updateExplore({ cameraOpen: false })
         return $.evolve({ cameraOpen: false }).run(stopMotion.make(), HtmlCommand.focus(CameraFocus, done))
+      }
+      if (m.phase === "Explore" && m.shareLink) {
+        return $.evolve({ shareLink: "", shareNotice: "" }).run(HtmlCommand.focus(ShareViewFocus, done))
       }
       return m
     },
@@ -1407,12 +1412,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const sourceNames = m.sources.join(" · ")
     const observation = m.mode === "Observation", preview = opposite(m.mode)
     const selectedImagery = activeSurveys(m.overlays.surveys, m.soloSurvey)
+    const noVisibleImagery = !selectedImagery.some(({ opacity }) => opacity > 0)
     const pendingSky = skySurveys.filter(({ id }) => m.imageryStatuses[id] === "loading"
-      && selectedImagery.some(layer => layer.id === id)).map(({ label }) => label)
+      && selectedImagery.some(layer => layer.id === id && layer.opacity > 0)).map(({ label }) => label)
     if (m.backdropStatus === "loading" && !pendingSky.includes("DSS2 color")) pendingSky.push("DSS2 backdrop")
     if (visibleLayers(m).simbad && m.catalogStatus === "loading") pendingSky.unshift("SIMBAD")
     let skyStatus = ""
-    if (pendingSky.length) skyStatus = `Loading ${pendingSky[0]}${pendingSky.length > 1 && ` +${pendingSky.length - 1}` || ""}`
+    if (noVisibleImagery) skyStatus = "No survey imagery visible. Enable a survey above 0%."
+    else if (pendingSky.length) skyStatus = `Loading ${pendingSky[0]}${pendingSky.length > 1 && ` +${pendingSky.length - 1}` || ""}`
     else if (m.detailStatus === "refining") skyStatus = "Refining sky imagery…"
     else if (m.detailStatus === "resolution-limit") skyStatus = "Survey detail limit"
     else if (m.backdropStatus === "unavailable") skyStatus = "DSS2 backdrop unavailable"
@@ -1531,7 +1538,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     if (m.lockRequest) lockCopy = "Saving the locked guess…"
     const lockLabel = m.result && "View saved reveal" || m.lockRequest && "Saving…" ||
       (m.journalWriteFailed || m.lockDraft) && "Retry save" || "Lock Coordinates"
-    const cameraOpen = m.cameraOpen || m.tour === 3
+    const cameraOpen = (m.cameraOpen || m.tour === 3) && !(exploring && m.inspector)
     const cameraLabel = cameraOpen && "Hide sky camera" || "Show sky camera"
     const detailLabel = m.resultOpen && "Hide details" || "Details"
     let surveyLabel = "Starting atlas"
@@ -1587,16 +1594,20 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.button.class("identity cockpit-home eu-btn").attrs({ type: "button", "aria-label": "Home" })
           .on("click", M.Home()).children(identity()),
         h.h1.children("Explore"),
-        button("Share view", M.ShareExplore()).attr("disabled", present(!m.atlas)),
-        (m.shareLink || m.shareNotice) && sharing("Explore link"),
+        h.button.ref(ShareViewFocus).class("eu-btn").attrs({ type: "button", disabled: present(!m.atlas) })
+          .on("click", M.ShareExplore()).children("Share view"),
+        m.shareLink && h.div.class("explore-share instrument").children(
+          sharing("Explore link"), tool("×", "Close share link", M.DismissExploreShare()),
+        ),
       ),
       exploring && h.form.class("explore-location instrument").attrs({ "aria-label": "Go to sky coordinates", novalidate: "" })
         .on("submit", M.ExploreLocate(), { preventDefault: true }).children(
           h.label.children("RA (°)", h.input.attrs({ id: "explore-ra", type: "number", step: "any", inputmode: "decimal", placeholder: "0–360" })),
           h.label.children("Dec (°)", h.input.attrs({ id: "explore-dec", type: "number", step: "any", inputmode: "decimal", placeholder: "−90–90" })),
           h.button.class("eu-btn").attrs({ type: "submit", disabled: present(!m.atlas) }).children("Go"),
-          m.exploreLocationError && h.p.attr("role", "status").children(m.exploreLocationError),
-          m.exploreMarker && button("Clear marker", M.ClearExploreMarker()),
+          h.p.attr("role", "status").children(m.exploreLocationError),
+          button("Clear marker", M.ClearExploreMarker(), "explore-clear")
+            .attrs({ "data-marker-visible": yes(!!m.exploreMarker), disabled: present(!m.exploreMarker) }),
         ),
       flight && h.header.class("flight-head").children(
         h.button.class("identity instrument cockpit-home").attrs({
@@ -1684,7 +1695,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         }).children(
           h.div.class("drawer-title").children(h.strong.children("Surveys"), tool("×", "Close surveys", M.DismissInspector({}))),
           tip(6, "tour-inspector-inline"),
-          h.p.class("surveys-intro").children("Turn on imagery and blend it with opacity. Partial surveys can be blank in this field."),
+          h.p.class("surveys-intro").children("Blend enabled surveys with their opacity. Solo uses the selected survey’s opacity. Partial surveys can be blank here."),
           h.div.class("inspector-actions").children(
             button("Reset surveys", M.ResetSurveys()),
             m.soloSurvey && button("Show stack", M.CompareSurveys()),
@@ -1712,7 +1723,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               const meta = skySurveys.find(item => item.id === layer.id)
               if (!meta) return null
               const active = m.soloSurvey === layer.id || !m.soloSurvey && layer.enabled
-              const status = active && (m.imageryStatuses[layer.id] ?? "loading") || "off"
+              const status = active && (layer.opacity === 0 && "transparent" || m.imageryStatuses[layer.id] || "loading") || "off"
               const retryBackdrop = layer.id === "dss2" && m.backdropStatus === "unavailable"
               const hint = status === "ready" && m.surveyHints[layer.id]
               const hintCopy = hint === "outside-coverage" && "No coverage here" || hint === "native-detail-limit" && "Detail limit" || ""
@@ -1743,8 +1754,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                   h.div.class("survey-state-slot").children(
                     h.small.class(retryBackdrop && "visually-hidden" || "survey-status").attrs({ id: statusId, role: "status" }).children(
                       status === "off" && (layer.enabled && "Hidden by Solo" || "Off")
-                        || status === "ready" && layer.opacity === 0 && "Transparent"
-                        || status !== "off" && imageryCopy[status]),
+                        || status === "transparent" && "Transparent"
+                        || status !== "off" && status !== "transparent" && imageryCopy[status]),
                     hintCopy && h.small.class("survey-hint").attr("id", `${statusId}-hint`).children(hintCopy),
                     retryBackdrop && button("Retry", M.RetrySurvey({ id: layer.id }), "survey-backdrop-retry")
                       .attrs({ "aria-label": "Retry DSS2 background", title: "DSS2 backdrop unavailable" }),
@@ -2054,9 +2065,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             ),
           ),
           h.div.class("journal-controls instrument").children(
-            cockpitDropdown(h, { id: "journal-sort", label: "Sort by", value: m.journalSort,
-              options: JournalSort.literals.map(sort => ({ value: sort, label: sortLabels[sort], message: M.SortJournal({ sort }) })) }),
-            pressedButton(h, M.GroupJournal(), m.journalGrouped).children("Group by constellation"),
+            h.div.class("journal-actions").children(
+              cockpitDropdown(h, { id: "journal-sort", label: "Sort by", value: m.journalSort,
+                options: JournalSort.literals.map(sort => ({ value: sort, label: sortLabels[sort], message: M.SortJournal({ sort }) })) }),
+              pressedButton(h, M.GroupJournal(), m.journalGrouped).children("Group by constellation"),
+            ),
             h.span.class("journal-feed-context").children(`DSS2 · ${journalSkyPreviewWidthDeg}° · north up`),
           ),
           (m.journal?.storage === "memory" || !!m.journal?.sessionOnly) && h.p.class("journal-notice").attr("role", "status")
@@ -2074,10 +2087,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             || journalList(entries)),
         ),
       ),
-      skyPage && !observation && h.div.class("atlas-refining")
+      skyPage && (!observation || noVisibleImagery) && h.div.class("atlas-refining")
         .attrs({ role: "status", "aria-atomic": "true", "data-detail": m.detailStatus,
-          "data-sky-loading": yes(pendingSky.length > 0), title: pendingSky.join(", ") || undefined }).children(
-          skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
+          "data-sky-loading": yes(!noVisibleImagery && pendingSky.length > 0), "data-survey-empty": yes(noVisibleImagery),
+          title: !noVisibleImagery && pendingSky.join(", ") || undefined }).children(
+          !noVisibleImagery && skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
           skyStatus && h.span.children(skyStatus)),
       skyPage && h.a.class("survey-credit").attrs({
         href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",

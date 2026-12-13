@@ -77,7 +77,7 @@ export function moveSurvey(layers: readonly Layer[], id: Survey, destination: nu
 }
 
 export function activeSurveys(layers: readonly Layer[], solo: Survey | null) {
-  if (solo) return [{ id: solo, opacity: 1 }]
+  if (solo) return [{ id: solo, opacity: (layers.find(layer => layer.id === solo) ?? defaultSurvey(solo)).opacity }]
   return layers.filter(layer => layer.enabled)
 }
 

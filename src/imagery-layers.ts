@@ -88,8 +88,8 @@ export function imageryLayers(
   const backdropListeners = new Set<(status: SkyImageryBackdropStatus) => void>()
   const hintListeners = new Set<(hints: SkySurveyHints) => void>()
   const events = new AbortController()
-  let wanted: readonly SkyImageryLayer[] = [{ id: "dss2", opacity: 1 }]
-  let current: SkyImageryLayersStatus = { dss2: "loading" }
+  let wanted: readonly SkyImageryLayer[] = []
+  let current: SkyImageryLayersStatus = {}
   let backdropStatus: SkyImageryBackdropStatus = "off"
   let hints: SkySurveyHints = {}
   let viewWidth = 0
@@ -127,14 +127,20 @@ export function imageryLayers(
   }
 
   function needsBackdrop() {
-    if (disposed || wanted.some(({ id, opacity }) => id === "dss2" && opacity > 0)) return false
-    return !wanted.some(({ id, opacity }) => opacity > 0 && entries.get(id)?.state === "ready" &&
+    if (disposed || !wanted.length || wanted.some(({ id }) => id === "dss2")) return false
+    return !wanted.some(({ id }) => entries.get(id)?.state === "ready" &&
       entries.get(id)?.source?.metadata.skyFraction === 1)
   }
 
   function effectiveLayers(): readonly SkyImageryLayer[] {
     if (needsBackdrop()) return [{ id: "dss2", opacity: 1 }, ...wanted.filter(({ id }) => id !== "dss2")]
     return wanted
+  }
+
+  function removeNativeFallback() {
+    for (const layer of viewer.getStackLayers()) {
+      if (![...entries.values()].some(entry => entry.layer?.layer === layer)) viewer.removeImageLayer(layer)
+    }
   }
 
   function publishSurveyHints() {
@@ -274,9 +280,9 @@ export function imageryLayers(
         } catch {
           failed()
         }
-      } else if (entry.state === "ready") {
+      } else {
         if (entry.layer.getOpacity() !== alpha) entry.layer.setOpacity(alpha)
-        order.push(entry.layer.layer)
+        if (entry.state === "ready") order.push(entry.layer.layer)
       }
     }
     const nativeOrder = [...viewer.getStackLayers()]
@@ -305,8 +311,10 @@ export function imageryLayers(
         if (disposed && [...entries.values()].every(candidate => candidate.state !== "loading")) events.abort()
       }
       schedule()
-      break
+      return
     }
+    // Aladin can add its own base survey after a failed first native layer.
+    if (!wanted.length) removeNativeFallback()
   }, { signal: events.signal })
   schedule()
 
@@ -337,8 +345,13 @@ export function imageryLayers(
     set(layers: readonly SkyImageryLayer[]) {
       if (disposed) return
       const unique = new Map(layers.map(({ id, opacity }) => [id, { id, opacity: layerOpacity(opacity) }]))
-      wanted = [...unique.values()]
-      if (!unique.has("xmm")) {
+      wanted = [...unique.values()].filter(({ opacity }) => opacity > 0)
+      if (!wanted.length) {
+        // Hide even an attachment that has not emitted its ready event yet.
+        for (const { layer } of entries.values()) layer?.setOpacity(0)
+        removeNativeFallback()
+      }
+      if (!wanted.some(({ id }) => id === "xmm")) {
         viewport = undefined
         xmmHidden = false
       }

@@ -29,11 +29,13 @@ See the [README](README.md) for setup and credits.
   skies layer 2MASS at 20% over DSS2 at 100%. Filters change the displayed
   rows without changing the configured or active map layers.
   Toggle a survey directly, blend it with its opacity slider, reorder enabled
-  layers by drag or arrow buttons, or solo one to compare. Partial surveys
-  may be blank in parts of the sky.
-  A temporary DSS2 background fills in when no active full-sky survey is
-  configured without changing your survey selections. The sky status shows
-  the fallback without moving the rows; retry from the DSS2 row if it fails.
+  layers by drag or arrow buttons, or solo one at its stored opacity to compare.
+  Partial surveys may be blank in parts of the sky.
+  When every survey is off or at 0% (including a solo survey at 0%), the
+  atlas shows no imagery and keeps the other overlays. The bottom status
+  explains how to restore imagery. A positive-opacity selection can still
+  use a temporary DSS2 backdrop while no selected full-sky layer is ready.
+  This does not change your selection; retry from the DSS2 row if it fails.
   Large stacks can use substantial memory, so stacks with more than four active surveys reopen
   with only DSS2 enabled. Use **Overlays** to control the grid, stars,
   constellations, galaxies and [SIMBAD from CDS](https://simbad.cfa.harvard.edu/simbad/)
