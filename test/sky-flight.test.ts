@@ -21,9 +21,9 @@ await test("caps vary across flight seeds, rounds and difficulties; poles and wr
       const medium = searchCap({ difficulty: "Medium", seed }, id, target)
       const hard = searchCap({ difficulty: "Hard", seed }, id, target)
       assert.ok(easy && medium && hard)
-      assert.equal(easy.radius, 3)
-      assert.equal(medium.radius, 15)
-      assert.equal(hard.radius, 45)
+      assert.ok(Math.abs(easy.radius - 4.05) < 1e-12)
+      assert.equal(medium.radius, 18)
+      assert.ok(Math.abs(hard.radius - 51.75) < 1e-12)
       assert.deepEqual(easy.center, searchCap({ difficulty: "Easy", seed }, id, target)?.center)
       assert.notDeepEqual(easy.center, searchCap({ difficulty: "Easy", seed }, "target-2", target)?.center)
       assert.notDeepEqual(easy.center, searchCap({ difficulty: "Easy", seed: "other-flight" }, id, target)?.center)
@@ -38,7 +38,8 @@ await test("caps vary across flight seeds, rounds and difficulties; poles and wr
           assert.ok(Math.abs(separation(vertex, cap.center) - cap.radius) < 1e-10)
         }
       }
-      assert.notEqual(Math.round(separation(easy.center, target) / 3 * 1e6), Math.round(separation(medium.center, target) / 15 * 1e6))
+      assert.notEqual(Math.round(separation(easy.center, target) / easy.radius * 1e6),
+        Math.round(separation(medium.center, target) / medium.radius * 1e6))
     }
   }
   assert.ok(fractions.size > 40 && bearings.size > 60)
@@ -58,7 +59,7 @@ await test("catalog footprints and their edges fit exposure-scaled caps with sph
       const medium = searchCap({ difficulty: "Medium", seed }, round.id, round.center, round.footprint)
       const hard = searchCap({ difficulty: "Hard", seed }, round.id, round.center, round.footprint)
       assert.ok(easy && medium && hard)
-      assert.ok(easy.radius >= Math.max(3, field * 3.6))
+      assert.ok(easy.radius >= Math.max(3, field * 3.6) * 1.35)
       assert.ok(medium.radius > easy.radius * 2 && hard.radius > medium.radius * 2)
       if (n === 0) sizes.push({ field, easy: easy.radius, medium: medium.radius, hard: hard.radius })
       for (const cap of [easy, medium, hard]) {
@@ -123,17 +124,19 @@ await test("the wider Easy guides stay off center on every catalog exposure", ()
 })
 
 await test("Easy grows the captured baseline radius and offset fivefold at RA wrap and both poles", () => {
-  const fixtures: readonly (readonly [string, string, Point, readonly Point[], number, number])[] = [
-    ["legacy-replay", "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]], 0.1021137123947928, 0.02591016939483007],
-    ["edge-pole", "north", [12, 90], [], 0.055, 0.028656865587000296],
-    ["space", "south", [340, -90], [], 0.055, 0.011740581418678181],
+  const fixtures: readonly (readonly [string, string, Point, readonly Point[], number, Point])[] = [
+    ["legacy-replay", "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]], 0.510568561973964, [359.4844203290411, 67.05903429445321]],
+    ["edge-pole", "north", [12, 90], [], 0.275, [278.1384152993574, 89.85671567206501]],
+    ["space", "south", [340, -90], [], 0.275, [348.56964397244104, -89.9412970929066]],
   ]
-  for (const [seed, id, target, footprint, oldRadius, oldOffset] of fixtures) {
+  for (const [seed, id, target, footprint, oldRadius, oldCenter] of fixtures) {
     const cap = searchCap({ difficulty: "Guided", seed }, id, target, footprint)
     assert.ok(cap)
+    const oldOffset = separation(target, oldCenter)
     assert.ok(Math.abs(cap.radius - oldRadius * 5) < 1e-14)
-    assert.ok(Math.abs(cap.openingRadius - oldRadius * 15) < 1e-14)
+    assert.equal(cap.openingRadius, cap.radius)
     assert.ok(Math.abs(separation(cap.center, target) - oldOffset * 5) < 1e-10)
+    assert.ok(Math.abs(separation(cap.center, oldCenter) - oldOffset * 4) < 1e-10)
     for (const t of [0, 0.17, 0.38, 0.6, 0.93, 1]) {
       assert.ok(Math.abs(separation(cap.at(t), cap.center) - cap.radius) < 1e-10)
     }
@@ -154,7 +157,8 @@ await test("rotated footprints fit for every guided tier across RA wrap and both
           continue
         }
         assert.ok(cap && cap.radius > previous && cap.openingRadius >= cap.radius)
-        assert.ok(separation(cap.center, center) >= cap.radius * .2 - 1e-10)
+        const offset = separation(cap.center, center)
+        assert.ok(offset >= cap.radius * .2 - 1e-10)
         for (const [i, a] of footprint.entries()) {
           const b = footprint[(i + 1) % footprint.length]
           assert.ok(b)
@@ -169,20 +173,40 @@ await test("rotated footprints fit for every guided tier across RA wrap and both
   }
 })
 
+await test("Easy scales the nominal cap, not the old footprint-expanded cap", () => {
+  const center: Point = [359.93, 0.15]
+  const footprint = [offset(center, -.8, .5), offset(center, .6, 1.1),
+    offset(center, .8, -.5), offset(center, -.6, -1.1)]
+  const cap = searchCap({ difficulty: "Guided", seed: "rotated-0" }, "rotated-footprint", center, footprint)
+  assert.ok(cap)
+  const oldNominal = 1.1902795322860515
+  const oldExpanded = 1.6995988374856132
+  const oldCenter: Point = [0.0821313608867058, -0.21267150652725314]
+  const ratio = 5 * oldNominal / oldExpanded
+  const oldOffset = separation(center, oldCenter)
+  assert.ok(Math.abs(cap.radius - 5 * oldNominal) < 1e-9)
+  assert.ok(Math.abs(separation(cap.center, center) - oldOffset * ratio) < 1e-9)
+  assert.ok(Math.abs(separation(cap.center, oldCenter) - oldOffset * (ratio - 1)) < 1e-9)
+})
+
 await test("only the three highest visible difficulties require a distance estimate", () => {
   assert.deepEqual(difficulties.map(requiresDistance), [false, false, true, true, true])
 })
 
-await test("renamed levels reproduce pre-change seeded challenge geometry", () => {
-  const expected: readonly (readonly [Difficulty, string, Point, number])[] = [
-    ["Easy", "Medium", [3.086858482935554, 68.74558994477307], 4.794808091230202],
-    ["Medium", "Hard", [23.14296567965465, 63.71705913122651], 18.140914159652855],
-    ["Hard", "Hardcore", [353.5443566582807, 42.84952139726884], 48.589616182460404],
+await test("higher guided tiers scale the captured radii and offsets without changing bearings or labels", () => {
+  const expected: readonly (readonly [Difficulty, string, Point, number, number])[] = [
+    ["Easy", "Medium", [3.086858482935554, 68.74558994477307], 4.794808091230202, 1.35],
+    ["Medium", "Hard", [23.14296567965465, 63.71705913122651], 18.140914159652855, 1.2],
+    ["Hard", "Hardcore", [353.5443566582807, 42.84952139726884], 48.589616182460404, 1.15],
   ]
-  for (const [id, label, center, radius] of expected) {
+  for (const [id, label, center, radius, scale] of expected) {
     assert.equal(difficultyLabels[id], label)
-    const cap = searchCap({ difficulty: id, seed: "legacy-replay" }, "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]])
-    assert.ok(cap && separation(cap.center, center) < 1e-9 && Math.abs(cap.radius - radius) < 1e-9)
+    const target: Point = [359.8, 67.1]
+    const cap = searchCap({ difficulty: id, seed: "legacy-replay" }, "wrap", target, [[359.6, 67.01], [0.25, 67.2]])
+    const previousOffset = separation(target, center)
+    assert.ok(cap && Math.abs(cap.radius - radius * scale) < 1e-9)
+    assert.ok(Math.abs(separation(cap.center, target) - previousOffset * scale) < 1e-9)
+    assert.ok(Math.abs(separation(cap.center, center) - previousOffset * (scale - 1)) < 1e-9)
     assert.equal(cap.openingRadius, cap.radius)
   }
   assert.equal(difficultyLabels.Hardcore, "Singularity")

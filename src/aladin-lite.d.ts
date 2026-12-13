@@ -40,7 +40,7 @@ declare module "aladin-lite" {
     setOverlayImageLayer(layer: HiPSLayer, name: string): HiPSLayer
     removeImageLayer(name: string): void
     getStackLayers(): readonly string[]
-    readonly view: { swapLayers(first: string, second: string): void; requestRedraw(): void }
+    readonly view: { swapLayers(first: string, second: string): void; requestRedraw(): void; readonly wasm: { isInerting(): boolean } }
     setCooGrid(options: { readonly enabled: boolean; readonly opacity: number }): void
     getRaDec(): Iterable<number>
     getFov(): Point

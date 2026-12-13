@@ -3,7 +3,7 @@ import { offset } from "./astro.js"
 import { constellationAt, constellationBoundaries } from "./constellation.js"
 import { type Point, type Observation } from "./catalog.js"
 import { greatCircle, guessFramePoint, openingFov, signedRoll, projectionFov, targetImageRoll, type SkyProjectionId } from "./sky-geometry.js"
-import type { ComparisonPlacement } from "./sky-comparison.js"
+import { mountSkyComparison, type ComparisonPlacement } from "./sky-comparison.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
@@ -65,17 +65,18 @@ export function startAtlas(
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
   const exploreCameraListeners = new Set<(camera: ExploreCamera) => void>()
+  const cameraPoseListeners = new Set<(camera: ExploreCamera) => void>()
   const detailListeners = new Set<(status: SkyDetailStatus) => void>()
   const simbad = simbadOverlay(host, A, viewer, center, overlay.project, surveys?.fetch)
   const imagery = imageryLayers(A, viewer, host, undefined, surveys)
-  let registered: ReturnType<typeof import("./sky-comparison.js").mountSkyComparison> | undefined
-  let guessed: typeof registered
-  let pinRotation: number | undefined
+  let registered: ReturnType<typeof mountSkyComparison> | undefined
+  let fieldLayer: typeof registered
+  let clueLease: object | undefined
   let fieldRotation: number | undefined
   let fieldPlacement: ComparisonPlacement | undefined
   const paintRing = ringLayer.draw.bind(ringLayer)
   ringLayer.draw = context => {
-    if (revealed && registered && host.parentElement?.dataset["primary"] !== "false") registered.draw(projection())
+    if ((!round || revealed) && registered && host.parentElement?.dataset["primary"] !== "false") registered.draw(projection())
     else paintRing(context)
   }
   function clearRegistered() {
@@ -83,8 +84,9 @@ export function startAtlas(
     registered = undefined
   }
   function clearGuessed() {
-    guessed?.dispose()
-    guessed = undefined
+    clueLease = undefined
+    fieldLayer?.dispose()
+    fieldLayer = undefined
   }
   let round: Observation | undefined
   let region: SkyCap | undefined
@@ -95,7 +97,6 @@ export function startAtlas(
   let easyGuide = false
   let comparison: SkyArc | undefined
   let frame = 0
-  let fieldPoints: [Point, Point, Point, Point] | undefined
   let fieldCenter: Point | undefined
   let cursorDirty = false
   let markersDirty = false
@@ -128,6 +129,8 @@ export function startAtlas(
   let gridOpacity = 0.26
   let gridChanged = false
   let lastExploreCamera: ExploreCamera | undefined
+  let lastCameraPose: ExploreCamera | undefined
+  let poseTimer = 0
   const motion = cameraMotion((x, y, angle, logScale) => {
     if (x || y) pan(x, y)
     if (angle) roll(angle)
@@ -141,20 +144,46 @@ export function startAtlas(
       projectionId, project: overlay.project }
   }
 
-  function readExploreCamera(): ExploreCamera | undefined {
+  function readCameraPose(): ExploreCamera | undefined {
+    if (signal.aborted) return
     const pointing = center()
     const width = viewer.getFov()[0]
     const roll = viewer.getRotation()
     if (!pointing || Math.abs(pointing[1]) > 90 || !Number.isFinite(width) || width <= 0 || !Number.isFinite(roll)) return undefined
-    return normalizeExploreCamera({ center: pointing, horizontalFov: width, roll, projection: projectionId })
+    const [ra, dec] = pointing
+    let longitude = ra
+    if (ra < 0 || ra >= 360) longitude = (ra % 360 + 360) % 360
+    return { center: [longitude, dec],
+      horizontalFov: width, roll, projection: projectionId }
+  }
+
+  function readExploreCamera(): ExploreCamera | undefined {
+    const camera = readCameraPose()
+    if (camera) return normalizeExploreCamera(camera)
+    return undefined
+  }
+
+  function samePose(camera: ExploreCamera, previous: ExploreCamera | undefined) {
+    return previous && camera.projection === previous.projection &&
+      camera.horizontalFov === previous.horizontalFov && camera.roll === previous.roll &&
+      camera.center[0] === previous.center[0] && camera.center[1] === previous.center[1]
+  }
+
+  function scheduleCameraPose() {
+    if (!cameraPoseListeners.size || revealed) return
+    clearTimeout(poseTimer)
+    poseTimer = window.setTimeout(() => {
+      const camera = readCameraPose()
+      if (!camera || revealed || samePose(camera, lastCameraPose)) return
+      lastCameraPose = camera
+      for (const listener of cameraPoseListeners) listener(camera)
+    }, 120)
   }
 
   function publishExploreCamera() {
     if (round || exploreCameraListeners.size === 0) return
     const camera = readExploreCamera()
-    if (!camera || (lastExploreCamera && camera.projection === lastExploreCamera.projection &&
-      camera.horizontalFov === lastExploreCamera.horizontalFov && camera.roll === lastExploreCamera.roll &&
-      camera.center[0] === lastExploreCamera.center[0] && camera.center[1] === lastExploreCamera.center[1])) return
+    if (!camera || samePose(camera, lastExploreCamera)) return
     lastExploreCamera = camera
     for (const listener of exploreCameraListeners) listener(camera)
   }
@@ -254,11 +283,9 @@ export function startAtlas(
   }
 
   function clearField() {
-    fieldPoints = undefined
     fieldCenter = undefined
     fieldRotation = undefined
     fieldPlacement = undefined
-    boxLayer.removeAll()
   }
 
   function currentRotation() {
@@ -269,40 +296,22 @@ export function startAtlas(
 
   function updateField() {
     if (!round || revealed) return
-    const c = pinRotation !== undefined && pin || center()
-    const rotation = pinRotation ?? currentRotation()
+    const c = center()
+    const rotation = currentRotation()
     if (!c || rotation === undefined) return
     if (fieldCenter?.[0] === c[0] && fieldCenter[1] === c[1] && fieldRotation === rotation) return
     const size = round.fovDeg
-    const place = (u: number, v: number) => guessFramePoint(c, size, rotation, u, v)
-    fieldPlacement = place
+    fieldPlacement = (u, v) => guessFramePoint(c, size, rotation, u, v)
     fieldCenter = c
     fieldRotation = rotation
-    const vertices: [Point, Point, Point, Point] = [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]
-    if (fieldPoints) {
-      fieldPoints[0] = vertices[0]
-      fieldPoints[1] = vertices[1]
-      fieldPoints[2] = vertices[2]
-      fieldPoints[3] = vertices[3]
-    } else {
-      fieldPoints = vertices
-      boxLayer.add(A.polygon(fieldPoints))
-    }
   }
 
-  function showField() {
-    if (!round || revealed || fieldPoints) return
-    updateField()
-  }
-
-  // Aladin 3.9.5 retains the polygon's vertex array. Updating it at paint time
-  // uses the camera for that frame, including inertia between position events.
+  // Position events are throttled; the native overlay reuses the camera from the current sky paint.
   const paintField = boxLayer.draw.bind(boxLayer)
-  boxLayer.draw = context => {
-    if (!round || revealed || !fieldPoints) return
+  boxLayer.draw = () => {
+    if (!round || revealed || !fieldLayer || host.parentElement?.dataset["primary"] === "false") return
     updateField()
-    if (guessed && fieldPlacement && host.parentElement?.dataset["primary"] !== "false") guessed.draw(projection(), fieldPlacement)
-    else paintField(context)
+    if (fieldPlacement) fieldLayer.draw(projection(), fieldPlacement)
   }
 
   function scheduleFrame() {
@@ -346,12 +355,11 @@ export function startAtlas(
         markersDirty = false
         const target = revealed && round?.center || undefined
         const cap = !revealed && region || undefined
-        overlay.draw(pin, target, comparison, cap)
+        overlay.draw((revealed || !round) && pin || undefined, target, comparison, cap)
       }
       if (projectionDirty) {
         projectionDirty = false
         const pointing = center()
-        showField()
         if (imagery.needsCoverage()) {
           if (pointing) imagery.checkCoverage(pointing, coverageRadius(projectionId, pointing, viewer.getSize(), worldFromPixel))
           else imagery.checkCoverage(undefined, undefined)
@@ -364,6 +372,7 @@ export function startAtlas(
           for (const listener of projections) listener(view)
         }
         publishExploreCamera()
+        scheduleCameraPose()
       }
       if (onRoll) {
         const angle = signedRoll(viewer.getRotation())
@@ -471,7 +480,18 @@ export function startAtlas(
 
   function pinCenter() {
     const point = center()
-    if (!revealed && point) onPin(point, currentRotation())
+    if (!round && point) onPin(point, currentRotation())
+  }
+
+  function restoreCameraPose(camera: ExploreCamera) {
+    if (signal.aborted || revealed) return
+    stopMotion()
+    setProjection(camera.projection)
+    viewer.gotoRaDec(...camera.center)
+    viewer.setRotation(camera.roll)
+    setFov(camera.horizontalFov)
+    readCenter()
+    cameraChanged()
   }
 
   function frameTarget(round: Observation, rotation?: number) {
@@ -481,35 +501,97 @@ export function startAtlas(
     cameraChanged()
   }
 
-  function target() {
+  const comparisonAnchors: readonly Point[] = [[.7, .5], [.5, .41], [.82, .45], [.82, .55],
+    [.5, .35], [.7, .35], [.35, .5], [.5, .65], [.82, .65], [.35, .35],
+    [.5, .43], [.5, .38], [.5, .32], [.5, .28], [.5, .24], [.7, .28], [.35, .28],
+    [.4, .38], [.6, .38], [.4, .43], [.6, .43]]
+  const landscapeAnchors: readonly Point[] = [[.62, .55], [.68, .55], [.74, .55], [.78, .55],
+    [.62, .6], [.68, .6], [.74, .6], [.78, .6], [.62, .66], [.68, .66], [.74, .66], [.78, .66],
+    [.62, .72], [.68, .72], [.74, .72], [.78, .72]]
+  function unoccludedSky(occlusions: readonly SkyOcclusion[]) {
+    const [width, height] = viewer.getSize()
+    const blocked = (point: Point) => occlusions.some(([left, top, right, bottom]) =>
+      point[0] >= left && point[0] <= right && point[1] >= top && point[1] <= bottom)
+    const visible = (point: Point | undefined) => !!point && point[0] > 12 && point[0] < width - 12 &&
+      point[1] > 12 && point[1] < height - 12 && !blocked(point)
+    const clearFootprint = (observation: Observation) => {
+      let left = width, top = height, right = 0, bottom = 0
+      for (const corner of observation.footprint) {
+        const point = overlay.project(corner)
+        if (!visible(point) || !point) return false
+        left = Math.min(left, point[0])
+        top = Math.min(top, point[1])
+        right = Math.max(right, point[0])
+        bottom = Math.max(bottom, point[1])
+      }
+      return !occlusions.some(([x1, y1, x2, y2]) => left <= x2 && right >= x1 && top <= y2 && bottom >= y1)
+    }
+    const pointAt = (center: Point, anchor: Point) => {
+      if (blocked([width * anchor[0], height * anchor[1]])) return
+      viewer.gotoRaDec(...center)
+      return worldFromPixel(width * (1 - anchor[0]), height * (1 - anchor[1]))
+    }
+    let anchors = comparisonAnchors
+    if (width >= 1.5 * height && height <= 480 && width <= 960 && occlusions.length) {
+      anchors = [...comparisonAnchors, ...landscapeAnchors]
+    }
+    return { visible, clearFootprint, pointAt, anchors }
+  }
+
+  function testPointings(center: Point, sky: ReturnType<typeof unoccludedSky>, fits: () => boolean) {
+    viewer.gotoRaDec(...center)
+    if (fits()) return true
+    for (const anchor of sky.anchors) {
+      const pointing = sky.pointAt(center, anchor)
+      if (!pointing) continue
+      viewer.gotoRaDec(...pointing)
+      if (fits()) return true
+    }
+    return false
+  }
+
+  function widenComparison() {
+    const fov = viewer.getFov()[0]
+    const next = projectionFov(projectionId, fov * 1.27)
+    if (next <= fov + 1e-9) return false
+    setFov(next)
+    return true
+  }
+
+  function fitTarget(observation: Observation, sky: ReturnType<typeof unoccludedSky>) {
+    const field = viewer.getFov()[0]
+    for (let i = 0; i < 8; i++) {
+      if (testPointings(observation.center, sky, () => sky.clearFootprint(observation))) return
+      if (!widenComparison()) break
+    }
+    setFov(field)
+    if (!testPointings(observation.center, sky, () => sky.visible(overlay.project(observation.center)))) {
+      viewer.gotoRaDec(...observation.center)
+    }
+  }
+
+  function target(occlusions: readonly SkyOcclusion[] = []) {
     if (!round || !revealed) return
     stopMotion()
     frameTarget(round, targetImageRoll(round.imageUpPositionAngleDeg))
+    fitTarget(round, unoccludedSky(occlusions))
+    cameraChanged()
   }
 
-  function frameComparison(from: Point, to: Point, arc: SkyArc, fieldWidth: number, occlusions: readonly SkyOcclusion[]) {
-    viewer.gotoRaDec(...arc.at(0.5))
+  function frameComparison(from: Point, observation: Observation, arc: SkyArc, occlusions: readonly SkyOcclusion[]) {
+    const midpoint = arc.at(0.5)
+    const fieldWidth = Math.max(...observation.fovDeg) * 2.75
     setFov(Math.min(360, Math.max(fieldWidth, arc.angle * 1.4)))
-    const [width, height] = viewer.getSize()
+    const sky = unoccludedSky(occlusions)
     for (let i = 0; i < 9; i++) {
-      const a = overlay.project(from), b = overlay.project(to)
-      if (a && b) {
-        const limit = Math.max(1,
-          Math.abs(a[0] - width / 2) / (width * 0.36), Math.abs(b[0] - width / 2) / (width * 0.36),
-          Math.abs(a[1] - height / 2) / (height * 0.36), Math.abs(b[1] - height / 2) / (height * 0.36))
-        const blocked = (point: Point) => occlusions.some(([left, top, right, bottom]) =>
-          point[0] >= left && point[0] <= right && point[1] >= top && point[1] <= bottom)
-        const pathBlocked = occlusions.length > 0 && Array.from({ length: 25 }, (_, n) => {
-          const projected = overlay.project(arc.at(n / 24))
-          return projected !== undefined && blocked(projected)
-        }).some(Boolean)
-        if (limit <= 1.02 && !pathBlocked) break
+      if (testPointings(midpoint, sky, () => sky.visible(overlay.project(from)) && sky.clearFootprint(observation))) {
+        cameraChanged()
+        return
       }
-      const fov = viewer.getFov()[0]
-      const next = projectionFov(projectionId, fov * 1.27)
-      if (next <= fov + 1e-9) break
-      setFov(next)
+      if (!widenComparison()) break
     }
+    setFov(fieldWidth)
+    fitTarget(observation, sky)
     cameraChanged()
   }
 
@@ -540,7 +622,7 @@ export function startAtlas(
     if (event.pointerType !== "mouse" || !event.shiftKey) {
       const node = event.target
       const exploresOnTouch = exploringSaved && event.pointerType === "touch"
-      if ((!revealed || exploresOnTouch) && event.isPrimary && touches.size <= 1 && node instanceof HTMLCanvasElement &&
+      if ((!round || exploresOnTouch) && event.isPrimary && touches.size <= 1 && node instanceof HTMLCanvasElement &&
         (node.classList.contains("aladin-catalogCanvas") || node.classList.contains("aladin-imageCanvas"))) {
         pinTap = { id: event.pointerId, x: event.clientX, y: event.clientY }
         if (event.pointerType === "touch") {
@@ -574,7 +656,7 @@ export function startAtlas(
     if (tap?.id !== event.pointerId) return
     clearTimeout(identifyTimer)
     pinTap = undefined
-    if (revealed || event.button !== 0 || moved(event, tap)) return
+    if (round || event.button !== 0 || moved(event, tap)) return
     const bounds = host.getBoundingClientRect()
     const x = event.clientX - bounds.left, y = event.clientY - bounds.top
     if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) return
@@ -616,7 +698,7 @@ export function startAtlas(
   viewer.on("positionChanged", ({ dragging }) => {
     // Aladin only reports its inertial motion through the throttled callback.
     if (!dragging) settling = 3
-    if (!round && exploreCameraListeners.size) cameraChanged()
+    if ((!round && exploreCameraListeners.size) || cameraPoseListeners.size) cameraChanged()
     scheduleFrame()
   })
   viewer.on("rotationChanged", cameraChanged)
@@ -665,7 +747,7 @@ export function startAtlas(
     } else if (event.key === "0") {
       event.preventDefault()
       if (!event.repeat) { stopMotion(); resetOrientation() }
-    } else if ((event.key === "Enter" || event.key === " ") && !revealed) {
+    } else if ((event.key === "Enter" || event.key === " ") && !round) {
       event.preventDefault()
       if (!event.repeat) pinCenter()
     }
@@ -677,21 +759,27 @@ export function startAtlas(
     zoom, reset, target, pan, roll, resetOrientation, pinCenter, setProjection,
     mountGuessed(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
       if (signal.aborted || !round || revealed) return
-      clearGuessed()
-      const layer = mount(host, "guess")
-      guessed = layer
+      if (clueLease || !fieldLayer || mount !== mountSkyComparison) {
+        clearGuessed()
+        fieldLayer = mount(host, "guess")
+      }
+      const layer = fieldLayer
+      const lease = {}
+      clueLease = lease
       viewer.view.requestRedraw()
       return {
         layer,
         dispose() {
-          if (guessed !== layer) return
-          clearGuessed()
+          if (clueLease !== lease) return
+          clueLease = undefined
+          layer.setOpacity(0)
+          layer.setSource()
           viewer.view.requestRedraw()
         },
       }
     },
     mountRegistered(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
-      if (signal.aborted || !round) return
+      if (signal.aborted) return
       clearRegistered()
       const layer = mount(host)
       registered = layer
@@ -705,7 +793,13 @@ export function startAtlas(
         },
       }
     },
-    beginMotion, stopMotion,
+    beginMotion,
+    stopMotion() {
+      stopMotion()
+      if (!round || revealed || !viewer.view.wasm.isInerting()) return
+      const pointing = center()
+      if (pointing) viewer.gotoRaDec(...pointing)
+    },
     endMotion: motion.end,
     stepMotion(direction: SkyMotion, fine = false) {
       if (!signal.aborted) motion.step(direction, fine)
@@ -718,14 +812,7 @@ export function startAtlas(
     },
     readExploreCamera,
     restoreExploreCamera(camera: ExploreCamera) {
-      if (signal.aborted || round) return
-      stopMotion()
-      setProjection(camera.projection)
-      viewer.gotoRaDec(...camera.center)
-      viewer.setRotation(camera.roll)
-      setFov(camera.horizontalFov)
-      readCenter()
-      cameraChanged()
+      if (!round) restoreCameraPose(camera)
     },
     subscribeExploreCamera(listener: (camera: ExploreCamera) => void) {
       if (signal.aborted || round) return () => {}
@@ -734,6 +821,18 @@ export function startAtlas(
       exploreCameraListeners.add(listener)
       if (camera) listener(camera)
       return () => { exploreCameraListeners.delete(listener) }
+    },
+    readCameraPose, restoreCameraPose,
+    subscribeCameraPose(listener: (camera: ExploreCamera) => void) {
+      if (signal.aborted || revealed) return () => {}
+      const camera = readCameraPose()
+      if (!cameraPoseListeners.size) lastCameraPose = camera
+      cameraPoseListeners.add(listener)
+      if (camera) listener(camera)
+      return () => {
+        cameraPoseListeners.delete(listener)
+        if (!cameraPoseListeners.size) clearTimeout(poseTimer)
+      }
     },
     setExploreMarker(marker: Point | null) {
       if (signal.aborted || round) return
@@ -775,8 +874,10 @@ export function startAtlas(
       cancelIdentification()
       controls.abort()
       if (frame) cancelAnimationFrame(frame)
+      clearTimeout(poseTimer)
       projections.clear()
       exploreCameraListeners.clear()
+      cameraPoseListeners.clear()
       resetDetail()
       detailListeners.clear()
       simbad.dispose()
@@ -795,7 +896,7 @@ export function startAtlas(
       lastRoll = undefined
       lastFov = undefined
       cameraChanged()
-      if (registered || guessed) viewer.view.requestRedraw()
+      if (registered || fieldLayer) viewer.view.requestRedraw()
     },
     round(value: Observation, difficulty?: SkyDifficulty) {
       const first = round === undefined
@@ -806,25 +907,23 @@ export function startAtlas(
       revealed = false
       exploringSaved = false
       pin = undefined
-      pinRotation = undefined
       comparison = undefined
       region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
       easyGuide = difficulty?.difficulty === "Guided"
       if (!first || region) reset()
       resetDetail()
       clearField()
-      showField()
+      fieldLayer = mountSkyComparison(host, "guess")
+      viewer.view.requestRedraw()
       ringLayer.removeAll()
       markersDirty = true
       cameraChanged()
     },
-    place(point: Point, rotation?: number) {
+    place(point: Point, _rotation?: number) {
       pin = point
-      pinRotation = rotation
       if (revealed && round) comparison = greatCircle(point, round.center)
       markersDirty = true
       scheduleFrame()
-      if (!revealed) viewer.view.requestRedraw()
     },
     reveal(occlusions: readonly SkyOcclusion[] = [], exploreSaved = false) {
       if (!round) return
@@ -841,7 +940,7 @@ export function startAtlas(
         return
       }
       comparison = greatCircle(pin, round.center)
-      frameComparison(pin, round.center, comparison, Math.max(...round.fovDeg) * 2.75, occlusions)
+      frameComparison(pin, round, comparison, occlusions)
     },
     guess() {
       if (!pin || !round) return

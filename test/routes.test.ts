@@ -3,6 +3,7 @@ import test from "node:test"
 import { Effect, ManagedRuntime, Result } from "effect"
 import { BrowserRouter } from "../src/browser-router.js"
 import { defaultExploreView, encodeExploreView } from "../src/explore-view.js"
+import { parseGalleryId } from "../src/gallery-id.js"
 import { parseRouteHash, routeHash, type Route, type RouteLocation } from "../src/routes.js"
 
 const location = (route: Route): RouteLocation => ({ kind: "route", route })
@@ -11,9 +12,97 @@ const guess: Route = { kind: "play", flightId: "abc-123", roundIndex: 2, view: "
 const report: Route = { kind: "report", flightId: "abc-123" }
 const journal: Route = { kind: "astrodex", sort: "best-sky", grouped: true }
 
+await test("Gallery links preserve item identity, explicit zero and a versioned sky view", () => {
+  assert.equal(routeHash({ kind: "gallery" }), "#/gallery")
+  assert.deepEqual(parseRouteHash("#/gallery"), location({ kind: "gallery" }))
+  for (const id of ["catalog:spitzer-m51", "roman:large-magellanic-cloud", "roman:large-magellanic-cloud:5264:373:1248:936"]) {
+    const itemId = parseGalleryId(id)
+    assert.ok(itemId)
+    const route: Route = { kind: "gallery", itemId }
+    assert.equal(routeHash(route), `#/gallery/${id}`)
+    assert.deepEqual(parseRouteHash(`#/gallery/${encodeURIComponent(id)}`), location(route))
+  }
+  const itemId = parseGalleryId("catalog:spitzer-m51")
+  assert.ok(itemId)
+  const base = "#/gallery/catalog:spitzer-m51"
+  const view = { ...defaultExploreView, solo: "dss2" } satisfies typeof defaultExploreView
+  const query = encodeExploreView(view)
+  const route: Route = { kind: "gallery", itemId, opacity: 0, view }
+  assert.equal(routeHash(route), `${base}?opacity=0&${query}`)
+  assert.deepEqual(parseRouteHash(`${base}?${query}&opacity=0`), location(route))
+  assert.deepEqual(parseRouteHash(`${base}?opacity=100`), location({ kind: "gallery", itemId, opacity: 100 }))
+  assert.deepEqual(parseRouteHash(`${base}?${encodeExploreView(defaultExploreView)}`),
+    location({ kind: "gallery", itemId, view: defaultExploreView }))
+})
+
+await test("Gallery rejects malformed identifiers, opacity and untrusted queries", () => {
+  const gallery = "#/gallery/catalog:spitzer-m51"
+  const query = encodeExploreView(defaultExploreView)
+  const invalid = [
+    "#/gallery?opacity=50", "#/gallery/", "#/gallery/unknown", "#/gallery/catalog:m51/extra",
+    "#/gallery/catalog:m%2F51", "#/gallery/catalog:%C3", "#/gallery/roman:large-magellanic-cloud:5264",
+    ...["opacity=", "opacity=00", "opacity=-1", "opacity=101", "opacity=22.5", "opacity=0&opacity=1",
+      "opacity=%30", "opacity=0&", "v=1", "v=2&s=%7B%7D", "s=%7B%7D", "url=https://example.com", "flightId=local"].map(
+      value => `${gallery}?${value}`),
+    `${gallery}?${query}&v=1`, `${gallery}?s=${"x".repeat(4096)}`,
+  ]
+  for (const hash of invalid) assert.deepEqual(parseRouteHash(hash), { kind: "invalid" }, hash)
+  const itemId = parseGalleryId("catalog:spitzer-m51")
+  assert.ok(itemId)
+  assert.equal(routeHash({ kind: "gallery", opacity: 50 }), undefined)
+  assert.equal(routeHash({ kind: "gallery", itemId, opacity: NaN }), undefined)
+  assert.equal(routeHash({ kind: "gallery", itemId, view: { ...defaultExploreView, expandedSurveys: ["dss2", "dss2"] } }), undefined)
+})
+
+await test("Gallery edits replace their entry and Credits traversal restores the last edit without writes", async () => {
+  const first = parseGalleryId("catalog:spitzer-m51")
+  const second = parseGalleryId("roman:large-magellanic-cloud")
+  assert.ok(first && second)
+  const entries = ["#/"]
+  let index = 0
+  let refresh = () => {}
+  let writes = 0
+  const runtime = ManagedRuntime.make(BrowserRouter.layer({
+    hash: () => entries[index] ?? "",
+    write(hash, mode) {
+      writes++
+      if (mode === "push") index++
+      entries[index] = hash
+    },
+    listen(notify) {
+      refresh = notify
+      return () => {}
+    },
+  }))
+  try {
+    const router = await runtime.runPromise(BrowserRouter)
+    const observed: RouteLocation[] = []
+    router.subscribe(next => observed.push(next))
+    await runtime.runPromise(router.navigate({ kind: "gallery" }))
+    await runtime.runPromise(router.navigate({ kind: "gallery", itemId: first }, "replace"))
+    for (const opacity of [100, 33, 1, 0]) {
+      await runtime.runPromise(router.navigate({ kind: "gallery", itemId: second, opacity }, "replace"))
+    }
+    await runtime.runPromise(router.navigate({ kind: "credits" }))
+    assert.deepEqual(entries, ["#/", "#/gallery/roman:large-magellanic-cloud?opacity=0", "#/credits"])
+    assert.deepEqual(observed, [])
+    const writesBeforeTraversal = writes
+    index--
+    refresh()
+    refresh()
+    index++
+    refresh()
+    assert.equal(writes, writesBeforeTraversal)
+    assert.deepEqual(observed, [location({ kind: "gallery", itemId: second, opacity: 0 }), location({ kind: "credits" })])
+  } finally {
+    await runtime.dispose()
+  }
+})
+
 await test("routes round-trip without putting local gameplay or journal contents in the URL", () => {
   const cases: ReadonlyArray<readonly [Route, string]> = [
     [home, "#/"],
+    [{ kind: "credits" }, "#/credits"],
     [{ kind: "play", flightId: "abc-123", roundIndex: 0, view: "observation" }, "#/play/abc-123/0/observation"],
     [guess, "#/play/abc-123/2/guess"],
     [{ kind: "play", flightId: "abc-123", roundIndex: 2, view: "reveal" }, "#/play/abc-123/2/reveal"],
@@ -44,6 +133,7 @@ await test("routes round-trip without putting local gameplay or journal contents
 
 await test("rejects malformed, huge, ambiguous, cross-origin and out-of-range fragments", () => {
   const hashes = [
+    "#/credits/", "#/credits?return=explore", "#/credits/extra",
     "https://attacker.example/game/#/", "#//attacker.example", "#/play/x/1.5/guess", "#/play/x/-1/guess",
     "#/play/x/01/guess", "#/play/x/9007199254740992/guess", "#/play/x/0/guess?s=secret",
     "#/play/x/0/guess#/", "#/play/a%2fb/0/guess", "#/play/a%Q/0/guess", "#/play/x/0/guess/",

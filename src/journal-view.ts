@@ -11,7 +11,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 const number = new Intl.NumberFormat("en-US")
 const base = import.meta.env.BASE_URL
 
-function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail) {
+export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail) {
   if (source.kind === "image") {
     return h.span.class("journal-thumbnail").children(h.img.attrs({
       src: `${base}${source.src.replace(".webp", "-960.webp")}`,
@@ -55,7 +55,7 @@ export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears
       h.span.class("journal-triptych").attrs({ "data-guess-point": JSON.stringify(entry.guess.point),
         "data-target-point": JSON.stringify(entry.target.point) }).children(
         h.span.children(h.span.class("journal-feed").children("Observation"), thumbnail(h, entry.thumbnail)),
-        h.span.children(h.span.class("journal-feed").children("Your pin"), sky(true)),
+        h.span.children(h.span.class("journal-feed").children("Your guess"), sky(true)),
         h.span.children(h.span.class("journal-feed").children("Target"), sky(false)),
       ),
       h.span.class("journal-metrics").children(

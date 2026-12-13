@@ -202,14 +202,23 @@ export function sampleMosaicRound(board: MosaicBoard, seed: string, roundIndex: 
   const height = units * 3
   const x = windowX + Math.floor(random() * (windowWidth - width + 1))
   const y = windowY + Math.floor(random() * (windowHeight - height + 1))
-  return Result.succeed({
+  const round = reconstructMosaicRound(board, { x, y, width, height })
+  if (!round) return Result.fail(new Error("The sampled crop is outside its mosaic."))
+  return Result.succeed(round)
+}
+
+export function reconstructMosaicRound(board: MosaicBoard, crop: MosaicRound["crop"]): MosaicRound | undefined {
+  const { x, y, width, height } = crop
+  if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+      x + width > board.width || y + height > board.height) return undefined
+  return {
     id: `v2:${board.id}:${x}:${y}:${width}:${height}`,
     boardId: board.id,
-    crop: { x, y, width, height },
+    crop,
     bounds: { x: x / board.width, y: y / board.height, width: width / board.width, height: height / board.height },
     center: [(x + width / 2) / board.width, (y + height / 2) / board.height],
     imageSize: [board.width, board.height],
-  })
+  }
 }
 
 export function scoreMosaic(round: MosaicRound, guess: Point): Result.Result<MosaicScore, RangeError> {

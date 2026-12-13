@@ -6,7 +6,7 @@ See the [README](README.md) for setup and credits.
 
 - Choose **Easy**, **Medium**, **Hard**, **Hardcore**, or **Singularity**, select one or more
   telescope sources (all are selected initially), then select **Start**.
-  Easy and Medium require only a sky pin and score up to 5,000 points. Hard,
+  Easy and Medium score only your sky aim, up to 5,000 points. Hard,
   Hardcore, and Singularity also require a distance estimate and score up to
   10,000 points. Easy is the default. Each search ring fits the full observed
   footprint; Singularity has no ring. The rings never restrict navigation.
@@ -42,28 +42,34 @@ See the [README](README.md) for setup and credits.
   independently. SIMBAD is off by default. Close any of these panels with
   **×**, a tap outside it, or `Escape`. **Projection** controls how the sky
   is mapped, independently of the surveys. A narrower projection can limit
-  the field of view without changing your pin coordinates.
+  the field of view without changing where the camera points.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
   movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
-  Click or tap the sky without dragging to pin that point. **Pin center**
-  (or `Enter` or `Space` with the atlas focused) pins the center. Lock
-  Coordinates shows the pinned RA and Dec separately from live coordinates.
-- In Guess, the frame follows the camera until you pin. A sky tap or
-  **Pin center** anchors it at your pin with the current orientation.
-  Pan, zoom or roll without moving the frame; pin again to reposition it.
+  **Lock Coordinates** uses the live center of the sky frame, with no separate pin.
+- In Guess, the frame follows the camera as you pan, zoom or roll.
   **Field** zooms toward the observation's angular scale, up to the survey's
-  useful detail limit. **Sky ↔ Observation** blends the clue inside your
-  frame without changing the survey mix. This is your guess, not the true
+  useful detail limit. **Add observation** places the clue in the frame;
+  **Sky ↔ Observation** adjusts the blend without changing the survey mix.
+  **Remove observation** leaves the outline and sky intact. This is your guess, not the true
   footprint, which appears only after you lock. DSS is an optical survey;
   colors and fine detail can differ from the observation.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
   landmark. Moving the slider or choosing a landmark sets the estimate immediately.
   Select **Use preview** to accept the starting distance without moving the
-  slider. **Lock Coordinates** always needs a sky pin and also checks the
+  slider. **Lock Coordinates** also checks the
   distance estimate on those tiers.
-  The reveal compares pinned and target coordinates and sky scores. On Hard
+  The reveal compares guessed and target coordinates and sky scores. On Hard
   and above it also compares distances and distance scores.
+- In Reveal and saved Review, the sky view offers **Sky ↔ Observation** when
+  the source has a verified sky alignment. Use **Details** on compact screens
+  for scores and viewpoints. The blend and navigation stay available.
+- Open **Gallery** to browse all observations, including Roman boards and
+  windows. Selecting a card opens it in the sky; scrolling the list does not
+  move the camera. **Peek at sky** hides the image without losing its opacity.
+  **Return to target** restores the target center without resetting blend or scale.
+  **Share view** copies the selection and sky settings. **Credits** lists the
+  image sources, licenses, software, data and design references.
 - **Hints** gives up to two optional clues. The guide opens on the
   first visit and points to the **Guess** preview. Use **Previous** and
   **Next** to move between steps, **Finish** to end the guide, or **Skip tour**

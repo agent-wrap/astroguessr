@@ -265,17 +265,27 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
   group.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2"
   const canvas = doc.createElement("canvas")
   const svg = doc.createElementNS(ns, "svg")
-  const path = doc.createElementNS(ns, "path")
   const surfaceStyle = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"
   canvas.style.cssText = `${surfaceStyle};opacity:0;visibility:hidden`
   svg.style.cssText = surfaceStyle
-  path.setAttribute("fill", "none")
-  path.setAttribute("stroke", "#a4d4e2")
-  path.setAttribute("stroke-width", "1.5")
-  if (purpose === "guess") path.setAttribute("stroke", "#ffc878")
-  path.setAttribute("stroke-linecap", "round")
-  path.setAttribute("vector-effect", "non-scaling-stroke")
-  svg.append(path)
+  function stroke(color: string, width: string) {
+    const path = doc.createElementNS(ns, "path")
+    path.setAttribute("fill", "none")
+    path.setAttribute("stroke", color)
+    path.setAttribute("stroke-width", width)
+    path.setAttribute("stroke-linecap", "round")
+    path.setAttribute("vector-effect", "non-scaling-stroke")
+    svg.append(path)
+    return path
+  }
+  const paths = purpose === "guess" && [stroke("#07151b", "5"), stroke("#ffe2a7", "1.75")] || [stroke("#a4d4e2", "1.5")]
+
+  function drawOutline(outline: string) {
+    for (const path of paths) {
+      if (outline) path.setAttribute("d", outline)
+      else path.removeAttribute("d")
+    }
+  }
   group.append(canvas, svg)
   host.append(group)
 
@@ -299,15 +309,14 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     if (disposed || !view || !placement || !Number.isFinite(view.width) || !Number.isFinite(view.height) ||
         view.width <= 0 || view.height <= 0) {
       canvas.style.visibility = "hidden"
-      path.removeAttribute("d")
+      drawOutline("")
       return
     }
     const texture = opacity > 0 && upload()
     if (world.size > 2 * probeBudget) world.clear()
     const mesh = projectComparison(placement, view, texture, world)
     svg.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`)
-    if (mesh.outline) path.setAttribute("d", mesh.outline)
-    else path.removeAttribute("d")
+    drawOutline(mesh.outline)
     if (!surface || !texture || mesh.vertices.length === 0) {
       canvas.style.visibility = "hidden"
       return

@@ -309,7 +309,7 @@ await test("retry deduplicates concurrent requests and retains the desired order
       installed.delete(name)
       order.splice(order.indexOf(name), 1)
     },
-    view: { requestRedraw() {}, swapLayers(first, second) {
+    view: { wasm: { isInerting: () => false }, requestRedraw() {}, swapLayers(first, second) {
       const i = order.indexOf(first), j = order.indexOf(second)
       order[i] = second
       order[j] = first

@@ -47,52 +47,28 @@ function seeded(material: string) {
 }
 
 const radiusPolicy = {
-  Guided: { floor: 0.55, growth: 1.05, room: 1.9 },
-  Easy: { floor: 3, growth: 4, room: 3.6 },
-  Medium: { floor: 15, growth: 7, room: 4.2 },
-  Hard: { floor: 45, growth: 8, room: 5 },
+  Guided: { floor: 0.55, growth: 1.05, room: 1.9, scale: 5 / 2 },
+  Easy: { floor: 3, growth: 4, room: 3.6, scale: 1.35 },
+  Medium: { floor: 15, growth: 7, room: 4.2, scale: 1.2 },
+  Hard: { floor: 45, growth: 8, room: 5, scale: 1.15 },
 }
 const footprintLimit = 0.9
 
 export function searchCap({ difficulty, seed }: SkyDifficulty, roundId: string, target: Point, footprint: readonly Point[] = []): SkyCap | undefined {
   if (difficulty === "Hardcore") return
   const fieldRadius = footprint.reduce((furthest, corner) => Math.max(furthest, separation(target, corner)), 0)
-  const { floor, growth, room } = radiusPolicy[difficulty]
-  const priorRadius = Math.max(floor + growth * Math.sqrt(fieldRadius), room * fieldRadius)
+  const { floor, growth, room, scale } = radiusPolicy[difficulty]
+  const baseRadius = Math.max(floor + growth * Math.sqrt(fieldRadius), room * fieldRadius)
   const random = seeded(JSON.stringify([seed, roundId, difficulty]))
   const bearing = random() * 2 * Math.PI
-  // Compute the legacy offset before shrinking Guided so replay keeps its bearing and relative offset.
-  const maxOffset = Math.min(priorRadius * 0.78, priorRadius * footprintLimit - fieldRadius)
-  const inner = Math.cos(priorRadius * rad * 0.2)
+  // Easy previously halved this base cap. Scaling the original draw keeps its bearing and relative offset.
+  const maxOffset = Math.min(baseRadius * 0.78, baseRadius * footprintLimit - fieldRadius)
+  const inner = Math.cos(baseRadius * rad * 0.2)
   const outer = Math.cos(maxOffset * rad)
-  const distance = Math.acos(inner + random() * (outer - inner))
-  let radius = priorRadius, offset = distance
-  if (difficulty === "Guided") {
-    radius /= 2
-    offset /= 2
-  }
-  let center = skyPoint(target, bearing, offset)
-  const fits = (origin: Point, size: number) => footprint.every(corner =>
-    separation(origin, corner) <= size * footprintLimit)
-  if (!fits(center, radius)) {
-    const offsetFraction = offset / (radius * rad)
-    const atRadius = (size: number) => skyPoint(target, bearing, size * rad * offsetFraction)
-    // The triangle inequality gives a fitting upper bound. For these small caps,
-    // fitting every corner also fits their great-circle edges and the interior.
-    let low = radius, high = fieldRadius / (footprintLimit - offsetFraction) + 1e-9
-    // The shifted center travels less per degree than the padded radius grows.
-    // Keep the same seeded bearing and offset fraction while finding the first fit.
-    for (let i = 0; i < 28; i++) {
-      const mid = (low + high) / 2
-      if (fits(atRadius(mid), mid)) high = mid
-      else low = mid
-    }
-    radius = high
-    center = atRadius(radius)
-  }
-  let openingRadius = radius
-  if (difficulty === "Guided") openingRadius = Math.max(radius, priorRadius * 1.5)
-  return { center, radius, openingRadius, at: fraction => skyPoint(center, fraction * 2 * Math.PI, radius * rad) }
+  // The base offset reserves the entire field radius. Scaling both by at least one preserves that clearance.
+  const radius = baseRadius * scale
+  const center = skyPoint(target, bearing, Math.acos(inner + random() * (outer - inner)) * scale)
+  return { center, radius, openingRadius: radius, at: fraction => skyPoint(center, fraction * 2 * Math.PI, radius * rad) }
 }
 
 export function capFov(radius: number, width: number, height: number) {

@@ -7,7 +7,8 @@ import { fieldContains, score, separation } from "../src/astro.js"
 import { Coordinate } from "../src/catalog.js"
 import { mosaicSkyObservation } from "../src/mosaic-sky.js"
 import { decodeMosaicBoards, sampleMosaicRound, type MosaicRound } from "../src/mosaic.js"
-import { difficulties, searchCap } from "../src/sky-difficulty.js"
+import { capFov, difficulties, searchCap } from "../src/sky-difficulty.js"
+import { greatCircle } from "../src/sky-geometry.js"
 
 const readJson = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"))
 const boards = expectSuccess(decodeMosaicBoards(await readJson("../public/mosaics/boards.json")))
@@ -84,23 +85,35 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
   }
 })
 
-await test("Easy guides the center of every generated Roman crop without giving it away", () => {
+await test("Roman crop footprints stay clear of widening guided rings without exposing the target center", () => {
   assert.equal(boards.length, 2)
   for (const board of boards) {
     assert.ok(board.crops.length > 0)
     for (const seed of ["roman-guide", "roman-replay", "roman-long-flight"]) {
-      const challenge: { difficulty: "Guided"; seed: string } = { difficulty: "Guided", seed }
       for (let index = 0; index < board.crops.length; index++) {
         const round = expectSuccess(sampleMosaicRound(board, seed, index))
         const target = expectSuccess(mosaicSkyObservation(board, round))
-        const easy = searchCap(challenge, target.id, target.center, target.footprint)
-        const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
-        assert.ok(easy && medium)
-        assert.ok(easy.radius < medium.radius)
-        assert.ok(easy.openingRadius >= easy.radius)
-        assert.ok(target.footprint.every(point => separation(point, easy.center) <= easy.radius * .9 + 1e-9))
-        const offset = separation(easy.center, target.center)
-        assert.ok(offset >= easy.radius * 0.2 - 1e-9 && offset <= easy.radius * 0.78 + 1e-9)
+        let previous = 0
+        for (const difficulty of difficulties) {
+          const cap = searchCap({ difficulty, seed }, target.id, target.center, target.footprint)
+          if (difficulty === "Hardcore") {
+            assert.equal(cap, undefined)
+            continue
+          }
+          assert.ok(cap && cap.radius > previous && cap.radius < 70)
+          assert.ok(capFov(cap.openingRadius, 390, 844) > capFov(previous, 390, 844))
+          const offset = separation(cap.center, target.center)
+          assert.ok(offset >= cap.radius * 0.2 - 1e-9 && offset <= cap.radius * 0.78 + 1e-9)
+          for (const [i, a] of target.footprint.entries()) {
+            const b = target.footprint[(i + 1) % target.footprint.length]
+            assert.ok(b)
+            const edge = greatCircle(a, b)
+            for (const t of [0, .25, .5, .75, 1]) {
+              assert.ok(separation(cap.center, edge.at(t)) <= cap.radius * .9 + 1e-9)
+            }
+          }
+          previous = cap.radius
+        }
       }
     }
   }

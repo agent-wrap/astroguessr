@@ -16,6 +16,9 @@ AstroGuessr uses fragments under the `/astroguessr/` site path, such as `/astrog
 | `#/score?v=1&t=4300&p=5000&a=1&d=1` | Portable ASTRODEX totals, not a journal import or an authenticated record. |
 | `#/explore` | Portable Explore with its default view. |
 | `#/explore?v=1&s=…` | Portable Explore with an explicit saved view. The ellipsis stands for the encoded state described below. |
+| `#/gallery` | The featured and complete collections of public observations, with no linked selection. |
+| `#/gallery/<item>` | A portable Gallery selection, optionally with blend opacity and an explicit sky view. |
+| `#/credits` | Public credits, licenses and sources for AstroGuessr. The link has no view state or return parameter. |
 
 `<flight>` and `<attempt>` are opaque, case-sensitive IDs of 1–80 ASCII letters, digits, hyphens or underscores. `<round>` is a zero-based, nonnegative safe integer written in decimal with no leading zero except `0`. For example, `#/play/local_abc/0/guess` asks for the first round of local flight `local_abc`; it does not create it.
 
@@ -23,7 +26,7 @@ ASTRODEX list and attempt links accept `sort=newest|oldest|best-sky|worst-sky` a
 
 Legacy `#/astradex` and `#/astradex/attempt/<attempt>` fragments are still accepted with the same parameters and local IDs. Opening an old fragment does not rewrite it or add history. Explicitly navigating to the same page may replace the old spelling; new navigation uses `#/astrodex`. The new path still uses existing browser storage on the same origin.
 
-Local flight checkpoints use a versioned browser-storage record separate from the journal. It stores the selected telescope sources, seed, difficulty, aggregate and recent scores, and each visited round's observation and attempt IDs, pin, optional frame orientation, range input, hints used, start time, and locked result. Older records without an orientation keep their pin and use a live frame until the player pins again. The observation itself is reconstructed from the installed catalog and seed; a mismatched observation ID makes the checkpoint unavailable. A report stores the corresponding flight summary. Camera position, blend opacity, scroll and transient flight popups are not part of a flight URL. If durable browser storage is unavailable, a bounded in-memory cache can retain recent checkpoints only until this page session ends.
+Local flight checkpoints use a versioned browser-storage record separate from the journal. They store flight options, scores, round identity, range, hints, start time, optional camera aim and the locked result. Older unlocked records can resume at their saved pin and orientation, without committing a guess. Completed attempts and pending saves keep the original scoring point. The observation is reconstructed from the installed catalog and seed; a mismatched observation ID makes the checkpoint unavailable. A report stores the corresponding flight summary. Camera aim, blend opacity, scroll and transient flight popups are not part of a flight URL. If durable browser storage is unavailable, a bounded in-memory cache retains recent checkpoints until the page session ends.
 
 Locking first saves the exact accepted guess under its existing attempt ID in the private local checkpoint. The address stays on Guess while the journal write is pending. Reveal opens after the journal confirms the write or the app explicitly reports a session-only save. If you leave or reload before Reveal, return to Guess and choose **Retry save**. Retry uses the same attempt ID and score, even if the first write already completed, and does not require the atlas or image to reload. Opening the URL alone never retries a write. A session-only journal entry can be viewed in ASTRODEX until reload; a local flight checkpoint that survived may still show the result afterward.
 
@@ -55,10 +58,20 @@ Version `1` uses `v=1&s=<URL-encoded JSON object>`, not Base64. `s` is a single 
 
 Survey IDs: `dss2`, `panstarrs`, `sdss9`, `2mass`, `allwise`, `fermi`, `erosita`, `chandra`, `xmm`, `galex`. Each ID occurs at most once per list. Survey detail is the finest published HiPS tile sampling, not instrument resolution: fine is at most 1 arcsecond per pixel, medium is above 1 through 5, and coarse is above 5. Camera numbers and pin coordinates are normalized and rounded to at most ten decimal places. For example, a view centered on Orion can use `camera.center: [83.5,-5]`, with all other fields supplied as shown above. Links identify curated surveys, not arbitrary provider URLs. Explore views do not depend on or change game progress or game sky preferences. Transient fields, such as unsubmitted coordinates, drop-down focus and copy feedback, are not included.
 
+## Portable Gallery
+
+Each item is a single path segment: `catalog:<observationId>` for a catalog image, `roman:<boardId>` for a Roman mosaic, or `roman:<boardId>:<x>:<y>:<width>:<height>` for a curated Roman window. Window coordinates and size refer to the board image, not the current viewport. The colons can be written literally or URL-escaped. A correctly formed ID must still match a public item in the installed catalog. An unavailable item is not an invalid URL. The link never supplies an image or provider address.
+
+An item link can include `opacity=0` through `opacity=100`, an integer percentage. Omitting it uses 50% for a registered image; zero hides the registered image without changing the selection. A selection without verified registration still opens its sky location and image preview without pretending to overlay it.
+
+An item can also carry the same optional `v=1&s=…` sky state as Explore. Without it, the item opens at its default framing. If present, the versioned sky state restores the camera and public sky controls. Canonical query order is `opacity`, `v`, `s`. Example: `#/gallery/roman:large-magellanic-cloud:5264:373:1248:936?opacity=35`. The list fragment has no query. Links carry no list scroll position, flight data, local journal data, or credentials.
+
 ## Browser history
 
-- Meaningful page navigation uses `history.pushState`. Examples: open a round view, report, ASTRODEX, attempt, score, or Explore. A write to the already active fragment is a no-op.
+- Meaningful page navigation uses `history.pushState`. Examples: open a round view, report, ASTRODEX, attempt, score, Explore, Gallery, or Credits. A write to the already active fragment is a no-op.
 - In-page edits replace the current entry. Explore camera pan, zoom and roll, projection, survey stack, overlays, opacity, markers, filters and inspector edits do not add Back stops. ASTRODEX sort and grouping also replace the entry. Multiple edits can be coalesced; the latest view is flushed on settle, before sharing, or before a page push.
+- Selecting or clearing a Gallery item, changing its fade, and moving its sky replace the Gallery entry. Scrolling the collection does not move the sky or write history.
+- Credits does not replace the view you came from. Back restores its previous entry; a direct Credits link needs no prior entry.
 - Direct load, reload, Back, Forward and external fragment changes hydrate the addressed state. Hydration cancels any pending stale replacement; it does not push a new entry, replay a score or append a journal attempt.
 - Share uses the existing site path. An Explore share always copies an explicit V1 view, even when the active address is bare `#/explore`, so later default changes cannot change what was shared. A score share captures only the current totals. Neither needs the recipient's local data.
 
