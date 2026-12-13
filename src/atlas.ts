@@ -283,6 +283,7 @@ export function startAtlas(
           if (pointing) imagery.checkCoverage(pointing, coverageRadius(projectionId, pointing, viewer.getSize(), worldFromPixel))
           else imagery.checkCoverage(undefined, undefined)
         }
+        imagery.updateSurveyView(center(), viewer.getSize()[0], viewer.getFov()[0])
         updateDetail()
         simbad.cameraChanged()
         if (projections.size) {
@@ -326,8 +327,9 @@ export function startAtlas(
       const fov = Math.max(fitted, floor)
       let pointing = region.center
       if (easyGuide && width > 0 && width <= 550 && height > width) {
-        // Frame above the lock console without reading a not-yet-painted camera transform.
-        pointing = offset(pointing, 0, -fov * 0.165 * height / width)
+        // Keep the ring between the readouts and the pin console on short screens.
+        const rise = Math.min(height * .12, Math.max(0, height / 2 - 265))
+        pointing = offset(pointing, 0, -fov * rise / width)
       }
       viewer.gotoRaDec(...pointing)
       setFov(fov)
@@ -622,6 +624,7 @@ export function startAtlas(
     subscribeSimbadStatus: simbad.subscribe,
     subscribeImageryLayersStatus: imagery.subscribe,
     subscribeImageryBackdropStatus: imagery.subscribeBackdrop,
+    subscribeSurveyHints: imagery.subscribeSurveyHints,
     retryImageryLayer: imagery.retry,
     setImageryLayers(layers: readonly SkyImageryLayer[]) {
       if (signal.aborted) return

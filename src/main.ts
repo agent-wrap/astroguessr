@@ -1,16 +1,16 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { BrowserHost, Html, HtmlCommand } from "@effect/ui/html"
-import { Effect, Layer, Option, Result, Schema, Stream } from "effect"
+import { Effect, Layer, Option, Queue, Result, Schema, Stream } from "effect"
 import { type Atlas, type SkyDetailStatus, type SkyMotion, type SkyOcclusion } from "./atlas.js"
 import type { SimbadStatus } from "./simbad.js"
-import { formatDistance, galactic, landmarks, maxLog, minLog, score, sexagesimal } from "./astro.js"
+import { formatDistance, galactic, landmarks, maxLog, minLog, score, scoreDirection, sexagesimal } from "./astro.js"
 import { Catalog, Coordinate, Round, type Observation, type Point } from "./catalog.js"
 import { createFlight, listSources, normalizeSources, TelescopeSource, TelescopeSources } from "./flight.js"
 import { skySurveys, type SkyImageryBackdropStatus } from "./imagery-layers.js"
 import { bindJournalPreviews, journalCard } from "./journal-view.js"
 import { JournalSkyPreviews, journalSkyPreviewWidthDeg } from "./journal-sky-previews.js"
 import { reconstructSavedAttempt } from "./saved-attempt.js"
-import { initialRange, lockedGuess, reviseRange } from "./lock.js"
+import { acceptRangeInput, initialRange, lockedGuess } from "./lock.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
 import { CatalogReader } from "./catalog-reader.js"
@@ -21,12 +21,12 @@ import { groupJournal, JournalEntry, JournalReveal, JournalSort, JournalThumbnai
   ObservationJournal, ObservationJournalLive } from "./observation-journal.js"
 import { opticZoomStep } from "./optics.js"
 import { compareReveal, renderRangeDiagram } from "./range-diagram.js"
-import { DifficultySchema as Difficulty, difficultyLabels, distanceGuide } from "./sky-difficulty.js"
-import { skyProjections } from "./sky-geometry.js"
+import { DifficultySchema as Difficulty, difficultyLabels, requiresDistance } from "./sky-difficulty.js"
+import { formatSeparation, skyProjections } from "./sky-geometry.js"
 import { type mountSkyLabels } from "./sky-labels.js"
 import { activeSurveys, bindSurveyReorder, completeSurveyOrder, decodePreferences, defaults, editSurvey, ImageryStatuses, LayerName, lightStackLimit,
   moveSurvey, noCatalogLayers, Opacity, OverlayPreferences, projectionCopy, ProjectionId, SkyLayers, storagePreferences,
-  SurveyId, surveySettingsKey } from "./sky-preferences.js"
+  SurveyHints, SurveyId, surveySettingsKey } from "./sky-preferences.js"
 import { SurveyReader } from "./survey.js"
 import { actionButton, controlGroup, pressedButton } from "./ui-controls.js"
 import "../vendor/eva-modern/primitives.css"
@@ -40,8 +40,8 @@ const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "li
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north", "pinCenter"])
 const RoundResult = Schema.Struct({
-  angle: Schema.Number, within: Schema.Boolean, error: Schema.Number,
-  direction: Schema.Number, distance: Schema.Number, guessLy: Schema.Number,
+  angle: Schema.Number, within: Schema.Boolean, direction: Schema.Number,
+  range: Schema.NullOr(Schema.Struct({ points: Schema.Number, guessLy: Schema.Number })),
 })
 const FlightStats = Schema.Struct({ count: Schema.Int, sum: Schema.Int, best: Schema.Int })
 const HistoryRound = Schema.Struct({ name: Schema.String, index: Schema.Int, score: Schema.Int })
@@ -63,14 +63,13 @@ const Model = Schema.Struct({
   journalReviewFailed: Schema.Boolean,
   sources: Schema.Array(TelescopeSource), availableSources: Schema.Array(TelescopeSource),
   range: Schema.Struct({ log: Schema.Number, accepted: Schema.Boolean }),
-  fullRange: Schema.Boolean,
   missingGuess: Schema.Struct({ pin: Schema.Boolean, range: Schema.Boolean }),
   hint: Schema.Number, hintsOpen: Schema.Boolean, galactic: Schema.Boolean,
   started: Schema.Number, now: Schema.Number, tour: Tour,
   science: Schema.Boolean,
   difficulty: Difficulty, seed: Schema.String,
   overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
-  soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, backdropStatus: BackdropStatus,
+  soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, surveyHints: SurveyHints, backdropStatus: BackdropStatus,
   surveyDetails: Schema.NullOr(SurveyId),
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   music: MusicState,
@@ -91,8 +90,9 @@ const M = UiSchema.TaggedEnum({
   CompareSurveys: {}, MoveSurvey: { id: SurveyId, index: Schema.Int }, ResetOverlays: {}, ResetSurveys: {},
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
   ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
+  SurveyHintsChanged: { hints: SurveyHints },
   Mode: { mode: Mode }, Swap: {}, Frame: {}, Pin: { point: Coordinate },
-  Range: { value: Schema.Number }, RangeLandmark: { value: Schema.Number }, SetRange: {}, ToggleRangeDomain: {},
+  Range: { value: Schema.Number }, SetRange: {},
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
   Fit: { fill: Schema.Boolean }, Science: {},
   MusicChanged: { state: MusicState },
@@ -135,7 +135,7 @@ const selectedSources = (m: Model) => readSources(normalizeSources(m.sources))
 const total = (m: Model) => number.format(m.stats.sum)
 const noHistory = { result: null, stats: noStats, history: [] }
 function recordResult(m: Model, round: Observation, index: number, result: typeof RoundResult.Type) {
-  const points = result.direction + result.distance
+  const points = result.direction + (result.range?.points ?? 0)
   return {
     result,
     stats: { count: m.stats.count + 1, sum: m.stats.sum + points, best: Math.max(m.stats.best, points) },
@@ -154,25 +154,17 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   }
   return Result.flatMap(flightCache.flight, flight => flight.round(index))
 }
-const resetRound = { pin: Option.none<Point>(), range: initialRange, fullRange: false, result: null, hint: 0, hintsOpen: false, science: false,
+const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
   attemptId: "", journalThumb: null,
   missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
-function rangeGuide(round: Observation | null, difficulty: typeof Difficulty.Type, seed: string) {
-  if (!round) return undefined
-  return distanceGuide({ difficulty, seed }, round.id, round.distanceLy)
-}
-function openingRange(round: Observation, difficulty: typeof Difficulty.Type, seed: string) {
-  const guide = rangeGuide(round, difficulty, seed)
-  if (!guide) return initialRange
-  return { log: (guide.min + guide.max) / 2, accepted: false }
-}
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
 const decodeMusic = Schema.decodeUnknownOption(MusicState)
 const decodeDetailStatus = Schema.decodeUnknownOption(DetailStatus)
 const decodeCatalogStatus = Schema.decodeUnknownOption(CatalogStatus)
 const decodeImageryStatuses = Schema.decodeUnknownOption(ImageryStatuses)
+const decodeSurveyHints = Schema.decodeUnknownOption(SurveyHints)
 const decodeBackdropStatus = Schema.decodeUnknownOption(BackdropStatus)
 const SurveyMove = Schema.Struct({ id: SurveyId, index: Schema.Int })
 const decodeSurveyMove = Schema.decodeUnknownOption(SurveyMove)
@@ -181,7 +173,6 @@ const OpticFocus = Html.ref("optic", "div")
 const HintFocus = Html.ref("hint", "button")
 const RangeFocus = Html.ref("range", "input")
 const PinCenterFocus = Html.ref("pin-center", "button")
-const SetRangeFocus = Html.ref("set-range", "button")
 const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
 const PipFocus = Html.ref("pip", "button")
@@ -357,6 +348,7 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
       stops.push(atlas.subscribeSimbadStatus(status => events.dispatchEvent(new CustomEvent("simbad-status", { detail: status }))))
       stops.push(atlas.subscribeImageryLayersStatus(status => events.dispatchEvent(new CustomEvent("imagery-status", { detail: status }))))
       stops.push(atlas.subscribeImageryBackdropStatus(status => events.dispatchEvent(new CustomEvent("imagery-backdrop", { detail: status }))))
+      stops.push(atlas.subscribeSurveyHints(hints => events.dispatchEvent(new CustomEvent("survey-hints", { detail: hints }))))
       applyOverlays(atlas)
       atlas.round(round, { difficulty, seed })
       atlas.setSimbadVisible(wantedLayers.simbad)
@@ -472,7 +464,7 @@ const tourCopy = {
   4: ["Explore projection", "Try another projection to see the sky drawn differently. Your pin stays put."],
   5: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
   6: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
-  7: ["Estimate distance from Earth", "Choose a distance, then select Set range to confirm it. You can also set the starting estimate without moving the slider."],
+  7: ["Estimate distance from Earth", "Move the slider to set your estimate, or select Use preview to keep the starting distance."],
   8: ["Lock both inputs", "Lock Coordinates needs your sky pin and a confirmed distance. If either is missing, it will point you to the control."],
 }
 const tourLast = 8
@@ -507,11 +499,6 @@ const imageryCopy = {
   ready: "Configured",
   unavailable: "Unavailable",
 }
-const backdropCopy = {
-  loading: "Connecting to the temporary DSS2 background. There’s no active full-sky survey yet.",
-  ready: "DSS2 is the temporary background until an active full-sky survey is configured. Your selections are unchanged.",
-  unavailable: "The temporary DSS2 background is unavailable. Retry it or try another full-sky survey.",
-}
 const overlayNames = { stars: "Stars", constellations: "Constellations", galaxies: "Galaxies", simbad: "SIMBAD", grid: "Coordinate grid" }
 function opacityValue(value: string) {
   if (value.trim()) return Math.max(0, Math.min(1, Number(value) / 100 || 0))
@@ -538,7 +525,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty, seed: "",
     sources: [], availableSources: [],
     overlays: wantedOverlays,
-    soloSurvey: null, imageryStatuses: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
+    soloSurvey: null, imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
     journalOpen: false, journalSort: "newest", journalGrouped: false, journalReadId: 0,
     journalLoading: false, journalWriteFailed: false, journal: null,
@@ -579,7 +566,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       let tour: typeof Tour.Type = 0
       if (!hasSeenTour()) tour = 1
       const update = $.evolve({ phase: "Guessing", round, romanCrop: entry.kind === "mosaic", tour,
-        range: openingRange(round, m.difficulty, m.seed), fullRange: false,
         attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
         photo: "Loading", photoRequest: request, photoAttempt: 0 })
       const roundArgs = { round, difficulty: m.difficulty, seed: m.seed }
@@ -622,10 +608,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const page = document.querySelector(".journal-page")
       journalPosition = page?.scrollTop ?? 0
       const request = m.photoRequest + 1
-      const round = { ...saved.round.observation, center: entry.target.point, distanceLy: entry.target.distanceLy }
+      const round = { ...saved.round.observation, center: entry.target.point,
+        distanceLy: entry.version === 1 && entry.target.distanceLy || saved.round.observation.distanceLy }
       const bound = { round, difficulty: entry.difficulty, seed: entry.attemptId }
-      const result = { angle: entry.angleDeg, error: entry.distanceErrorLy, within: false,
-        direction: entry.score.direction, distance: entry.score.distance, guessLy: entry.guess.distanceLy }
+      const result = { angle: entry.angleDeg, within: false, direction: entry.score.direction,
+        range: entry.version === 1 && { points: entry.score.distance, guessLy: entry.guess.distanceLy } || null }
       const update = $.evolve({ ...resetRound, phase: "Review", mode: "Guess", reviewing: entry, reviewOrigin: m.phase,
         round, result, pin: Option.some(entry.guess.point), romanCrop: saved.round.kind === "mosaic",
         expanded: false, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false })
@@ -801,6 +788,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         setLabels.make({ layers: visibleLayers({ ...m, overlays }) }))
     },
     ImageryChanged: ($, { statuses }) => $.evolve({ imageryStatuses: statuses }),
+    SurveyHintsChanged: ($, { hints }) => $.evolve({ surveyHints: hints }),
     BackdropChanged: ($, { status }) => $.evolve({ backdropStatus: status }),
     Escape: $ => {
       const m = $.model
@@ -820,32 +808,16 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     Range: ($, { value }) => {
       const m = $.model
-      if (m.phase !== "Guessing" || !Number.isFinite(value)) return m
-      const guide = !m.fullRange && rangeGuide(m.round, m.difficulty, m.seed)
-      if (guide) return $.evolve({ range: reviseRange(m.range, Math.min(guide.max, Math.max(guide.min, value))) })
-      return $.evolve({ range: reviseRange(m.range, value) })
-    },
-    RangeLandmark: ($, { value }) => {
-      const m = $.model
-      if (m.phase !== "Guessing" || !Number.isFinite(value)) return m
-      const guide = rangeGuide(m.round, m.difficulty, m.seed)
-      return $.evolve({ range: reviseRange(m.range, value),
-        fullRange: m.fullRange || Boolean(guide && (value < guide.min || value > guide.max)) })
-    },
-    ToggleRangeDomain: $ => {
-      const m = $.model, guide = rangeGuide(m.round, m.difficulty, m.seed)
-      if (m.phase !== "Guessing" || !guide) return m
-      let log = m.range.log
-      if (m.fullRange && (log < guide.min || log > guide.max)) log = (guide.min + guide.max) / 2
-      return $.evolve({ fullRange: !m.fullRange, range: { log, accepted: false } })
+      if (m.phase !== "Guessing" || m.mode !== "Guess" || !requiresDistance(m.difficulty) || !Number.isFinite(value)) return m
+      return $.evolve({ range: acceptRangeInput(m.range, value), missingGuess: { ...m.missingGuess, range: false } })
     },
     SetRange: $ => {
       const m = $.model
-      if (m.phase !== "Guessing") return m
+      if (m.phase !== "Guessing" || m.mode !== "Guess" || !requiresDistance(m.difficulty) || m.range.accepted) return m
       const range = { ...m.range, accepted: true }
       const confirmed = { range, missingGuess: { ...m.missingGuess, range: false } }
       if (m.tour === 7) return $.evolve({ ...confirmed, tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
-      return $.evolve(confirmed)
+      return $.evolve(confirmed).run(HtmlCommand.focus(RangeFocus, done))
     },
     Frame: $ => {
       const galactic = !$.model.galactic
@@ -873,7 +845,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (direction === "next" && m.tour === tourLast) {
         return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
       }
-      const delta = direction === "previous" && -1 || 1
+      let delta = direction === "previous" && -1 || 1
+      if (!requiresDistance(m.difficulty) && m.tour + delta === 7) delta *= 2
       const tour = Tour.literals[m.tour + delta]
       if (!tour) return m
       const mode = tour === 1 && "Observation" || "Guess"
@@ -892,22 +865,31 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Submit: $ => {
       const m = $.model, round = current(m)
       if (!canAttemptLock(m) || !round) return m
-      const guess = lockedGuess(m.pin, m.range)
-      if (!guess) {
-        const missingGuess = { pin: Option.isNone(m.pin), range: !m.range.accepted }
+      const distanceRequired = requiresDistance(m.difficulty)
+      const guess = distanceRequired && lockedGuess(m.pin, m.range)
+      if (Option.isNone(m.pin) || distanceRequired && !guess) {
+        const missingGuess = { pin: Option.isNone(m.pin), range: distanceRequired && !m.range.accepted }
         const update = $.evolve({ missingGuess, inspector: null, cameraOpen: false, hintsOpen: false })
         if (missingGuess.pin) return update.run(HtmlCommand.focus(PinCenterFocus, done))
-        return update.run(HtmlCommand.focus(SetRangeFocus, done))
+        return update.run(HtmlCommand.focus(RangeFocus, done))
       }
-      const result = { ...score(round, guess.pin, guess.lightYears), guessLy: guess.lightYears }
+      const pin = m.pin.value
+      const directional = scoreDirection(round, pin)
+      const range = guess && { points: score(round, pin, guess.lightYears).distance, guessLy: guess.lightYears } || null
+      const result = { ...directional, range }
       const telescope = decodeJournalTelescope(round.telescope)
-      const record = m.journalThumb && Option.isSome(telescope) && [writeJournal.make({ reveal: {
-        attemptId: m.attemptId, revealedAt: new Date().toISOString(), difficulty: m.difficulty,
-        telescope: telescope.value, observation: { id: round.id, name: round.name },
-        target: { point: round.center, distanceLy: round.distanceLy },
-        guess: { point: guess.pin, distanceLy: guess.lightYears },
-        score: { direction: result.direction, distance: result.distance }, thumbnail: m.journalThumb,
-      } })] || []
+      const record = []
+      if (m.journalThumb && Option.isSome(telescope)) {
+        const common = { attemptId: m.attemptId, revealedAt: new Date().toISOString(), difficulty: m.difficulty,
+          telescope: telescope.value, observation: { id: round.id, name: round.name }, thumbnail: m.journalThumb }
+        if (range) record.push(writeJournal.make({ reveal: { ...common, mode: "sky-and-distance",
+          target: { point: round.center, distanceLy: round.distanceLy }, guess: { point: pin, distanceLy: range.guessLy },
+          score: { direction: result.direction, distance: range.points },
+        } }))
+        else record.push(writeJournal.make({ reveal: { ...common, mode: "sky-only",
+          target: { point: round.center }, guess: { point: pin }, score: { direction: result.direction },
+        } }))
+      }
       return $.evolve({ ...recordResult(m, round, m.index, result), phase: "Reveal", mode: "Guess", tour: 0,
         hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(),
@@ -923,7 +905,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const entry = selected.success, round = entry.observation
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
-        range: openingRange(round, m.difficulty, m.seed),
         attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
         tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 })
         .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }),
@@ -965,6 +946,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }),
       Stream.map(status => M.BackdropChanged({ status })),
     )),
+    Subscription.make("survey-hints", Stream.fromEventListener(events, "survey-hints").pipe(
+      Stream.filterMap(event => {
+        if (!(event instanceof CustomEvent)) return Result.fail("Expected survey hints")
+        return Result.fromOption(decodeSurveyHints(event.detail), () => "Invalid survey hints")
+      }),
+      Stream.map(hints => M.SurveyHintsChanged({ hints })),
+    )),
     Subscription.make("survey-move", Stream.fromEventListener(events, "survey-move").pipe(
       Stream.filterMap(event => {
         if (!(event instanceof CustomEvent)) return Result.fail("Expected survey move")
@@ -986,6 +974,26 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }),
       Stream.map(point => M.Pin({ point })),
     )),
+    model.phase === "Guessing" && model.mode === "Guess" && requiresDistance(model.difficulty) && Subscription.make("range-inputs", Stream.callback<Message>(queue => {
+      // Read the live value before the browser host restores the controlled field.
+      const input = (event: Event) => {
+        const field = event.target
+        if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== "range" || field.type !== "range") return
+        Queue.offerUnsafe(queue, M.Range({ value: field.valueAsNumber }))
+      }
+      const change = (event: Event) => {
+        const field = event.target
+        if (!event.isTrusted || !(field instanceof HTMLSelectElement) || field.id !== "range-landmark" || !field.value) return
+        Queue.offerUnsafe(queue, M.Range({ value: Number(field.value) }))
+      }
+      return Effect.acquireRelease(Effect.sync(() => {
+        app.addEventListener("input", input, true)
+        app.addEventListener("change", change, true)
+      }), () => Effect.sync(() => {
+        app.removeEventListener("input", input, true)
+        app.removeEventListener("change", change, true)
+      }))
+    })),
     Subscription.make("shortcuts", Stream.fromEventListener(window, "keydown").pipe(
       Stream.filter(event => event instanceof KeyboardEvent),
       Stream.filter(event => {
@@ -1005,10 +1013,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const round = current(m), result = m.result
     const reviewing = m.phase === "Review"
     const reveal = m.phase === "Reveal", guessing = m.phase === "Guessing"
-    const compared = (reveal || reviewing) && round && result && Option.isSome(m.pin) && compareReveal({
-      guess: { point: m.pin.value, rangeLy: result.guessLy },
+    const distanceRequired = requiresDistance(m.difficulty)
+    const maximum = distanceRequired && 10_000 || 5_000
+    const compared = (reveal || reviewing) && round && result?.range && Option.isSome(m.pin) && compareReveal({
+      guess: { point: m.pin.value, rangeLy: result.range.guessLy },
       target: { point: round.center, rangeLy: round.distanceLy },
-      angleDeg: result.angle, skyPoints: result.direction, rangePoints: result.distance,
+      angleDeg: result.angle, skyPoints: result.direction, rangePoints: result.range.points,
     })
     const comparison = compared && Result.isSuccess(compared) && compared.success
     const flight = isFlight(m)
@@ -1031,6 +1041,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     if (pendingSky.length) skyStatus = `Loading ${pendingSky[0]}${pendingSky.length > 1 && ` +${pendingSky.length - 1}` || ""}`
     else if (m.detailStatus === "refining") skyStatus = "Refining sky imagery…"
     else if (m.detailStatus === "resolution-limit") skyStatus = "Survey detail limit"
+    else if (m.backdropStatus === "unavailable") skyStatus = "DSS2 backdrop unavailable"
+    else if (m.backdropStatus === "ready") skyStatus = "Temporary DSS2 backdrop"
     const pipGuide = observation && guessing && m.tour === 1
     const pinSet = Option.isSome(m.pin), rangeSet = m.range.accepted
     const canLock = canAttemptLock(m)
@@ -1057,8 +1069,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       )
     }
     const surveyOrder = completeSurveyOrder(m.overlays.surveys)
-    const surveyRows = [...surveyOrder].reverse()
-    const enabledSurveys = surveyRows.filter(layer => layer.enabled)
+    const enabledSurveys = surveyOrder.filter(layer => layer.enabled)
     const surveyIndex = (id: typeof SurveyId.Type) => surveyOrder.findIndex(layer => layer.id === id)
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
@@ -1070,21 +1081,30 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (status === "provided") variant = "mint"
       return h.span.class("eu-badge status-badge").attr("data-variant", variant).children(label)
     }
-    const sighting = (label: string, entry: { ra: string; dec: string; rangeLy: number }) => h.div.class("sighting").children(
+    const sighting = (label: string, entry: { ra: string; dec: string; rangeLy?: number }) => h.div.class("sighting").children(
       h.h2.children(label),
       h.div.children(h.span.children("RA"), h.strong.children(entry.ra)),
       h.div.children(h.span.children("Dec"), h.strong.children(entry.dec)),
-      h.div.class("sighting-range").children(h.span.children("From Earth"), h.strong.children(lightYears(entry.rangeLy))),
+      entry.rangeLy !== undefined && h.div.class("sighting-range").children(h.span.children("From Earth"), h.strong.children(lightYears(entry.rangeLy))),
     )
     const tip = (step: Step, placement = "") => {
       if (m.tour !== step || !guessing) return null
-      const [title, copy] = tourCopy[step]
+      let [title, copy] = tourCopy[step]
+      let visibleStep: number = step, steps = tourLast
+      if (!distanceRequired) {
+        steps = 7
+        if (step === tourLast) {
+          visibleStep = 7
+          title = "Lock your sky pin"
+          copy = "Easy and Medium need only a sky pin. Select Lock Coordinates when you’re ready."
+        }
+      }
       let next = "Next"
       if (step === tourLast) next = "Finish"
       return h.aside.key(`guide-${step}`).class(`eu-tooltip tour-tip tour-${step} ${placement}`).attrs({
-        id: `guide-${step}`, "aria-label": `Flight guide, step ${step} of ${tourLast}`, role: "region", "aria-live": "polite",
+        id: `guide-${step}`, "aria-label": `Flight guide, step ${visibleStep} of ${steps}`, role: "region", "aria-live": "polite",
       }).children(
-        h.span.class("tip-index").children(`FLIGHT GUIDE / ${step} OF ${tourLast}`), h.strong.children(title), h.p.children(copy),
+        h.span.class("tip-index").children(`FLIGHT GUIDE / ${visibleStep} OF ${steps}`), h.strong.children(title), h.p.children(copy),
         h.div.class("tip-actions").children(
           actionButton(h, M.TourStep({ direction: "previous" })).ref(GuidePrevious)
             .attr("disabled", present(step === 1)).children("Previous"),
@@ -1104,12 +1124,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const pinned = Option.map(m.pin, sexagesimal)
     const pinState = fieldStatus(pinSet, m.missingGuess.pin), rangeState = fieldStatus(rangeSet, m.missingGuess.range)
     let lockCopy = "Set a sky pin and distance to lock."
-    if (pinSet) lockCopy = "Confirm a distance to lock."
+    if (pinSet) lockCopy = "Set a distance to lock."
     if (rangeSet) lockCopy = "Place a sky pin to lock."
     if (pinSet && rangeSet) lockCopy = "Sky pin and distance ready."
     if (m.missingGuess.pin && m.missingGuess.range) lockCopy = "Sky pin and distance are missing."
     else if (m.missingGuess.pin) lockCopy = "Sky pin is missing."
     else if (m.missingGuess.range) lockCopy = "Distance is missing."
+    if (!distanceRequired && !pinSet && !m.missingGuess.pin) lockCopy = "Place a sky pin to lock."
+    if (!distanceRequired && pinSet) lockCopy = "Sky pin ready."
     if (!m.atlas) lockCopy = "Waiting for the atlas."
     if (m.photo !== "Ready") lockCopy = "Waiting for the observation image."
     const cameraOpen = m.cameraOpen || m.tour === 3
@@ -1126,10 +1148,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     let fieldScale = ""
     if (round) fieldScale = `${(round.fovDeg[0] * 60).toPrecision(3)}′ × ${(round.fovDeg[1] * 60).toPrecision(3)}′`
     const rangeReading = lightYears(10 ** m.range.log)
-    const guide = rangeGuide(round, m.difficulty, m.seed)
-    const guided = !m.fullRange && guide || undefined
-    const sliderMin = guided?.min ?? minLog
-    const sliderMax = guided?.max ?? maxLog
     const rangeUnitStart = rangeReading.lastIndexOf(" ") + 1
     let nextHint = "Read first hint"
     if (m.hint > 0) nextHint = "Read second hint"
@@ -1255,21 +1273,21 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             button("Reset surveys", M.ResetSurveys()),
             m.soloSurvey && button("Show stack", M.CompareSurveys()),
           ),
-          m.backdropStatus !== "off" && h.div.class("survey-backdrop").children(
-            h.p.attr("role", "status").children(backdropCopy[m.backdropStatus]),
-            m.backdropStatus === "unavailable" && button("Retry DSS2 background", M.RetrySurvey({ id: "dss2" })),
-          ),
           enabledSurveys.length > lightStackLimit && h.p.class("stack-caution")
             .children("Large stacks use more graphics memory. On reload, only DSS2 will be on; your order and opacity are kept."),
-          h.div.class("inspector-heading").children(h.span.class("channel").children("IMAGERY LAYERS"), h.small.children("Top is drawn last")),
+          h.div.class("inspector-heading").children(h.span.class("channel").children("IMAGERY LAYERS"), h.small.children("Base first · lower rows on top")),
           h.ol.class("survey-stack").attr("aria-label", "Survey stack").children(
-            ...surveyRows.map(layer => {
+            ...surveyOrder.map(layer => {
               const meta = skySurveys.find(item => item.id === layer.id)
               if (!meta) return null
               const active = m.soloSurvey === layer.id || !m.soloSurvey && layer.enabled
               const status = active && (m.imageryStatuses[layer.id] ?? "loading") || "off"
+              const retryBackdrop = layer.id === "dss2" && m.backdropStatus === "unavailable"
+              const hint = status === "ready" && m.surveyHints[layer.id]
+              const hintCopy = hint === "outside-coverage" && "No coverage here" || hint === "native-detail-limit" && "Detail limit" || ""
+              const statusId = `survey-status-${layer.id}`
               const rank = enabledSurveys.findIndex(item => item.id === layer.id)
-              const above = enabledSurveys[rank - 1], below = enabledSurveys[rank + 1]
+              const above = enabledSurveys[rank - 1], below = rank >= 0 && enabledSurveys[rank + 1]
               const expanded = m.surveyDetails === layer.id, detailsId = `survey-details-${layer.id}`
               return h.li.class("survey-row").key(layer.id).attrs({
                 "data-survey-row": layer.id, "data-survey-index": layer.enabled && String(surveyIndex(layer.id)) || undefined,
@@ -1277,7 +1295,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               }).children(
                 h.div.class("survey-row-main").children(
                   h.button.class("eu-toggle layer-toggle survey-toggle").attrs({
-                    type: "button", "aria-pressed": yes(layer.enabled), "aria-describedby": `survey-status-${layer.id}`,
+                    type: "button", "aria-pressed": yes(layer.enabled),
+                    "aria-describedby": statusId + (hintCopy && ` ${statusId}-hint` || ""),
                     "aria-label": `Show ${meta.label}`,
                   }).on("click", M.ToggleSurvey({ id: layer.id })).children(
                     h.i.attr("aria-hidden", "true"), h.strong.children(meta.label),
@@ -1289,10 +1308,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                 ),
                 h.div.class("survey-blend").children(
                   opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
-                  h.small.class("survey-status").attrs({ id: `survey-status-${layer.id}`, role: "status" }).children(
-                    status === "off" && (layer.enabled && "Hidden by Solo" || "Off")
-                      || status === "ready" && layer.opacity === 0 && "Transparent"
-                      || status !== "off" && imageryCopy[status]),
+                  h.div.class("survey-state-slot").children(
+                    h.small.class(retryBackdrop && "visually-hidden" || "survey-status").attrs({ id: statusId, role: "status" }).children(
+                      status === "off" && (layer.enabled && "Hidden by Solo" || "Off")
+                        || status === "ready" && layer.opacity === 0 && "Transparent"
+                        || status !== "off" && imageryCopy[status]),
+                    hintCopy && h.small.class("survey-hint").attr("id", `${statusId}-hint`).children(hintCopy),
+                    retryBackdrop && button("Retry", M.RetrySurvey({ id: layer.id }), "survey-backdrop-retry")
+                      .attrs({ "aria-label": "Retry DSS2 background", title: "DSS2 backdrop unavailable" }),
+                  ),
                 ),
                 h.div.class("survey-details").attrs({ id: detailsId, hidden: present(!expanded) }).children(
                   h.p.class("survey-meta").children(meta.band, " · ", meta.coverage, " · ",
@@ -1307,7 +1331,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                   ),
                   h.button.class("eu-btn survey-solo").attrs({ type: "button", "aria-pressed": yes(m.soloSurvey === layer.id), "aria-label": `Solo ${meta.label}` })
                     .on("click", M.SoloSurvey({ id: layer.id })).children("Solo"),
-                  status === "unavailable" && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
+                  status === "unavailable" && !retryBackdrop && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
                   ),
                 ),
               )
@@ -1399,12 +1423,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.div.class("launch-inner").children(
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
           h.h1.ref(SelectFocus).attrs({ id: "launch-title", tabindex: "-1" }).children(identity()),
-          h.p.class("launch-intro").children("Identify telescope observations, pin them in the sky and estimate their distance."),
+          h.p.class("launch-intro").children("Find telescope observations in the sky. Choose how much to guess."),
           controlGroup(h, "Search difficulty", "launch-options").children(
             h.span.class("channel").children("DIFFICULTY"),
             ...Difficulty.literals.map(difficulty => pressedButton(h, M.Difficulty({ difficulty }), m.difficulty === difficulty, "launch-option")
               .attr("data-difficulty", difficultyLabels[difficulty]).children(
-              h.i.attr("aria-hidden", "true"), h.strong.children(difficultyLabels[difficulty]), h.span.children(difficultyCopy[difficulty]),
+              h.i.attr("aria-hidden", "true"), h.strong.children(difficultyLabels[difficulty]), h.span.class("launch-tier-copy").children(
+                h.b.children(requiresDistance(difficulty) && "Sky pin + distance" || "Sky pin only"),
+                h.small.children(difficultyCopy[difficulty])),
             )),
           ),
           h.div.class("launch-sources").attrs({ role: "group", "aria-labelledby": "sources-title" }).children(
@@ -1428,8 +1454,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       m.phase === "Loading" && h.div.class("system-message").attr("role", "status").children("Loading observation catalog…"),
       m.phase === "Error" && h.div.class("system-message").attr("role", "alert").children(m.error),
       guessing && !observation && h.section.class("lock-console instrument").attr("aria-labelledby", "lock-title").children(
-        h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates"), h.span.children(`0${Number(pinSet) + Number(rangeSet)} / 02`)),
-        h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Pin and range controls" }).children(
+        h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates"), h.span.children(`${zero(Number(pinSet) + Number(distanceRequired && rangeSet))} / ${distanceRequired && "02" || "01"}`)),
+        h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": distanceRequired && "Pin and range controls" || "Sky pin controls" }).children(
         h.div.class("lock-stage").attrs({ "data-guess-field": "pin", "data-status": pinState }).children(
           h.span.class("stage-id").children("01"),
           h.div.class("stage-content").children(
@@ -1448,7 +1474,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             ),
           ),
         ),
-        h.div.class("lock-stage range-stage").attrs({ "data-guess-field": "range", "data-status": rangeState }).children(
+        distanceRequired && h.div.class("lock-stage range-stage").attrs({ "data-guess-field": "range", "data-status": rangeState }).children(
           h.span.class("stage-id").children("02"),
           h.div.class("stage-content").children(
             h.div.class("stage-head").children(h.label.attr("for", "range").children("Range estimate"),
@@ -1460,34 +1486,25 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               h.output.attrs({ id: "range-preview", for: "range", "aria-live": "off" }).children(
                 h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(
                   rangeReading.slice(0, rangeUnitStart), h.span.class("range-unit").children(rangeReading.slice(rangeUnitStart)))),
-              h.button.ref(SetRangeFocus).class("eu-btn range-set").attrs({
-                type: "button", "aria-pressed": yes(rangeSet), "data-variant": rangeSet && "nominal" || "secondary",
-                "aria-describedby": "range-preview range-confirm",
-              })
-                .on("click", M.SetRange()).children("Set range")),
-            h.p.class("range-confirm").attr("id", "range-confirm").children(
-              rangeSet && "Moving the slider unsets this estimate." ||
-                m.missingGuess.range && "Distance missing. Select Set range." || "Select Set range to use this value."),
-            guide && h.div.class("range-domain").children(
-              h.span.children(guided && "Easy guide" || "Full log scale"),
-              button(guided && "Full range" || "Use Easy guide", M.ToggleRangeDomain(), "range-domain-button"),
-            ),
+              actionButton(h, M.SetRange(), { className: "range-set" }).attrs({
+                disabled: present(rangeSet), "data-satisfied": yes(rangeSet), "aria-describedby": "range-preview range-confirm",
+              }).children("Use preview")),
+            h.p.class("range-confirm").attr("id", "range-confirm").children("Moving the slider sets your estimate."),
             h.div.class("eu-slider").children(h.div.class("eu-slider-ctrl").children(
               h.div.class("eu-slider-track").attr("aria-hidden", "true").children(
-                h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - sliderMin) / (sliderMax - sliderMin)}%`)),
+                h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
-              id: "range", type: "range", min: String(sliderMin), max: String(sliderMax), step: guided && "any" || "0.001",
+              id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001",
                 "aria-valuetext": rangeReading, "aria-describedby": "range-instruction range-confirm range-scale" + (m.tour === 7 && " guide-7" || ""),
-              }).value(String(m.range.log)).on("input", ({ value }) => M.Range({ value: Number(value) })),
+              }).value(String(m.range.log)),
             )),
             h.div.class("range-scale").attr("id", "range-scale").children(
-              h.span.children(guided && formatDistance(10 ** sliderMin) || "Moon"),
-              h.span.attr("style", `left:${guided && 50 || 100 * -minLog / (maxLog - minLog)}%`)
-                .children(guided && formatDistance(10 ** ((sliderMin + sliderMax) / 2)) || "1 ly"),
-              h.span.children(guided && formatDistance(10 ** sliderMax) || "46.3B ly"),
+              h.span.children("Moon"),
+              h.span.attr("style", `left:${100 * -minLog / (maxLog - minLog)}%`).children("1 ly"),
+              h.span.children("46.3B ly"),
               h.span.class("visually-hidden").children("Log scale. Equal steps multiply distance.")),
             h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
-              h.select.attrs({ "aria-label": "Range landmarks" }).on("change", ({ value }) => M.RangeLandmark({ value: Number.parseFloat(value) })).children(
+              h.select.attrs({ id: "range-landmark", "aria-label": "Range landmarks" }).children(
                 h.option.attrs({ value: "", disabled: "", selected: "" }).children("Jump to landmark…"),
                 ...landmarks.map(([name, distance]) => h.option.attr("value", String(Math.log10(distance))).children(`${name} · ${formatDistance(distance)}`)),
               )),
@@ -1501,13 +1518,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             type: "button", "data-variant": "primary", disabled: present(!canLock), "aria-describedby": "lock-status",
           }).on("click", M.Submit()).children("Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
         ),
-        tip(7), tip(8),
+        distanceRequired && tip(7), tip(8),
       ),
       (reveal || reviewing) && round && result && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
         h.div.class("result-header").children(
           h.span.class("channel").children(reviewing && "ASTRADEX / SAVED ATTEMPT" || "TARGET VERIFIED"),
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
-          comparison && h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ", comparison.points),
+          h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
+            comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
         ),
         reviewing && !observation && h.div.class("comparison-controls review-viewpoints").attr("aria-label", "Saved viewpoints").children(
           button("Pair", M.Camera({ action: "reveal" }), "pair-action"),
@@ -1525,7 +1543,16 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             h.details.class("result-diagram").children(h.summary.children("Compare sightlines"),
               renderRangeDiagram(h, comparison), h.p.children(comparison.rangeFactor, ". ", comparison.rangeExplanation)),
           ),
-          result?.within && h.span.class("within").children("Inside the footprint"),
+          !result.range && Option.isSome(m.pin) && h.div.class("result-comparison").children(
+            h.div.class("sighting-grid").children(
+              ...([["Your guess", m.pin.value], [m.romanCrop && "Crop center" || "Target", round.center]] satisfies ReadonlyArray<readonly [string, Point]>)
+                .map(([label, point]) => {
+                  const [ra, dec] = sexagesimal(point)
+                  return sighting(label, { ra, dec })
+                })),
+            h.p.class("result-misses").children(h.strong.children("Angular miss: "), formatSeparation(result.angle)),
+          ),
+          result.within && h.span.class("within").children("Inside the footprint"),
           reveal && !observation && h.div.class("comparison-controls").attr("aria-label", "Comparison viewpoints").children(
             button("Pair", M.Camera({ action: "reveal" }), "pair-action"),
             result && button("◇ Your Pin", M.Camera({ action: "guess" }), "pin-action"),
@@ -1544,7 +1571,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       (reveal || reviewing) && round && result && m.science && h.aside.class("drawer science-drawer instrument").attr("aria-label", "Science and credits").children(
         h.div.class("drawer-title").children(h.strong.children("Science & credits"), tool("×", "Close science and credits", M.Science())),
         h.p.children(round.explanation),
-        h.p.children(`Estimated range ${formatDistance(result.guessLy)}. Actual range uncertainty ±${formatDistance(round.uncertaintyLy)}.`),
+        result.range && h.p.children(`Estimated range ${formatDistance(result.range.guessLy)}. Actual range uncertainty ±${formatDistance(round.uncertaintyLy)}.`),
         h.p.children(`Filters: ${round.filters.join(" · ")}. Color: ${round.colors.join(" · ")}.`),
         h.p.children(`Pointing: ${round.astrometry}`),
         h.p.children(h.a.attrs({ href: round.distanceSource, target: "_blank", rel: "noreferrer" }).children("Distance citation"), ` · ${round.distanceCitation}`),
@@ -1554,7 +1581,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.span.class("channel").children(`FLIGHT REPORT / ${difficultyLabels[m.difficulty].toUpperCase()}`),
         h.h1.ref(SummaryFocus).attr("tabindex", "-1").children("Flight complete"),
         h.p.children(sourceNames),
-        h.div.class("report-score").children(total(m), h.span.children(" total pts")),
+        h.div.class("report-score").children(total(m), h.span.children(` / ${number.format(m.stats.count * maximum)} total pts`)),
         h.p.class("report-statistics").children(
           `${number.format(m.stats.count)} played`, " · ",
           `${number.format(Math.round(m.stats.sum / Math.max(1, m.stats.count)))} avg`, " · ",

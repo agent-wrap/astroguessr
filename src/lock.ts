@@ -4,9 +4,9 @@ import { type Point } from "./catalog.js"
 
 export const initialRange = { log: 3, accepted: false }
 
-export function reviseRange(range: typeof initialRange, value: number) {
+export function acceptRangeInput(range: typeof initialRange, value: number) {
   if (!Number.isFinite(value)) return range
-  return { log: Math.min(maxLog, Math.max(minLog, value)), accepted: false }
+  return { log: Math.min(maxLog, Math.max(minLog, value)), accepted: true }
 }
 
 export function lockedGuess(pin: Option.Option<Point>, range: typeof initialRange) {

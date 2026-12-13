@@ -75,6 +75,21 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 .optic-port, .atlas { position: absolute; inset: 0; margin: 0; touch-action: none; }
 #atlas { position: absolute; width: 100%; height: 100%; }
+@supports (scale: tan(atan2(1px, 1px))) {
+  /* Aladin resizes asynchronously when its host changes size. Scale the rendered
+     layers in the preview, not the host, so Guess keeps the same camera surface. */
+  .view.survey[data-primary="false"] #atlas {
+    inset: 50% auto auto 50%;
+    width: 100vw;
+    height: 100dvh;
+    translate: -50% -50%;
+  }
+  .view.survey[data-primary="false"] #atlas > :is(.aladin-imageCanvas, .aladin-catalogCanvas, [data-sky-overlay]) {
+    /* atan2 and tan turn each pair of lengths into a unitless cover scale. */
+    scale: max(tan(atan2(var(--pip), 100vw)), tan(atan2(var(--pip-height), 100dvh)));
+    transform-origin: center;
+  }
+}
 #atlas .aladin-logo-container { display: none; }
 .optic-port { cursor: grab; overflow: hidden; }
 .optic-port.dragging { cursor: grabbing; }
@@ -477,11 +492,6 @@ kbd {
 .range-entry output strong { font: 650 clamp(15px, 4.4vw, 20px)/1.12 var(--mono); }
 .range-unit { white-space: nowrap; }
 .range-instruction { margin-top: 3px; color: var(--dim); font-size: 11px; line-height: 1.25; }
-.range-domain { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px 7px; color: var(--mint); font: 10px var(--mono); }
-.flight[data-fui] .range-domain-button { min-height: 32px; padding: 3px 6px; }
-@media (pointer: coarse) {
-  .flight[data-fui] .range-domain-button { min-height: 40px; }
-}
 .range-confirm { margin-top: 4px; color: var(--dim); font-size: 11px; line-height: 1.25; }
 [data-status="missing"] :is(.range-confirm, #pin-status) { color: var(--guess-state); }
 .range-scale {
@@ -493,7 +503,7 @@ kbd {
   font: 9px/1.1 var(--mono);
 }
 .range-scale span:nth-child(2) { position: absolute; translate: -50% 0; }
-.range-scale .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .range-help { margin-top: 4px; color: var(--dim); font: 10px/1.35 var(--mono); }
 .range-help summary, .result-diagram summary { width: fit-content; cursor: pointer; color: var(--mint); }
 .range-help p {
@@ -506,7 +516,7 @@ kbd {
   font: 12px/1.45 var(--eva-geist), sans-serif;
 }
 .flight[data-fui] .eu-btn:is(.range-set, .pin-command) { min-height: 31px; padding: 0 8px; letter-spacing: .03em; }
-.flight[data-fui] .eu-btn.range-set[aria-pressed="true"] { color: var(--mint); border-color: var(--edge-strong); }
+.range-set[data-satisfied="true"] { visibility: hidden; }
 .eu-slider-ctrl { display: grid; align-items: center; position: relative; min-height: 30px; padding: 0 3px; }
 .native-range {
   position: absolute;
@@ -842,7 +852,6 @@ kbd {
 .inspector-actions { display: flex; flex-wrap: wrap; }
 .flight[data-fui] .layer-drawer .eu-btn { min-height: 32px; padding: 3px 7px; }
 .survey-drawer { width: min(414px, calc(100vw - 2 * var(--gutter))); }
-.survey-backdrop { border-left: 2px solid var(--fx-yellow); padding: 4px 8px; }
 .survey-stack { list-style: none; padding: 0; }
 .survey-row { display: grid; gap: 1px; background: var(--plate); border: 1px solid var(--edge); padding: 4px; }
 .survey-row[data-enabled="true"] { border-left-color: var(--mint); }
@@ -854,6 +863,10 @@ kbd {
 .opacity-control input { accent-color: var(--mint); }
 .survey-blend { display: grid; grid-template-columns: minmax(0, 1fr) 78px; align-items: center; gap: 7px; padding-inline: 5px; }
 .survey-blend .survey-status { text-align: right; }
+.survey-state-slot { display: grid; min-height: 36px; justify-items: end; align-content: center; gap: 2px; }
+.survey-hint { color: var(--fx-yellow); font: 9px/1.1 var(--mono); text-align: right; }
+.survey-row[data-survey-row="dss2"] .survey-state-slot { min-height: 44px; }
+.flight[data-fui] .layer-drawer .survey-state-slot .survey-backdrop-retry { min-height: 44px; min-width: 44px; }
 .survey-details { border-top: 1px solid var(--edge); margin-top: 3px; padding: 6px 5px 2px; }
 .layer-drawer .survey-meta { margin: 0; font-size: 11px; }
 .survey-row-controls, .survey-row-controls > span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; justify-content: end; }
@@ -962,7 +975,9 @@ kbd {
   border: 1px solid var(--edge);
 }
 .flight[data-fui] .launch-option[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); background: var(--launch-selected-surface); }
-.launch-option span { color: var(--dim); }
+.launch-tier-copy { display: grid; justify-self: end; gap: 2px; text-align: right; white-space: normal; }
+.launch-tier-copy b { font-weight: 600; }
+.launch-tier-copy small { color: var(--dim); font-size: .9em; }
 .launch-option i { width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 50%; }
 .launch-option[data-difficulty="Medium"] i { width: 12px; height: 12px; }
 .launch-option[data-difficulty="Hard"] i { width: 15px; height: 15px; }
@@ -1247,9 +1262,6 @@ kbd {
   .flight[data-fui][data-fui] :is(.help-tools, .utility) { gap: 2px; }
   .flight[data-fui][data-fui][data-fui] .eu-btn.utility-button { padding-inline: 3px; font-size: 8.5px; }
   .flight[data-fui][data-fui] .help-tools .music-toggle { min-width: 32px; }
-}
-@media (max-width: 370px) and (orientation: portrait) {
-  .lock-console:has(.range-domain) { max-height: 57dvh; }
 }
 
 @media (max-width: 550px) {

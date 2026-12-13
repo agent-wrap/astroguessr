@@ -29,9 +29,10 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
 
 - Choose **Easy**, **Medium**, **Hard**, **Hardcore**, or **Singularity**, select one or more
   telescope sources (all are selected initially), then select **Start**.
-  Easy is the default and opens on a small, off-center search guide sized to
-  the exposure. Medium, Hard, and Hardcore use progressively wider search
-  guides; Singularity has no outline. The guides never restrict navigation.
+  Easy and Medium require only a sky pin and score up to 5,000 points. Hard,
+  Hardcore, and Singularity also require a distance estimate and score up to
+  10,000 points. Easy is the default. Each search ring fits the full observed
+  footprint; Singularity has no ring. The rings never restrict navigation.
   After a reveal, choose **Next observation** or **Finish flight**.
 - Open **ASTRADEX** from launch or the flight report to review completed
   attempts. It stays in this browser, includes repeats, and can sort by date
@@ -47,12 +48,14 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
 - In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
   drag or the roll controls to rotate around the line of sight. **N** resets north.
   Hold any steer, roll, or zoom button for continuous motion.
-  **Surveys** starts with DSS2 imagery. Toggle a survey directly, use its
-  opacity slider to blend it, reorder enabled layers by drag or arrow buttons,
-  or solo one to compare. Partial surveys may be blank in parts of the sky.
+  **Surveys** lists the base first (DSS2 by default); lower rows draw on top.
+  Toggle a survey directly, blend it with its opacity slider, reorder enabled
+  layers by drag or arrow buttons, or solo one to compare. Partial surveys
+  may be blank in parts of the sky.
   A temporary DSS2 background fills in when no active full-sky survey is
-  configured without changing your survey selections. Large stacks can use
-  substantial memory, so stacks with more than four active surveys reopen
+  configured without changing your survey selections. The sky status shows
+  the fallback without moving the rows; retry from the DSS2 row if it fails.
+  Large stacks can use substantial memory, so stacks with more than four active surveys reopen
   with only DSS2 enabled. Use **Overlays** to control the grid, stars,
   constellations, galaxies and [SIMBAD from CDS](https://simbad.cds.unistra.fr/simbad/)
   independently. SIMBAD is off by default. Close any of these panels with
@@ -67,25 +70,27 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
 - **Field** zooms toward the observation's angular scale, up to the survey's
   useful detail limit, without revealing its location. DSS is an optical survey;
   colors and fine detail can differ from the observation.
-- Estimate the target's distance from Earth in light-years. Equal moves on
+- In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
-  landmark for a starting point. **Set range** confirms the estimate.
-  Editing it requires confirmation again. **Lock Coordinates** needs both
-  a sky pin and a confirmed range. The result compares the pinned and target
+  landmark. Moving the slider or choosing a landmark sets the estimate immediately.
+  Select **Use preview** to accept the starting distance without moving the
+  slider. **Lock Coordinates** always needs a sky pin and also checks the
+  distance estimate on those tiers.
+  The result compares the pinned and target
   coordinates, distances, errors and points in both views.
-- **Hints** gives up to two optional clues. The eight-step guide opens on the
+- **Hints** gives up to two optional clues. The guide opens on the
   first visit and points to the **Guess** preview. Use **Previous** and
   **Next** to move between steps, **Finish** to end the guide, or **Skip tour**
   or `Escape` to leave it at any point. Select **Tutorial** to replay it. The guide walks
   through Projection, Overlays, and Surveys with optional actions on the live
-  controls.
+  controls. Easy and Medium skip the distance step.
 - **Ambient music** is optional and off by default. The player remembers
   your choice and starts only after a click or tap. The flight HUD's music
   button can mute it, and the selector links to the music credit.
 
 Direction earns 5,000 points inside the
 footprint and decays with great-circle separation outside it. Distance earns
-up to 5,000 points based on absolute log-ratio error. For redshift-based
+up to an additional 5,000 points on Hard and above, based on absolute log-ratio error. For redshift-based
 distances the catalog uses the Planck18 comoving convention; the cosmic
 microwave background tick follows that convention.
 

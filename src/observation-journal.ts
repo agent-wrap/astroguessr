@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Option, Schema } from "effect"
 import { separation } from "./astro.js"
 import { constellationAt } from "./constellation.js"
 import { TelescopeSource, type FlightRound } from "./flight.js"
-import { DifficultySchema } from "./sky-difficulty.js"
+import { DifficultySchema, requiresDistance } from "./sky-difficulty.js"
 
 const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(250))
 const timestamp = Schema.String.check(Schema.makeFilter(value => {
@@ -45,27 +45,45 @@ export function journalThumbnail(round: FlightRound): JournalThumbnail {
   }
 }
 
-export const JournalReveal = Schema.Struct({
+const revealFields = {
   attemptId: text,
   revealedAt: timestamp,
   difficulty: DifficultySchema,
   telescope: TelescopeSource,
   observation: Schema.Struct({ id: text, name: text }),
-  target: sighting,
-  guess: sighting,
-  score: Schema.Struct({ direction: points, distance: points }),
   thumbnail: JournalThumbnail,
-})
+}
+const dualFields = {
+  ...revealFields, target: sighting, guess: sighting, score: Schema.Struct({ direction: points, distance: points }),
+}
+const skySighting = Schema.Struct({ point: position, distanceLy: Schema.optionalKey(Schema.Never) })
+const skyFields = {
+  ...revealFields, mode: Schema.Literal("sky-only"), target: skySighting, guess: skySighting,
+  score: Schema.Struct({ direction: points, distance: Schema.optionalKey(Schema.Never) }),
+}
+export const JournalReveal = Schema.Union([
+  Schema.Struct({ ...dualFields, mode: Schema.Literal("sky-and-distance") }),
+  Schema.Struct(skyFields),
+]).check(Schema.makeFilter(({ difficulty, mode }) =>
+  (mode === "sky-and-distance") === requiresDistance(difficulty) || "The journal scoring mode does not match the difficulty."))
 export type JournalReveal = typeof JournalReveal.Type
 
-export const JournalEntry = Schema.Struct({
-  ...JournalReveal.fields,
-  version: Schema.Literal(1),
+const entryFields = {
   constellation: text,
   angleDeg: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 180 })),
-  distanceErrorLy: Schema.Finite,
-  totalScore: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10000 })),
-})
+}
+// Keep version 1 independent of the current difficulty policy: old Easy and Medium scored distance.
+export const JournalEntry = Schema.Union([
+  Schema.Struct({
+    ...dualFields, ...entryFields, version: Schema.Literal(1), distanceErrorLy: Schema.Finite,
+    totalScore: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10000 })),
+  }),
+  Schema.Struct({
+    ...skyFields, ...entryFields, version: Schema.Literal(2), totalScore: points,
+    distanceErrorLy: Schema.optionalKey(Schema.Never),
+  }).check(Schema.makeFilter(({ totalScore, score }) =>
+    totalScore === score.direction || "A sky-only total must equal its directional score.")),
+])
 export type JournalEntry = typeof JournalEntry.Type
 
 export const JournalSort = Schema.Literals(["newest", "oldest", "best-sky", "worst-sky"])
@@ -119,6 +137,20 @@ interface JournalBackend {
 const decodeReveal = Schema.decodeUnknownEffect(JournalReveal)
 const decodeEntry = Schema.decodeUnknownOption(JournalEntry)
 
+function revealedEntry(reveal: JournalReveal): JournalEntry {
+  const constellation = constellationAt(reveal.target.point)
+  const angleDeg = separation(reveal.target.point, reveal.guess.point)
+  if (reveal.mode === "sky-only") {
+    return { ...reveal, version: 2, constellation, angleDeg, totalScore: reveal.score.direction }
+  }
+  const { mode: _mode, ...dual } = reveal
+  return {
+    ...dual, version: 1, constellation, angleDeg,
+    distanceErrorLy: dual.guess.distanceLy - dual.target.distanceLy,
+    totalScore: dual.score.direction + dual.score.distance,
+  }
+}
+
 function makeJournal(backend?: JournalBackend): JournalService {
   const volatile = new Map<string, JournalEntry>()
 
@@ -134,14 +166,7 @@ function makeJournal(backend?: JournalBackend): JournalService {
 
   return {
     record: reveal => decodeReveal(reveal).pipe(Effect.flatMap(value => {
-      const entry: JournalEntry = {
-        ...value,
-        version: 1,
-        constellation: constellationAt(value.target.point),
-        angleDeg: separation(value.target.point, value.guess.point),
-        distanceErrorLy: value.guess.distanceLy - value.target.distanceLy,
-        totalScore: value.score.direction + value.score.distance,
-      }
+      const entry = revealedEntry(value)
       if (!backend) return Effect.sync(() => saveInMemory(entry))
       return Effect.suspend(() => {
         const stored = volatile.get(entry.attemptId) ?? entry

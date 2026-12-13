@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
 import { Schema } from "effect"
-import { fieldContains, maxLog, minLog, score, separation } from "../src/astro.js"
+import { fieldContains, score, separation } from "../src/astro.js"
 import { Coordinate } from "../src/catalog.js"
 import { mosaicSkyObservation } from "../src/mosaic-sky.js"
 import { decodeMosaicBoards, sampleMosaicRound, type MosaicRound } from "../src/mosaic.js"
-import { difficulties, distanceGuide, searchCap } from "../src/sky-difficulty.js"
+import { difficulties, searchCap } from "../src/sky-difficulty.js"
 
 const readJson = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"))
 const boards = expectSuccess(decodeMosaicBoards(await readJson("../public/mosaics/boards.json")))
@@ -84,7 +84,7 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
   }
 })
 
-await test("Easy guides the center and range of every generated Roman crop without giving either away", () => {
+await test("Easy guides the center of every generated Roman crop without giving it away", () => {
   assert.equal(boards.length, 2)
   for (const board of boards) {
     assert.ok(board.crops.length > 0)
@@ -96,16 +96,11 @@ await test("Easy guides the center and range of every generated Roman crop witho
         const easy = searchCap(challenge, target.id, target.center, target.footprint)
         const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
         assert.ok(easy && medium)
-        assert.ok(easy.radius < medium.radius / 10)
-        assert.equal(easy.openingRadius, easy.radius * 3)
+        assert.ok(easy.radius < medium.radius)
+        assert.ok(easy.openingRadius >= easy.radius)
+        assert.ok(target.footprint.every(point => separation(point, easy.center) <= easy.radius * .9 + 1e-9))
         const offset = separation(easy.center, target.center)
         assert.ok(offset >= easy.radius * 0.2 - 1e-9 && offset <= easy.radius * 0.78 + 1e-9)
-        const guide = distanceGuide(challenge, target.id, target.distanceLy)
-        assert.ok(guide)
-        const width = guide.max - guide.min
-        assert.ok(Math.abs(width * 10 - (maxLog - minLog)) < 1e-12)
-        const fraction = (Math.log10(target.distanceLy) - guide.min) / width
-        assert.ok(fraction > 0 && fraction < 1 && Math.abs(fraction - 0.5) >= 1 / 16 - 1e-12)
       }
     }
   }

@@ -6,7 +6,7 @@ import { Effect } from "effect"
 import { decodeCatalog } from "../src/catalog.js"
 import { createFlight, type FlightRound } from "../src/flight.js"
 import { decodeMosaicBoards } from "../src/mosaic.js"
-import { journalThumbnail, ObservationJournal, ObservationJournalMemory } from "../src/observation-journal.js"
+import { type JournalEntry, journalThumbnail, ObservationJournal, ObservationJournalMemory } from "../src/observation-journal.js"
 import { reconstructSavedAttempt } from "../src/saved-attempt.js"
 import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 
@@ -20,7 +20,7 @@ const boards = expectSuccess(decodeMosaicBoards(await readJson("../public/mosaic
 function record(round: FlightRound, attemptId: string, direction: number) {
   const { id, name, center, distanceLy } = round.observation
   return ObservationJournal.use(journal => journal.record({
-    attemptId, difficulty: "Guided", revealedAt: "2026-12-12T22:00:00.000Z", telescope: round.source,
+    attemptId, mode: "sky-and-distance", difficulty: "Medium", revealedAt: "2026-12-12T22:00:00.000Z", telescope: round.source,
     observation: { id, name }, thumbnail: journalThumbnail(round),
     target: { point: center, distanceLy },
     guess: { point: [123.45, -12.5], distanceLy: 812 },
@@ -28,10 +28,19 @@ function record(round: FlightRound, attemptId: string, direction: number) {
   }))
 }
 
-function saved(round: FlightRound) {
+function recordSky(round: FlightRound, attemptId: string, direction: number) {
+  const { id, name, center } = round.observation
+  return ObservationJournal.use(journal => journal.record({
+    attemptId, mode: "sky-only", difficulty: "Guided", revealedAt: "2026-12-12T22:00:00.000Z", telescope: round.source,
+    observation: { id, name }, thumbnail: journalThumbnail(round),
+    target: { point: center }, guess: { point: [123.45, -12.5] }, score: { direction },
+  }))
+}
+
+function saved(round: FlightRound, recordAttempt = record): JournalEntry {
   return Effect.runSync(Effect.gen(function* () {
     const journal = yield* ObservationJournal
-    yield* record(round, "saved", 2400)
+    yield* recordAttempt(round, "saved", 2400)
     const { entries: [entry] } = yield* journal.list()
     assert.ok(entry)
     return entry
@@ -44,7 +53,7 @@ await test("reopens catalog and repeated attempts without rewriting historical r
   Effect.runSync(Effect.gen(function* () {
     const journal = yield* ObservationJournal
     yield* record(round, "first", 1200)
-    yield* record(round, "repeat", 3100)
+    yield* recordSky(round, "repeat", 3100)
     const before = yield* journal.list()
     const [first, repeat] = before.entries
     assert.ok(first && repeat)
@@ -59,7 +68,11 @@ await test("reopens catalog and repeated attempts without rewriting historical r
     assert.deepEqual(a.entry.guess, { point: [123.45, -12.5], distanceLy: 812 })
     assert.deepEqual(a.entry.score, { direction: 1200, distance: 1729 })
     assert.equal(a.entry.totalScore, 2929)
-    assert.equal(b.entry.totalScore, 4829)
+    assert.equal(a.entry.version, 1)
+    assert.equal(b.entry.version, 2)
+    assert.deepEqual(b.entry.guess, { point: [123.45, -12.5] })
+    assert.deepEqual(b.entry.score, { direction: 3100 })
+    assert.equal(b.entry.totalScore, 3100)
     assert.deepEqual(yield* journal.list(), before)
   }).pipe(Effect.provide(ObservationJournalMemory)))
 })
@@ -84,18 +97,29 @@ await test("restores two distinct saved Roman rectangles on the same board, incl
     assert.ok(replay.round.observation.imageUpPositionAngleDeg !== undefined)
     assert.equal(replay.round.observation.imageUpPositionAngleDeg, original.observation.imageUpPositionAngleDeg)
     assert.deepEqual(replay.entry.target, { point: original.observation.center, distanceLy: original.observation.distanceLy })
+    const skyEntry = saved(original, recordSky)
+    const skyReplay = reconstructSavedAttempt(skyEntry, [], boards)
+    assert.ok(skyReplay.status === "ready" && skyReplay.entry.version === 2)
+    assert.deepEqual(skyReplay.round, original)
+    assert.deepEqual(skyReplay.clue, replay.clue)
+    assert.deepEqual(skyReplay.entry.target, { point: original.observation.center })
+    assert.equal(skyReplay.entry.totalScore, 2400)
   }
 })
 
 await test("keeps historical distance and target title even if current catalog metadata has changed", () => {
   const round = expectSuccess(expectSuccess(createFlight(catalog, boards, "saved-catalog", ["Euclid"])).round(0))
   const entry = saved(round)
+  assert.ok(entry.version === 1)
+  const historical: JournalEntry = { ...entry, difficulty: "Easy" }
   const changed = { ...round.observation, name: "New catalog title", distanceLy: round.observation.distanceLy * 2 }
-  const replay = reconstructSavedAttempt(entry, [changed], boards)
-  assert.ok(replay.status === "ready")
+  const replay = reconstructSavedAttempt(historical, [changed], boards)
+  assert.ok(replay.status === "ready" && replay.entry.version === 1)
   assert.equal(replay.round.observation.name, entry.observation.name)
   assert.equal(replay.entry.target.distanceLy, round.observation.distanceLy)
   assert.equal(replay.entry.score.direction, 2400)
+  assert.equal(replay.entry.score.distance, 1729)
+  assert.deepEqual(replay.entry, historical)
 })
 
 await test("returns saved coordinates and scores but no invented clue when registries changed or vanished", () => {

@@ -50,7 +50,7 @@ const atlas: Atlas = {
   zoom: noop, reset: noop, target: noop, pan: noop, roll: noop, resetOrientation: noop, pinCenter: noop,
   setProjection: noop, beginMotion: noop, stopMotion: noop, endMotion: noop, stepMotion: noop,
   subscribeProjection: () => noop, subscribeDetailStatus: () => noop, subscribeSimbadStatus: () => noop,
-  subscribeImageryLayersStatus: () => noop, subscribeImageryBackdropStatus: () => noop,
+  subscribeImageryLayersStatus: () => noop, subscribeImageryBackdropStatus: () => noop, subscribeSurveyHints: () => noop,
   retryImageryLayer: noop, setImageryLayers: noop, setGrid: noop, setSimbadVisible: noop,
   dispose: noop, refreshReadings: noop, round: noop, place: noop, reveal: noop, guess: noop, field: noop,
 }

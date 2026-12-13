@@ -5,8 +5,15 @@ import { Result } from "effect"
 import type { Point } from "../src/catalog.js"
 import { fieldFraming, nativeSurveyFov, selectDssSurvey, surveyOrder, surveyReader } from "../src/survey.js"
 import { nearestSimbadMarker, simbadOverlay, simbadSources, type SimbadStatus } from "../src/simbad.js"
-import { imageryLayers, parseHiPSProperties, type SkyImageryBackdropStatus, type SkyImageryLayersStatus } from "../src/imagery-layers.js"
+import { defaultSurveyOrder, imageryLayers, parseHiPSProperties, skySurveys, type SkyImageryBackdropStatus, type SkyImageryLayersStatus, type SkySurveyHints } from "../src/imagery-layers.js"
 import { projectionFov } from "../src/sky-geometry.js"
+
+await test("default survey ranking keeps DSS2 first and lists every survey exactly once", () => {
+  assert.equal(defaultSurveyOrder[0], "dss2")
+  assert.deepEqual([...defaultSurveyOrder].sort(), skySurveys.map(({ id }) => id).sort())
+  assert.ok(defaultSurveyOrder.indexOf("panstarrs") < defaultSurveyOrder.indexOf("chandra"))
+  assert.equal(defaultSurveyOrder.at(-1), "fermi")
+})
 
 await test("FIELD keeps native DSS sampling for a sub-arcsecond Roman exposure", () => {
   const field: readonly [number, number] = [0.0002470833333333333, 0.0002470833333333333]
@@ -246,6 +253,7 @@ await test("retry deduplicates concurrent requests and retains the desired order
   const names = new Map<HiPSLayer, string>()
   const sourceStatus: SkyImageryLayersStatus[] = []
   const backdropStatus: SkyImageryBackdropStatus[] = []
+  const hints: SkySurveyHints[] = []
   const requests: RequestCache[] = []
   const chandraRequests: string[] = []
   let allowFermi = false
@@ -316,11 +324,14 @@ await test("retry deduplicates concurrent requests and retains the desired order
 
   imagery.subscribe(status => sourceStatus.push(status))
   imagery.subscribeBackdrop(status => backdropStatus.push(status))
+  const stopHints = imagery.subscribeSurveyHints(snapshot => hints.push(snapshot))
+  imagery.updateSurveyView([83.822, -5.39], 1200, .5)
   imagery.set([{ id: "panstarrs", opacity: .4 }, { id: "fermi", opacity: .7 }])
   await drain()
   assert.deepEqual(sourceStatus.at(-1), { panstarrs: "ready", fermi: "unavailable" })
   assert.equal(backdropStatus.at(-1), "ready")
   assert.deepEqual(order, ["astra-dss2", "astra-panstarrs"])
+  assert.deepEqual(hints, [{}], "unavailable layers and the automatic DSS backdrop do not publish notes")
 
   allowFermi = true
   imagery.retry("fermi")
@@ -334,6 +345,16 @@ await test("retry deduplicates concurrent requests and retains the desired order
   assert.deepEqual(order, ["astra-panstarrs", "astra-fermi"])
   assert.equal(installed.get("astra-fermi")?.getOpacity(), .7)
   assert.equal(backdropStatus.at(-1), "off")
+  assert.deepEqual(hints.at(-1), { fermi: "native-detail-limit" })
+  imagery.updateSurveyView([84, -5.39], 1200, .5)
+  assert.equal(hints.length, 2, "panning within the same evidence state does not republish")
+  imagery.updateSurveyView([84, -5.39], 1200, 18)
+  assert.deepEqual(hints.at(-1), {})
+  imagery.updateSurveyView([84, -5.39], 1200, .05)
+  assert.deepEqual(hints.at(-1), { panstarrs: "native-detail-limit", fermi: "native-detail-limit" })
+  imagery.updateSurveyView(undefined, 1200, .05)
+  assert.deepEqual(hints.at(-1), {})
+  imagery.updateSurveyView([84, -5.39], 1200, .05)
 
   imagery.set([{ id: "dss2", opacity: 0 }, { id: "fermi", opacity: 0 }])
   await drain()
@@ -346,12 +367,17 @@ await test("retry deduplicates concurrent requests and retains the desired order
   assert.equal(installed.get("astra-dss2")?.getOpacity(), .5)
   assert.equal(backdropStatus.at(-1), "off")
   assert.equal(added.filter(id => id === "astra-dss2").length, 2)
+  imagery.set([{ id: "xmm", opacity: 1 }])
+  assert.equal(imagery.needsCoverage(), true, "capture a stationary view before the XMM probe starts")
   imagery.set([{ id: "chandra", opacity: 1 }])
+  assert.equal(imagery.needsCoverage(), false)
   await drain()
   assert.equal(chandraRequests.length, 1)
   assert.match(chandraRequests[0] ?? "", /\/Norder11\/Dir0\/Npix221\.png$/)
   assert.deepEqual(sourceStatus.at(-1), { chandra: "unavailable" })
   assert.deepEqual(order, ["astra-dss2"])
+  assert.deepEqual(hints.at(-1), {}, "removing layers clears their hints; Chandra 404 is not coverage evidence")
+  stopHints()
   imagery.dispose()
   assert.deepEqual(order, [])
 })

@@ -31,8 +31,9 @@ function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail) {
 
 export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears: (ly: number) => string, open: Msg) {
   let rangeMiss = "Exact distance match"
-  if (entry.distanceErrorLy > 0) rangeMiss = `${lightYears(entry.distanceErrorLy)} farther`
-  if (entry.distanceErrorLy < 0) rangeMiss = `${lightYears(-entry.distanceErrorLy)} nearer`
+  if (entry.version === 1 && entry.distanceErrorLy > 0) rangeMiss = `${lightYears(entry.distanceErrorLy)} farther`
+  if (entry.version === 1 && entry.distanceErrorLy < 0) rangeMiss = `${lightYears(-entry.distanceErrorLy)} nearer`
+  const maximum = entry.version === 1 && "10,000" || "5,000"
   const sky = (guess: boolean) => h.span.class("journal-sky-preview").attr(guess && "data-guess" || "data-target", "").children(
     h.img.attrs({ alt: "", hidden: "", decoding: "async" }),
     h.span.class("journal-sky-status").children("Sky preview"),
@@ -41,7 +42,7 @@ export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears
   const [targetRa, targetDec] = sexagesimal(entry.target.point)
   return h.li.key(entry.attemptId).class("journal-entry").children(
     h.button.class("journal-attempt").attrs({ type: "button", "data-attempt-id": entry.attemptId,
-      "aria-label": `Review ${entry.observation.name}, ${date.format(new Date(entry.revealedAt))}, ${number.format(entry.totalScore)} points`,
+      "aria-label": `Review ${entry.observation.name}, ${date.format(new Date(entry.revealedAt))}, ${number.format(entry.totalScore)} of ${maximum} points`,
     }).on("click", open).children(
       h.span.class("journal-card-title").children(
         h.span.class("channel").children(entry.telescope, entry.thumbnail.kind === "mosaic-crop" && " · CROP"),
@@ -59,11 +60,11 @@ export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears
       ),
       h.span.class("journal-metrics").children(
         h.span.children(h.small.children("Sky miss"), h.strong.children(formatSeparation(entry.angleDeg))),
-        h.span.children(h.small.children("Score"), h.strong.children(number.format(entry.totalScore), " pts")),
+        h.span.children(h.small.children(`Score / ${maximum}`), h.strong.children(number.format(entry.totalScore), " pts")),
         h.span.class("journal-open").attr("aria-hidden", "true").children("↗"),
       ),
     ),
-    h.details.class("journal-distance").children(
+    entry.version === 1 && h.details.class("journal-distance").children(
       h.summary.children("Distance details"),
       h.div.children(h.p.children(h.strong.children(rangeMiss)),
         h.p.children("Guess: ", guessRa, " / ", guessDec, " · ", lightYears(entry.guess.distanceLy)),

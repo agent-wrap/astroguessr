@@ -2,9 +2,9 @@ import { expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { readFileSync } from "node:fs"
-import { maxLog, minLog, separation } from "../src/astro.js"
+import { offset, separation } from "../src/astro.js"
 import { decodeCatalog, type Point } from "../src/catalog.js"
-import { capFov, difficulties, difficultyLabels, distanceGuide, searchCap, type Difficulty } from "../src/sky-difficulty.js"
+import { capFov, difficulties, difficultyLabels, requiresDistance, searchCap, type Difficulty } from "../src/sky-difficulty.js"
 import { greatCircle } from "../src/sky-geometry.js"
 import { cameraMotion } from "../src/sky-motion.js"
 import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
@@ -84,101 +84,93 @@ await test("catalog footprints and their edges fit exposure-scaled caps with sph
   }
 })
 
-await test("Easy narrows both guides without centering on any catalog exposure", () => {
+await test("the wider Easy guides stay off center on every catalog exposure", () => {
   const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
   const rounds = expectSuccess(mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), expectSuccess(decodeCatalog(read("../public/rounds.json")))))
   assert.equal(rounds.length, 19)
   assert.deepEqual(difficulties.map(id => difficultyLabels[id]), ["Easy", "Medium", "Hard", "Hardcore", "Singularity"])
-  const sortedRadii: { field: number; radius: number }[] = []
-  let footprintCanExceedCap = false
   for (const target of rounds) {
     const centers = new Set<string>()
-    const windows = new Set<number>()
-    const field = Math.max(...target.footprint.map(corner => separation(corner, target.center)))
     for (let n = 0; n < 32; n++) {
       const seed = `easy-flight-${n}`
       const challenge: { difficulty: "Guided"; seed: string } = { difficulty: "Guided", seed }
       const easy = searchCap(challenge, target.id, target.center, target.footprint)
       const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
       assert.ok(easy && medium)
-      if (n === 0) sortedRadii.push({ field, radius: easy.radius })
-      assert.ok(easy.radius < medium.radius / 10)
-      assert.equal(easy.openingRadius, easy.radius * 3)
+      assert.ok(easy.radius < medium.radius)
+      assert.ok(easy.openingRadius >= easy.radius)
       centers.add(easy.center.join(","))
       const offset = separation(easy.center, target.center)
       assert.ok(offset >= easy.radius * 0.2 - 1e-9)
       assert.ok(offset <= easy.radius * 0.78 + 1e-9)
-      footprintCanExceedCap ||= target.footprint.some(corner => separation(easy.center, corner) > easy.radius)
+      for (const [i, a] of target.footprint.entries()) {
+        const b = target.footprint[(i + 1) % target.footprint.length]
+        assert.ok(b)
+        const edge = greatCircle(a, b)
+        for (const t of [0, .25, .5, .75, 1]) {
+          assert.ok(separation(easy.center, edge.at(t)) <= easy.radius * .9 + 1e-9, `${target.name} (${seed})`)
+        }
+      }
       for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
         assert.ok(width && height)
-        assert.ok(capFov(easy.radius, width, height) < capFov(easy.openingRadius, width, height))
+        assert.ok(capFov(easy.radius, width, height) <= capFov(easy.openingRadius, width, height))
         assert.ok(capFov(easy.openingRadius, width, height) < capFov(medium.openingRadius, width, height))
       }
-      const guide = distanceGuide(challenge, target.id, target.distanceLy)
-      assert.ok(guide)
-      assert.deepEqual(distanceGuide(challenge, target.id, target.distanceLy), guide)
-      const width = guide.max - guide.min
-      assert.ok(Math.abs(width * 10 - (maxLog - minLog)) < 1e-12)
-      const fraction = (Math.log10(target.distanceLy) - guide.min) / width
-      assert.ok(fraction > 0 && fraction < 1 && Math.abs(fraction - 0.5) >= 1 / 16 - 1e-12)
-      windows.add(guide.min)
     }
     assert.equal(centers.size, 32)
-    assert.ok(windows.size >= 24)
   }
-  assert.ok(footprintCanExceedCap)
-  sortedRadii.sort((a, b) => a.field - b.field)
-  for (const [i, next] of sortedRadii.slice(1).entries()) {
-    const previous = sortedRadii[i]
-    assert.ok(previous && next.field > previous.field && next.radius > previous.radius)
-  }
+
 })
 
-await test("Easy shrinks the captured old spherical radius and offset tenfold at RA wrap and both poles", () => {
+await test("Easy grows the captured baseline radius and offset fivefold at RA wrap and both poles", () => {
   const fixtures: readonly (readonly [string, string, Point, readonly Point[], number, number])[] = [
-    ["legacy-replay", "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]], 1.021137123947928, 0.2591016939483007],
-    ["edge-pole", "north", [12, 90], [], 0.55, 0.28656865587000296],
-    ["space", "south", [340, -90], [], 0.55, 0.11740581418678181],
+    ["legacy-replay", "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]], 0.1021137123947928, 0.02591016939483007],
+    ["edge-pole", "north", [12, 90], [], 0.055, 0.028656865587000296],
+    ["space", "south", [340, -90], [], 0.055, 0.011740581418678181],
   ]
   for (const [seed, id, target, footprint, oldRadius, oldOffset] of fixtures) {
     const cap = searchCap({ difficulty: "Guided", seed }, id, target, footprint)
     assert.ok(cap)
-    assert.equal(cap.radius, oldRadius / 10)
-    assert.ok(Math.abs(separation(cap.center, target) * 10 - oldOffset) < 1e-10)
+    assert.ok(Math.abs(cap.radius - oldRadius * 5) < 1e-14)
+    assert.ok(Math.abs(cap.openingRadius - oldRadius * 15) < 1e-14)
+    assert.ok(Math.abs(separation(cap.center, target) - oldOffset * 5) < 1e-10)
     for (const t of [0, 0.17, 0.38, 0.6, 0.93, 1]) {
       assert.ok(Math.abs(separation(cap.at(t), cap.center) - cap.radius) < 1e-10)
     }
   }
 })
 
-await test("bounded distance guides stay off center at range edges without exposing exact target position", () => {
-  const width = (maxLog - minLog) / 10
-  for (let i = 0; i < 64; i++) {
-    const options: { difficulty: "Guided"; seed: string } = { difficulty: "Guided", seed: `range-edge-${i}` }
-    const id = "range-limits"
-    for (const log of [minLog, maxLog, minLog + 1e-9, maxLog - 1e-9, minLog + width / 2, maxLog - width / 2]) {
-      const guide = distanceGuide(options, id, 10 ** log)
-      assert.ok(guide && guide.min >= minLog && guide.max <= maxLog)
-      assert.ok(Math.abs(guide.max - guide.min - width) < 1e-12)
-      assert.ok(guide.min <= log && log <= guide.max)
-      if (log > minLog && log < maxLog) assert.ok(guide.min < log && log < guide.max)
-      assert.ok(Math.abs(log - (guide.min + guide.max) / 2) >= width / 16 - 1e-12)
+await test("rotated footprints fit for every guided tier across RA wrap and both poles", () => {
+  const targets: readonly Point[] = [[359.93, 0.15], [12, 90], [340, -90]]
+  for (const center of targets) {
+    const footprint = [offset(center, -.8, .5), offset(center, .6, 1.1),
+      offset(center, .8, -.5), offset(center, -.6, -1.1)]
+    for (let n = 0; n < 64; n++) {
+      let previous = 0
+      for (const difficulty of difficulties) {
+        const cap = searchCap({ difficulty, seed: `rotated-${n}` }, "rotated-footprint", center, footprint)
+        if (difficulty === "Hardcore") {
+          assert.equal(cap, undefined)
+          continue
+        }
+        assert.ok(cap && cap.radius > previous && cap.openingRadius >= cap.radius)
+        assert.ok(separation(cap.center, center) >= cap.radius * .2 - 1e-10)
+        for (const [i, a] of footprint.entries()) {
+          const b = footprint[(i + 1) % footprint.length]
+          assert.ok(b)
+          const edge = greatCircle(a, b)
+          for (const t of [0, .125, .25, .5, .75, .875, 1]) {
+            assert.ok(separation(cap.center, edge.at(t)) <= .9 * cap.radius + 1e-9)
+          }
+        }
+        previous = cap.radius
+      }
     }
-    for (const targetLog of [minLog + width / 2, 3, maxLog - width / 2]) {
-      const guide = distanceGuide(options, id, 10 ** targetLog)
-      assert.ok(guide)
-      // Nearby targets share the exact same endpoints even with the seed and ID fixed.
-      assert.deepEqual(distanceGuide(options, id, 10 ** (targetLog + 1e-9)), guide)
-    }
   }
-  const guided: { difficulty: "Guided"; seed: string } = { difficulty: "Guided", seed: "same-flight" }
-  assert.notDeepEqual(distanceGuide(guided, "target-1", 150), distanceGuide(guided, "target-2", 150))
-  for (const invalid of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 10 ** (minLog - 1), 10 ** (maxLog + 1)]) {
-    assert.equal(distanceGuide(guided, "target-1", invalid), undefined)
-  }
-  for (const difficulty of difficulties.slice(1)) {
-    assert.equal(distanceGuide({ difficulty, seed: "same-flight" }, "target-1", 150), undefined)
-  }
+})
+
+await test("only the three highest visible difficulties require a distance estimate", () => {
+  assert.deepEqual(difficulties.map(requiresDistance), [false, false, true, true, true])
 })
 
 await test("renamed levels reproduce pre-change seeded challenge geometry", () => {

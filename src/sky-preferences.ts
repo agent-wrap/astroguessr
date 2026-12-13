@@ -1,9 +1,11 @@
 import { Schema } from "effect"
+import { defaultSurveyOrder } from "./imagery-layers.js"
 
 export const SurveyId = Schema.Literals(["dss2", "panstarrs", "sdss9", "2mass", "allwise", "fermi", "erosita", "chandra", "xmm", "galex"])
 export const ProjectionId = Schema.Literals(["AIT", "MOL", "TAN", "STG", "SIN", "ZEA", "MER"])
 export const ImageryStatus = Schema.Literals(["loading", "ready", "unavailable"])
 export const ImageryStatuses = Schema.Record(SurveyId, Schema.optionalKey(ImageryStatus))
+export const SurveyHints = Schema.Record(SurveyId, Schema.optionalKey(Schema.Literals(["outside-coverage", "native-detail-limit"])))
 export const LayerName = Schema.Literals(["stars", "constellations", "galaxies", "simbad", "grid"])
 export const SkyLayers = Schema.Struct({
   stars: Schema.Boolean, constellations: Schema.Boolean, galaxies: Schema.Boolean, simbad: Schema.Boolean, grid: Schema.Boolean,
@@ -23,8 +25,8 @@ export function defaultSurvey(id: Survey): Layer {
 }
 
 export function completeSurveyOrder(layers: readonly Layer[]): readonly Layer[] {
-  const missing = SurveyId.literals.filter(id => !layers.some(layer => layer.id === id))
-  return [...layers, ...missing.reverse().map(defaultSurvey)]
+  const missing = defaultSurveyOrder.filter(id => !layers.some(layer => layer.id === id))
+  return [...layers, ...missing.map(defaultSurvey)]
 }
 
 export function editSurvey(layers: readonly Layer[], id: Survey, change: (layer: Layer) => Layer): readonly Layer[] {

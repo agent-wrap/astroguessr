@@ -40,17 +40,17 @@ export function fieldContains(point: Point, center: Point, footprint: readonly P
   return inside
 }
 
-export function score(round: Pick<Observation, "center" | "footprint" | "distanceLy" | "difficultyDeg">, pin: Point, distance: number) {
+export function scoreDirection(round: Pick<Observation, "center" | "footprint" | "difficultyDeg">, pin: Point) {
   const angle = separation(pin, round.center)
   const within = fieldContains(pin, round.center, round.footprint)
-  const error = Math.abs(Math.log10(distance / round.distanceLy))
   let direction = 5000
   if (!within) direction = Math.min(4999, Math.round(5000 * Math.exp(-angle / round.difficultyDeg)))
-  return {
-    angle, within, error,
-    direction,
-    distance: Math.round(5000 * Math.exp(-error / 1.3)),
-  }
+  return { angle, within, direction }
+}
+
+export function score(round: Pick<Observation, "center" | "footprint" | "distanceLy" | "difficultyDeg">, pin: Point, distance: number) {
+  const error = Math.abs(Math.log10(distance / round.distanceLy))
+  return { ...scoreDirection(round, pin), error, distance: Math.round(5000 * Math.exp(-error / 1.3)) }
 }
 
 export function flightRounds<T extends { readonly id: string }>(rounds: readonly T[], seed: string) {

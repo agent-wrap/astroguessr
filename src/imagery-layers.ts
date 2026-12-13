@@ -2,7 +2,7 @@ import type A from "aladin-lite"
 import type { Aladin, HiPSLayer, HiPSMetadata } from "aladin-lite"
 import { Result } from "effect"
 import type { Point } from "./catalog.js"
-import { dssMetadata, surveyReader, type SurveyReader } from "./survey.js"
+import { dssMetadata, nativeSurveyFov, surveyReader, type SurveyReader } from "./survey.js"
 import { loadXmmCoverage, xmmOutside } from "./xmm-coverage.js"
 
 const cds = "https://alasky.cds.unistra.fr"
@@ -29,6 +29,9 @@ export const skySurveys = [
   { id: "xmm", label: "XMM EPIC RGB", band: "X-ray", coverage: "Sparse, pointed observations", fraction: .132, url: "https://esdchips.esac.esa.int/XMM-Newton/EPIC-RGB", credit: "ESA/XMM-Newton Science Archive", creditUrl: "https://www.cosmos.esa.int/web/esdc/esasky-skies#XMM" },
   { id: "galex", label: "GALEX GR6 AIS", band: "Ultraviolet", coverage: "About 80% of the sky; varies by band", fraction: .798, url: `${cds}/GALEX/GR6-03-2014/AIS-Color`, credit: "NASA GALEX / MAST; HiPS by CDS", creditUrl: "https://archive.stsci.edu/missions-and-data/galex" },
 ] satisfies readonly Survey[]
+export const defaultSurveyOrder: readonly SkySurveyId[] = [
+  "dss2", "panstarrs", "2mass", "sdss9", "allwise", "galex", "erosita", "xmm", "chandra", "fermi",
+]
 export interface SkyImageryLayer {
   readonly id: SkySurveyId
   readonly opacity: number
@@ -36,6 +39,8 @@ export interface SkyImageryLayer {
 type LayerStatus = "loading" | "ready" | "unavailable"
 export type SkyImageryBackdropStatus = "off" | LayerStatus
 export type SkyImageryLayersStatus = Readonly<Partial<Record<SkySurveyId, LayerStatus>>>
+type SurveyHint = "outside-coverage" | "native-detail-limit"
+export type SkySurveyHints = Readonly<Partial<Record<SkySurveyId, SurveyHint>>>
 type LayerEntry = {
   state: LayerStatus
   fresh?: boolean
@@ -81,10 +86,14 @@ export function imageryLayers(
   const entries = new Map<SkySurveyId, LayerEntry>()
   const listeners = new Set<(status: SkyImageryLayersStatus) => void>()
   const backdropListeners = new Set<(status: SkyImageryBackdropStatus) => void>()
+  const hintListeners = new Set<(hints: SkySurveyHints) => void>()
   const events = new AbortController()
   let wanted: readonly SkyImageryLayer[] = [{ id: "dss2", opacity: 1 }]
   let current: SkyImageryLayersStatus = { dss2: "loading" }
   let backdropStatus: SkyImageryBackdropStatus = "off"
+  let hints: SkySurveyHints = {}
+  let viewWidth = 0
+  let viewFov = 0
   let frame = 0
   let probes = 0
   let disposed = false
@@ -128,6 +137,22 @@ export function imageryLayers(
     return wanted
   }
 
+  function publishSurveyHints() {
+    const next: Partial<Record<SkySurveyId, SurveyHint>> = {}
+    if (viewWidth > 0 && viewFov > 0) {
+      for (const { id } of wanted) {
+        if (current[id] !== "ready") continue
+        const metadata = entries.get(id)?.source?.metadata
+        if (id === "xmm" && xmmHidden) next[id] = "outside-coverage"
+        else if (metadata && viewFov < nativeSurveyFov(viewWidth, metadata) * .995) next[id] = "native-detail-limit"
+      }
+    }
+    if (skySurveys.some(({ id }) => next[id] !== hints[id])) {
+      hints = next
+      for (const listener of hintListeners) listener(hints)
+    }
+  }
+
   function publish() {
     const next: Partial<Record<SkySurveyId, LayerStatus>> = {}
     for (const { id } of wanted) {
@@ -144,6 +169,7 @@ export function imageryLayers(
       backdropStatus = backdrop
       for (const listener of backdropListeners) listener(backdropStatus)
     }
+    publishSurveyHints()
   }
 
   function schedule() {
@@ -285,14 +311,28 @@ export function imageryLayers(
   schedule()
 
   return {
+    updateSurveyView(center: Point | undefined, width: number, horizontalFov: number) {
+      if (disposed) return
+      if (!center || !center.every(Number.isFinite) || Math.abs(center[1]) > 90 ||
+          !Number.isFinite(width) || width <= 0 || !Number.isFinite(horizontalFov) || horizontalFov <= 0) {
+        width = 0
+        horizontalFov = 0
+      }
+      if (viewWidth === width && viewFov === horizontalFov) return
+      viewWidth = width
+      viewFov = horizontalFov
+      publishSurveyHints()
+    },
     checkCoverage(center: Point | undefined, radius: number | undefined) {
-      if (disposed || !entries.has("xmm")) return
+      if (disposed || !wanted.some(({ id }) => id === "xmm")) return
       viewport = undefined
       if (center && radius !== undefined) viewport = { center, radius }
       applyCoverage()
     },
     needsCoverage() {
-      return entries.has("xmm") && (xmmCoverageLoading || xmmCoverage !== undefined)
+      // Capture the view on activation, before the first properties probe can finish.
+      return wanted.some(({ id }) => id === "xmm") && entries.get("xmm")?.state !== "unavailable" &&
+        (!xmmCoverageRequested || xmmCoverageLoading || xmmCoverage !== undefined)
     },
     set(layers: readonly SkyImageryLayer[]) {
       if (disposed) return
@@ -315,6 +355,12 @@ export function imageryLayers(
       backdropListeners.add(listener)
       listener(backdropStatus)
       return () => { backdropListeners.delete(listener) }
+    },
+    subscribeSurveyHints(listener: (hints: SkySurveyHints) => void) {
+      if (disposed) return () => {}
+      hintListeners.add(listener)
+      listener(hints)
+      return () => { hintListeners.delete(listener) }
     },
     retry(id: SkySurveyId) {
       if (disposed || entries.get(id)?.state !== "unavailable" || !effectiveLayers().some(layer => layer.id === id)) return
@@ -351,6 +397,7 @@ export function imageryLayers(
       publish()
       listeners.clear()
       backdropListeners.clear()
+      hintListeners.clear()
     },
   }
 }
