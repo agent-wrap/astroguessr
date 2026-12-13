@@ -256,11 +256,11 @@ export function comparisonCrop(
   return crop
 }
 
-export function mountSkyComparison(host: HTMLElement) {
+export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "registered" = "registered") {
   const doc = host.ownerDocument
   const window = doc.defaultView
   const group = doc.createElement("div")
-  group.dataset["skyComparison"] = ""
+  group.dataset["skyComparison"] = purpose
   group.setAttribute("aria-hidden", "true")
   group.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2"
   const canvas = doc.createElement("canvas")
@@ -272,6 +272,7 @@ export function mountSkyComparison(host: HTMLElement) {
   path.setAttribute("fill", "none")
   path.setAttribute("stroke", "#a4d4e2")
   path.setAttribute("stroke-width", "1.5")
+  if (purpose === "guess") path.setAttribute("stroke", "#ffc878")
   path.setAttribute("stroke-linecap", "round")
   path.setAttribute("vector-effect", "non-scaling-stroke")
   svg.append(path)
@@ -351,8 +352,12 @@ export function mountSkyComparison(host: HTMLElement) {
       redraw()
       return !next || source !== undefined
     },
-    draw(next: Projection) {
+    draw(next: Projection, nextPlacement = placement) {
       if (disposed) return
+      if (nextPlacement !== placement) {
+        placement = nextPlacement
+        world.clear()
+      }
       view = next
       redraw()
     },

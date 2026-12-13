@@ -48,6 +48,8 @@ const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "li
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north", "pinCenter"])
 const BlendStatus = Schema.Literals(["loading", "image", "preview", "unavailable"])
+const BlendPhase = Schema.Literals(["Guessing", "Reveal", "Review"])
+const PinPlacement = Schema.Struct({ point: Coordinate, rotation: Schema.optionalKey(Schema.Finite) })
 const RoundResult = Schema.Struct({
   angle: Schema.Number, within: Schema.Boolean, direction: Schema.Number,
   range: Schema.NullOr(Schema.Struct({ points: Schema.Number, guessLy: Schema.Number })),
@@ -60,7 +62,8 @@ const FlightCheckpoint = Schema.Struct({
   stats: FlightStats, history: Schema.Array(HistoryRound).check(Schema.isMaxLength(20)),
   round: Schema.NullOr(Schema.Struct({
     observationId: Schema.String, attemptId: Schema.String,
-    pin: Schema.NullOr(Coordinate), range: Schema.Struct({ log: Schema.Finite, accepted: Schema.Boolean }),
+    pin: Schema.NullOr(Coordinate), pinRotation: Schema.optionalKey(Schema.Finite),
+    range: Schema.Struct({ log: Schema.Finite, accepted: Schema.Boolean }),
     result: Schema.NullOr(RoundResult), lockDraft: Schema.optionalKey(LockDraft), sessionOnly: Schema.optionalKey(Schema.Boolean),
     hint: Schema.Int, started: Schema.Finite,
   })),
@@ -75,6 +78,7 @@ const Model = Schema.Struct({
   mode: Mode, error: Schema.String, atlas: Schema.Boolean, atlasError: Schema.Boolean,
   catalog: Catalog, round: Schema.NullOr(Round), romanCrop: Schema.Boolean, index: Schema.Number,
   result: Schema.NullOr(RoundResult), stats: FlightStats, history: Schema.Array(HistoryRound), pin: Schema.Option(Coordinate),
+  pinRotation: Schema.NullOr(Schema.Finite),
   lockDraft: Schema.NullOr(LockDraft), lockRequest: Schema.String, sessionOnly: Schema.Boolean,
   attemptId: Schema.String, journalThumb: Schema.NullOr(JournalThumbnail), flightId: Schema.String,
   routeNotice: Schema.String, sharedScore: Schema.NullOr(Schema.Struct({
@@ -111,8 +115,8 @@ const M = UiSchema.TaggedEnum({
   TourStep: { direction: Schema.Literals(["previous", "next"]) },
   Difficulty: { difficulty: Difficulty }, Start: {}, Home: {}, Expand: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
-  BlendReady: { request: Schema.Number, status: BlendStatus },
-  BlendChanged: { request: Schema.Number, value: Schema.Number },
+  BlendReady: { request: Schema.Number, phase: BlendPhase, status: BlendStatus },
+  BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number },
   ToggleComparisonFocus: {},
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) },
   DismissInspector: { outside: Schema.optionalKey(Schema.Boolean) }, ChooseProjection: { id: ProjectionId },
@@ -122,7 +126,7 @@ const M = UiSchema.TaggedEnum({
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
   ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
   SurveyHintsChanged: { hints: SurveyHints },
-  Mode: { mode: Mode }, Swap: {}, Frame: {}, Pin: { point: Coordinate },
+  Mode: { mode: Mode }, Swap: {}, Frame: {}, Pin: PinPlacement.fields,
   Range: { value: Schema.Number }, SetRange: {},
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
   Fit: { fill: Schema.Boolean }, Science: {},
@@ -211,10 +215,11 @@ function playRoute(m: Model, view: "observation" | "guess" | "reveal"): Route {
 function saveCheckpoint(m: Model, slot: FlightSnapshotSlot) {
   const sources = selectedSources(m)
   if (Option.isNone(sources)) return
-  const { round, stats, history, seed, difficulty, attemptId, pin, range, result, lockDraft, sessionOnly, hint, started } = m
+  const { round, stats, history, seed, difficulty, attemptId, pin, pinRotation, range, result, lockDraft, sessionOnly, hint, started } = m
   checkpoints.save(m.flightId, slot, { version: 1, seed, difficulty, sources: sources.value, stats, history,
     round: slot.kind === "round" && round && { observationId: round.id, attemptId,
-      pin: Option.getOrNull(pin), range, result, ...(lockDraft && { lockDraft }), ...(sessionOnly && { sessionOnly }), hint, started } || null })
+      pin: Option.getOrNull(pin), ...(Option.isSome(pin) && pinRotation !== null && { pinRotation }),
+      range, result, ...(lockDraft && { lockDraft }), ...(sessionOnly && { sessionOnly }), hint, started } || null })
 }
 const roundSlot = (index: number): FlightSnapshotSlot => ({ kind: "round", roundIndex: index })
 function saveRound(m: Model) { saveCheckpoint(m, roundSlot(m.index)) }
@@ -251,13 +256,14 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   }
   return Result.flatMap(flightCache.flight, flight => flight.round(index))
 }
-const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
+const resetRound = { pin: Option.none<Point>(), pinRotation: null, range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
   blendStatus: "loading", blendOpacity: 0, comparisonFocus: false,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
   missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
+const decodePin = Schema.decodeUnknownOption(PinPlacement)
 const decodeMusic = Schema.decodeUnknownOption(MusicState)
 const decodeDetailStatus = Schema.decodeUnknownOption(DetailStatus)
 const decodeCatalogStatus = Schema.decodeUnknownOption(CatalogStatus)
@@ -442,7 +448,8 @@ function mountAtlas(binding?: { round: Observation; difficulty: typeof Difficult
   return sky.mount(({ startAtlas, boundary, mountLabels }) => {
     const host = document.getElementById("atlas")
     if (!host) return Result.fail(new Error("Missing sky mount."))
-    const atlas = startAtlas(host, boundary, readout, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })),
+    const atlas = startAtlas(host, boundary, readout, (point, rotation) =>
+      events.dispatchEvent(new CustomEvent("pin", { detail: { point, ...(rotation !== undefined && { rotation }) } })),
       degrees => writeReading("roll-reading", `${degrees.toFixed(0)}°`),
       ([width]) => writeReading("fov-reading", `${Number(width.toPrecision(3))}°`))
     const stops: Array<() => void> = []
@@ -564,7 +571,7 @@ const stopMotion = Command.make("StopMotion", {}, () => Effect.sync(() => {
   clueView.stop()
   return M.Done()
 }))
-function registeredComparison(request: number, phase: "Reveal" | "Review") {
+function observationComparison(request: number, phase: typeof BlendPhase.Type) {
   return Stream.callback<Message>(queue => Effect.gen(function*() {
     const atlas = sky.current()
     const clue = clueView.decodedClue(request)
@@ -574,18 +581,22 @@ function registeredComparison(request: number, phase: "Reveal" | "Review") {
         view.dataset["photoRequest"] === String(request) && clue === clueView.decodedClue(request)
     }
     const publish = (status: typeof BlendStatus.Type) => {
-      if (current()) Queue.offerUnsafe(queue, M.BlendReady({ request, status }))
+      if (current()) Queue.offerUnsafe(queue, M.BlendReady({ request, phase, status }))
     }
     if (!atlas || !clue) {
       publish("unavailable")
       return
     }
-    const registration = yield* Effect.tryPromise(() => import("./observation-registration.js"))
-    if (!current()) return
-    const result = registration.revealObservationRegistration(clue.round)
-    if (result.status !== "verified") {
-      publish("unavailable")
-      return
+    let placement: import("./sky-comparison.js").ComparisonPlacement | undefined
+    if (phase !== "Guessing") {
+      const registration = yield* Effect.tryPromise(() => import("./observation-registration.js"))
+      if (!current()) return
+      const result = registration.revealObservationRegistration(clue.round)
+      if (result.status !== "verified") {
+        publish("unavailable")
+        return
+      }
+      placement = (u, v) => registration.projectObservationUv(result.transform, u, v)
     }
     const renderer = yield* Effect.tryPromise(() => import("./sky-comparison.js"))
     if (!current()) return
@@ -595,13 +606,14 @@ function registeredComparison(request: number, phase: "Reveal" | "Review") {
       publish("unavailable")
       return
     }
-    const mounted = atlas.mountRegistered(renderer.mountSkyComparison)
+    const mounted = phase === "Guessing" && atlas.mountGuessed(renderer.mountSkyComparison) ||
+      phase !== "Guessing" && atlas.mountRegistered(renderer.mountSkyComparison)
     if (!mounted) {
       publish("unavailable")
       return
     }
     yield* Effect.addFinalizer(() => Effect.sync(mounted.dispose))
-    mounted.layer.setPlacement((u, v) => registration.projectObservationUv(result.transform, u, v))
+    if (placement) mounted.layer.setPlacement(placement)
     if (!mounted.layer.setSource(source)) {
       mounted.dispose()
       publish("unavailable")
@@ -614,7 +626,8 @@ function registeredComparison(request: number, phase: "Reveal" | "Review") {
     let opacity = 0
     const input = (event: Event) => {
       const field = event.target
-      if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== "observation-blend" || !current()) return
+      const id = phase === "Guessing" && "guess-observation-blend" || "observation-blend"
+      if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== id || !current()) return
       const value = field.valueAsNumber
       if (!Number.isFinite(value)) return
       if (value > 0 && opacity === 0 && !detailed) {
@@ -626,7 +639,7 @@ function registeredComparison(request: number, phase: "Reveal" | "Review") {
         return
       }
       opacity = value
-      Queue.offerUnsafe(queue, M.BlendChanged({ request, value }))
+      Queue.offerUnsafe(queue, M.BlendChanged({ request, phase, value }))
     }
     const listener = new AbortController()
     yield* Effect.addFinalizer(() => Effect.sync(() => listener.abort()))
@@ -641,16 +654,17 @@ function registeredComparison(request: number, phase: "Reveal" | "Review") {
     }, { signal: listener.signal })
     publish(clue.round.kind === "mosaic" && !detailed && "preview" || "image")
   }).pipe(Effect.catch(() => Effect.sync(() => {
-    Queue.offerUnsafe(queue, M.BlendReady({ request, status: "unavailable" }))
+    Queue.offerUnsafe(queue, M.BlendReady({ request, phase, status: "unavailable" }))
   }))))
 }
 const warmCamera = Command.make("WarmCamera", {}, () => sky.warm.pipe(Effect.ignore, Effect.as(M.Done())))
 const syncAtlas = Command.make("SyncAtlas", { args: {
-  round: Schema.optionalKey(Round), point: Schema.optionalKey(Coordinate), difficulty: Schema.optionalKey(Difficulty), seed: Schema.optionalKey(Schema.String),
-} }, ({ round, point, difficulty, seed }) => Effect.sync(() => {
+  round: Schema.optionalKey(Round), point: Schema.optionalKey(Coordinate), rotation: Schema.optionalKey(Schema.Finite),
+  difficulty: Schema.optionalKey(Difficulty), seed: Schema.optionalKey(Schema.String),
+} }, ({ round, point, rotation, difficulty, seed }) => Effect.sync(() => {
   const atlas = sky.current()
   if (round && difficulty && seed) atlas?.round(round, { difficulty, seed })
-  if (point) atlas?.place(point)
+  if (point) atlas?.place(point, rotation)
   return M.Done()
 }))
 const updateFrame = Command.make("UpdateFrame", { args: { galactic: Schema.Boolean } }, ({ galactic }) => Effect.sync(() => {
@@ -822,8 +836,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const mode = route.view === "observation" && "Observation" || "Guess"
       const bound = { round, difficulty, seed }
       const pin = Option.fromNullOr(state.pin)
+      let pinRotation: number | null = null
+      if (Option.isSome(pin) && state.pinRotation !== undefined) pinRotation = state.pinRotation
       const update = $.evolve({ ...leaving, phase, mode, flightId: route.flightId, round, index, seed, difficulty, sources, stats, history,
-        pin, range: state.range, result: state.result, lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
+        pin, pinRotation, range: state.range, result: state.result,
+        lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
         hint: state.hint, started: state.started, now: Date.now(),
         attemptId: state.attemptId, journalThumb: journalThumbnail(entry), romanCrop: entry.kind === "mosaic", photoRequest: request })
       const focus = route.view === "reveal" && RevealFocus || (mode === "Guess" && SkyFocus || OpticFocus)
@@ -831,7 +848,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (!leaving.atlas) return update.run(stopMotion.make(), labels, boot.make(bound),
         decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), HtmlCommand.focus(focus, done))
       return update.run(stopMotion.make(), labels, syncAtlas.make(bound),
-        ...(Option.isSome(pin) && [syncAtlas.make({ point: pin.value })] || []),
+        ...(Option.isSome(pin) && [syncAtlas.make({ point: pin.value, ...(state.pinRotation !== undefined && { rotation: state.pinRotation }) })] || []),
         ...(phase === "Reveal" && [steer.make({ action: "reveal" })] || []),
         decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), HtmlCommand.focus(focus, done))
     },
@@ -1020,7 +1037,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (outcome === "invalid") return $.evolve({ lockRequest: "", journalWriteFailed: true }).run(HtmlCommand.focus(LockFocus, done))
       const revealed = { ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
         lockRequest: "", lockDraft: null, sessionOnly: outcome === "memory", hintsOpen: false, inspector: null,
-        cameraOpen: false, resultOpen: false } satisfies Partial<Model>
+        cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: 0 } satisfies Partial<Model>
       saveRound({ ...m, ...revealed })
       navigate(playRoute(m, "reveal"))
       return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }),
@@ -1036,14 +1053,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       saveRound({ ...m, started: start })
       return $.evolve({ photo: "Ready", started: start, now: start })
     },
-    BlendReady: ($, { request, status }) => {
+    BlendReady: ($, { request, phase, status }) => {
       const m = $.model
-      if (m.photoRequest !== request || (m.phase !== "Reveal" && m.phase !== "Review")) return m
+      if (m.photoRequest !== request || m.phase !== phase) return m
       return $.evolve({ blendStatus: status })
     },
-    BlendChanged: ($, { request, value }) => {
+    BlendChanged: ($, { request, phase, value }) => {
       const m = $.model
-      if (m.photoRequest !== request || (m.phase !== "Reveal" && m.phase !== "Review")) return m
+      if (m.photoRequest !== request || m.phase !== phase) return m
       return $.evolve({ blendOpacity: value })
     },
     RetryPhoto: $ => {
@@ -1064,7 +1081,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     AtlasReady: $ => {
       const m = $.model
       const update = $.evolve({ atlas: true, atlasError: false })
-      if (m.phase === "Guessing" && Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }))
+      if (m.phase === "Guessing" && Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value, ...(m.pinRotation !== null && { rotation: m.pinRotation }) }))
       if (m.phase !== "Reveal" && m.phase !== "Review") return update
       const reveal = steer.make({ action: "reveal", savedAttempt: m.reviewing?.attemptId })
       if (Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }), reveal)
@@ -1225,7 +1242,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }
       return m
     },
-    Pin: ($, { point }) => {
+    Pin: ($, { point, rotation }) => {
       const m = $.model
       if (m.phase === "Explore") {
         sky.current()?.setExploreMarker(point)
@@ -1233,8 +1250,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         return $.evolve({ exploreMarker: point })
       }
       if (m.phase !== "Guessing" || m.mode !== "Guess" || m.result || m.lockDraft) return m
-      const command = syncAtlas.make({ point })
-      const placed = { pin: Option.some(point), missingGuess: { ...m.missingGuess, pin: false } }
+      const command = syncAtlas.make({ point, ...(rotation !== undefined && { rotation }) })
+      const placed = { pin: Option.some(point), pinRotation: rotation ?? null, missingGuess: { ...m.missingGuess, pin: false } }
       saveRound({ ...m, ...placed })
       if (m.tour === 2 || m.tour === 3) return $.evolve({ ...placed, tour: 4, inspector: "projection" })
         .run(command, HtmlCommand.focus(GuideNext, done))
@@ -1397,8 +1414,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
   },
   subscriptions: ({ model }) => [
-    (model.phase === "Reveal" || model.phase === "Review") && model.atlas && model.photo === "Ready" &&
-      Subscription.make(`registered-comparison:${model.phase}:${model.photoRequest}`, registeredComparison(model.photoRequest, model.phase)),
+    (model.phase === "Guessing" || model.phase === "Reveal" || model.phase === "Review") && model.atlas && model.photo === "Ready" &&
+      Subscription.make(`observation-comparison:${model.phase}:${model.photoRequest}`, observationComparison(model.photoRequest, model.phase)),
     Subscription.make("route", Stream.callback<Message>(queue =>
       Effect.acquireRelease(Effect.sync(() => router.subscribe(() => Queue.offerUnsafe(queue, M.RouteChanged()))),
         unsubscribe => Effect.sync(unsubscribe)))),
@@ -1460,10 +1477,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     )),
     Subscription.make("pin", Stream.fromEventListener(events, "pin").pipe(
       Stream.filterMap(event => {
-        if (event instanceof CustomEvent) return Result.fromOption(decodePoint(event.detail), () => "Invalid pin position")
+        if (event instanceof CustomEvent) return Result.fromOption(decodePin(event.detail), () => "Invalid pin position")
         return Result.fail("Expected a pin position")
       }),
-      Stream.map(point => M.Pin({ point })),
+      Stream.map(pin => M.Pin(pin)),
     )),
     model.phase === "Guessing" && model.mode === "Guess" && requiresDistance(model.difficulty) && Subscription.make("range-inputs", Stream.callback<Message>(queue => {
       // Read the live value before the browser host restores the controlled field.
@@ -1668,7 +1685,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       "data-pip-guide": yes(pipGuide), "data-camera-open": yes(cameraOpen),
       "data-result-open": yes(m.resultOpen), "data-journal-open": yes(m.journalOpen && !reviewing),
       "data-attempt-id": m.reviewing?.attemptId,
-      "data-photo-request": (reveal || reviewing) && String(m.photoRequest) || undefined,
+      "data-photo-request": (m.phase === "Guessing" || reveal || reviewing) && String(m.photoRequest) || undefined,
     }).children(
       h.div.class("view optical").attr("data-primary", yes(observation)).children(
         h.div.ref(OpticFocus).class("optic-port").attrs({
@@ -2079,6 +2096,17 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               h.p.class("instrument").children("The slider multiplies distance as you move right. Each equal step is a bigger jump in light-years. ",
                 "Proxima Centauri is about 4.25 light-years away; the center of our galaxy is about 26,700, and Andromeda is about 2.54 million.")),
           ),
+        ),
+        m.tour === 0 && h.div.class("observation-blend guess-frame-blend").children(
+          h.p.attr("id", "guess-blend-note").children(m.pinRotation !== null && "Pinned frame · guessed placement" || "Live frame · guessed placement",
+            m.blendStatus === "preview" && " · crop preview"),
+          blendAvailable && h.div.class("observation-blend-head").children(
+            h.label.attr("for", "guess-observation-blend").children("Sky ↔ Observation"),
+            h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
+          blendAvailable && h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
+            value: String(m.blendOpacity), disabled: present(lockInputsDisabled),
+            "aria-valuetext": `${m.blendOpacity}% observation`, "aria-describedby": "guess-blend-note" }),
+          !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
         )),
         h.div.class("lock-commit").children(h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
           h.button.ref(LockFocus).class("eu-btn commit").attrs({

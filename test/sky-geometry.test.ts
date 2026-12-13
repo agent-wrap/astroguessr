@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { greatCircle, formatSeparation, openingFov, signedRoll, targetImageRoll } from "../src/sky-geometry.js"
+import { greatCircle, formatSeparation, guessFramePoint, openingFov, signedRoll, targetImageRoll } from "../src/sky-geometry.js"
 import { separation } from "../src/astro.js"
 import type { Point } from "../src/catalog.js"
 
@@ -50,6 +50,28 @@ await test("Target uses an absolute Aladin roll, including north-up and wraparou
   assert.equal(targetImageRoll(180), -180)
   assert.equal(targetImageRoll(181), 179)
   assert.equal(targetImageRoll(359.75), 0.25)
+})
+
+await test("guessed image UV centers on the player pin with north up and east on the left", () => {
+  assert.ok(separation(guessFramePoint([12, 0], [10, 6], 0, .5, .5), [12, 0]) < 1e-10)
+  assert.ok(separation(guessFramePoint([12, 0], [10, 6], 0, 0, .5), [17, 0]) < 1e-10)
+  assert.ok(separation(guessFramePoint([12, 0], [10, 6], 0, .5, 0), [12, 3]) < 1e-10)
+  assert.ok(separation(guessFramePoint([12, 0], [10, 6], 90, .5, 0), [9, 0]) < 1e-10)
+  assert.ok(separation(guessFramePoint([12, 0], [10, 6], 90, 0, .5), [12, 5]) < 1e-10)
+})
+
+await test("guessed frame preserves edge-to-edge angular size under roll near the pole and RA wrap", () => {
+  const center: Point = [359.9, 87]
+  const size: Point = [4, 5]
+  for (const roll of [0, 37, -179]) {
+    const left = guessFramePoint(center, size, roll, 0, .5)
+    const right = guessFramePoint(center, size, roll, 1, .5)
+    const top = guessFramePoint(center, size, roll, .5, 0)
+    const bottom = guessFramePoint(center, size, roll, .5, 1)
+    assert.ok(Math.abs(separation(left, right) - 4) < 1e-10)
+    assert.ok(Math.abs(separation(top, bottom) - 5) < 1e-10)
+    assert.ok([left, right, top, bottom].every(point => point[0] >= 0 && point[0] < 360))
+  }
 })
 
 await test("the opening sky view tightens on tall viewports and stays wide on desktops", () => {

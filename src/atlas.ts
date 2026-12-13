@@ -2,7 +2,8 @@ import A from "aladin-lite"
 import { offset } from "./astro.js"
 import { constellationAt, constellationBoundaries } from "./constellation.js"
 import { type Point, type Observation } from "./catalog.js"
-import { greatCircle, openingFov, signedRoll, projectionFov, targetImageRoll, type SkyProjectionId } from "./sky-geometry.js"
+import { greatCircle, guessFramePoint, openingFov, signedRoll, projectionFov, targetImageRoll, type SkyProjectionId } from "./sky-geometry.js"
+import type { ComparisonPlacement } from "./sky-comparison.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
@@ -37,7 +38,7 @@ export async function prepareAtlas() {
 
 export function startAtlas(
   host: HTMLElement, boundary: Awaited<ReturnType<typeof prepareAtlas>>,
-  onCursor: (point: Point, constellation: string) => void, onPin: (point: Point) => void,
+  onCursor: (point: Point, constellation: string) => void, onPin: (point: Point, rotation?: number) => void,
   onRoll?: (degrees: number) => void, onFov?: (fov: Point) => void,
   surveys?: SurveyReader["Service"],
 ) {
@@ -68,6 +69,10 @@ export function startAtlas(
   const simbad = simbadOverlay(host, A, viewer, center, overlay.project, surveys?.fetch)
   const imagery = imageryLayers(A, viewer, host, undefined, surveys)
   let registered: ReturnType<typeof import("./sky-comparison.js").mountSkyComparison> | undefined
+  let guessed: typeof registered
+  let pinRotation: number | undefined
+  let fieldRotation: number | undefined
+  let fieldPlacement: ComparisonPlacement | undefined
   const paintRing = ringLayer.draw.bind(ringLayer)
   ringLayer.draw = context => {
     if (revealed && registered && host.parentElement?.dataset["primary"] !== "false") registered.draw(projection())
@@ -76,6 +81,10 @@ export function startAtlas(
   function clearRegistered() {
     registered?.dispose()
     registered = undefined
+  }
+  function clearGuessed() {
+    guessed?.dispose()
+    guessed = undefined
   }
   let round: Observation | undefined
   let region: SkyCap | undefined
@@ -247,18 +256,43 @@ export function startAtlas(
   function clearField() {
     fieldPoints = undefined
     fieldCenter = undefined
+    fieldRotation = undefined
+    fieldPlacement = undefined
     boxLayer.removeAll()
+  }
+
+  function currentRotation() {
+    const roll = viewer.getRotation()
+    if (Number.isFinite(roll)) return signedRoll(roll)
+    return undefined
+  }
+
+  function updateField() {
+    if (!round || revealed) return
+    const c = pinRotation !== undefined && pin || center()
+    const rotation = pinRotation ?? currentRotation()
+    if (!c || rotation === undefined) return
+    if (fieldCenter?.[0] === c[0] && fieldCenter[1] === c[1] && fieldRotation === rotation) return
+    const size = round.fovDeg
+    const place = (u: number, v: number) => guessFramePoint(c, size, rotation, u, v)
+    fieldPlacement = place
+    fieldCenter = c
+    fieldRotation = rotation
+    const vertices: [Point, Point, Point, Point] = [place(0, 0), place(1, 0), place(1, 1), place(0, 1)]
+    if (fieldPoints) {
+      fieldPoints[0] = vertices[0]
+      fieldPoints[1] = vertices[1]
+      fieldPoints[2] = vertices[2]
+      fieldPoints[3] = vertices[3]
+    } else {
+      fieldPoints = vertices
+      boxLayer.add(A.polygon(fieldPoints))
+    }
   }
 
   function showField() {
     if (!round || revealed || fieldPoints) return
-    const c = center()
-    if (!c) return
-    const [width, height] = round.fovDeg
-    const w = width / 2, h = height / 2
-    fieldPoints = [offset(c, -w, -h), offset(c, w, -h), offset(c, w, h), offset(c, -w, h)]
-    fieldCenter = c
-    boxLayer.add(A.polygon(fieldPoints))
+    updateField()
   }
 
   // Aladin 3.9.5 retains the polygon's vertex array. Updating it at paint time
@@ -266,18 +300,9 @@ export function startAtlas(
   const paintField = boxLayer.draw.bind(boxLayer)
   boxLayer.draw = context => {
     if (!round || revealed || !fieldPoints) return
-    const c = center()
-    if (!c) return
-    if (fieldCenter?.[0] !== c[0] || fieldCenter[1] !== c[1]) {
-      const [width, height] = round.fovDeg
-      const w = width / 2, h = height / 2
-      fieldPoints[0] = offset(c, -w, -h)
-      fieldPoints[1] = offset(c, w, -h)
-      fieldPoints[2] = offset(c, w, h)
-      fieldPoints[3] = offset(c, -w, h)
-      fieldCenter = c
-    }
-    paintField(context)
+    updateField()
+    if (guessed && fieldPlacement && host.parentElement?.dataset["primary"] !== "false") guessed.draw(projection(), fieldPlacement)
+    else paintField(context)
   }
 
   function scheduleFrame() {
@@ -446,7 +471,7 @@ export function startAtlas(
 
   function pinCenter() {
     const point = center()
-    if (!revealed && point) onPin(point)
+    if (!revealed && point) onPin(point, currentRotation())
   }
 
   function frameTarget(round: Observation, rotation?: number) {
@@ -554,7 +579,7 @@ export function startAtlas(
     const x = event.clientX - bounds.left, y = event.clientY - bounds.top
     if (x < 0 || x >= bounds.width || y < 0 || y >= bounds.height) return
     const point = worldFromPixel(x, y)
-    if (point) onPin(point)
+    if (point) onPin(point, currentRotation())
   }, pointerTracking)
   window.addEventListener("pointercancel", event => {
     touches.delete(event.pointerId)
@@ -650,6 +675,21 @@ export function startAtlas(
 
   return {
     zoom, reset, target, pan, roll, resetOrientation, pinCenter, setProjection,
+    mountGuessed(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
+      if (signal.aborted || !round || revealed) return
+      clearGuessed()
+      const layer = mount(host, "guess")
+      guessed = layer
+      viewer.view.requestRedraw()
+      return {
+        layer,
+        dispose() {
+          if (guessed !== layer) return
+          clearGuessed()
+          viewer.view.requestRedraw()
+        },
+      }
+    },
     mountRegistered(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
       if (signal.aborted || !round) return
       clearRegistered()
@@ -745,6 +785,7 @@ export function startAtlas(
       viewer.on("positionChanged", undefined)
       viewer.on("rotationChanged", undefined)
       clearField()
+      clearGuessed()
       clearRegistered()
       boxLayer.draw = paintField
       ringLayer.draw = paintRing
@@ -754,16 +795,18 @@ export function startAtlas(
       lastRoll = undefined
       lastFov = undefined
       cameraChanged()
-      if (registered) viewer.view.requestRedraw()
+      if (registered || guessed) viewer.view.requestRedraw()
     },
     round(value: Observation, difficulty?: SkyDifficulty) {
       const first = round === undefined
       stopMotion()
+      clearGuessed()
       clearRegistered()
       round = value
       revealed = false
       exploringSaved = false
       pin = undefined
+      pinRotation = undefined
       comparison = undefined
       region = difficulty && searchCap(difficulty, value.id, value.center, value.footprint)
       easyGuide = difficulty?.difficulty === "Guided"
@@ -775,11 +818,13 @@ export function startAtlas(
       markersDirty = true
       cameraChanged()
     },
-    place(point: Point) {
+    place(point: Point, rotation?: number) {
       pin = point
+      pinRotation = rotation
       if (revealed && round) comparison = greatCircle(point, round.center)
       markersDirty = true
       scheduleFrame()
+      if (!revealed) viewer.view.requestRedraw()
     },
     reveal(occlusions: readonly SkyOcclusion[] = [], exploreSaved = false) {
       if (!round) return
@@ -787,6 +832,7 @@ export function startAtlas(
       revealed = true
       exploringSaved = exploreSaved
       simbad.setVisible(exploreSaved && simbadRequested)
+      clearGuessed()
       clearField()
       ringLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))

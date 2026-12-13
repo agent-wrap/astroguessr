@@ -1,4 +1,4 @@
-import { dot, vector, wrap, type Vector } from "./astro.js"
+import { dot, offset, vector, wrap, type Vector } from "./astro.js"
 import type { Point } from "./catalog.js"
 
 const degrees = 180 / Math.PI
@@ -64,6 +64,14 @@ export function formatSeparation(angle: number) {
 
 export function signedRoll(angle: number) {
   return wrap(angle + 180) - 180
+}
+
+export function guessFramePoint(center: Point, size: Point, roll: number, u: number, v: number): Point {
+  const rotation = -roll / degrees
+  const east = (1 - 2 * u) * Math.tan(size[0] / (2 * degrees))
+  const north = (1 - 2 * v) * Math.tan(size[1] / (2 * degrees))
+  const cos = Math.cos(rotation), sin = Math.sin(rotation)
+  return offset(center, Math.atan(east * cos + north * sin) * degrees, Math.atan(north * cos - east * sin) * degrees)
 }
 
 export function targetImageRoll(imageUpPositionAngleDeg: number | undefined) {

@@ -48,11 +48,14 @@ See the [README](README.md) for setup and credits.
   Click or tap the sky without dragging to pin that point. **Pin center**
   (or `Enter` or `Space` with the atlas focused) pins the center. Lock
   Coordinates shows the pinned RA and Dec separately from live coordinates.
-- In Guess, the moving frame shows the observation's angular size at the
-  center of your view. It does not mark the target. **Field** zooms toward
-  that scale, up to the survey's useful detail limit, without moving to the
-  answer. The true footprint appears only after you lock your guess. DSS is an
-  optical survey; colors and fine detail can differ from the observation.
+- In Guess, the frame follows the camera until you pin. A sky tap or
+  **Pin center** anchors it at your pin with the current orientation.
+  Pan, zoom or roll without moving the frame; pin again to reposition it.
+  **Field** zooms toward the observation's angular scale, up to the survey's
+  useful detail limit. **Sky ↔ Observation** blends the clue inside your
+  frame without changing the survey mix. This is your guess, not the true
+  footprint, which appears only after you lock. DSS is an optical survey;
+  colors and fine detail can differ from the observation.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
   landmark. Moving the slider or choosing a landmark sets the estimate immediately.
