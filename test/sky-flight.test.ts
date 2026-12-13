@@ -85,7 +85,7 @@ await test("catalog footprints and their edges fit exposure-scaled caps with sph
   }
 })
 
-await test("the wider Easy guides stay off center on every catalog exposure", () => {
+await test("Easy guides stay off center on every catalog exposure", () => {
   const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
   const rounds = expectSuccess(mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), expectSuccess(decodeCatalog(read("../public/rounds.json")))))
   assert.equal(rounds.length, 19)
@@ -123,20 +123,24 @@ await test("the wider Easy guides stay off center on every catalog exposure", ()
 
 })
 
-await test("Easy grows the captured baseline radius and offset fivefold at RA wrap and both poles", () => {
+await test("Easy halves the previous radius, opening and offset without changing bearing", () => {
+  const rotated: Point = [359.93, 0.15]
+  const wideFootprint = [offset(rotated, -.8, .5), offset(rotated, .6, 1.1),
+    offset(rotated, .8, -.5), offset(rotated, -.6, -1.1)]
   const fixtures: readonly (readonly [string, string, Point, readonly Point[], number, Point])[] = [
-    ["legacy-replay", "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]], 0.510568561973964, [359.4844203290411, 67.05903429445321]],
-    ["edge-pole", "north", [12, 90], [], 0.275, [278.1384152993574, 89.85671567206501]],
-    ["space", "south", [340, -90], [], 0.275, [348.56964397244104, -89.9412970929066]],
+    ["legacy-replay", "wrap", [359.8, 67.1], [[359.6, 67.01], [0.25, 67.2]], 2.55284280986982, [358.2329265037755, 66.88898724820662]],
+    ["edge-pole", "north", [12, 90], [], 1.375, [278.13841529935627, 89.283578360325]],
+    ["space", "south", [340, -90], [], 1.375, [348.56964397244144, -89.70648546453303]],
+    ["rotated-0", "rotated-footprint", rotated, wideFootprint, 5.951397661430258, [0.46276859219881317, -1.1199359499175283]],
   ]
   for (const [seed, id, target, footprint, oldRadius, oldCenter] of fixtures) {
     const cap = searchCap({ difficulty: "Guided", seed }, id, target, footprint)
     assert.ok(cap)
     const oldOffset = separation(target, oldCenter)
-    assert.ok(Math.abs(cap.radius - oldRadius * 5) < 1e-14)
+    assert.ok(Math.abs(cap.radius - oldRadius / 2) < 1e-14)
     assert.equal(cap.openingRadius, cap.radius)
-    assert.ok(Math.abs(separation(cap.center, target) - oldOffset * 5) < 1e-10)
-    assert.ok(Math.abs(separation(cap.center, oldCenter) - oldOffset * 4) < 1e-10)
+    assert.ok(separation(cap.center, greatCircle(target, oldCenter).at(.5)) < 1e-10)
+    assert.ok(Math.abs(separation(cap.center, target) - oldOffset / 2) < 1e-10)
     for (const t of [0, 0.17, 0.38, 0.6, 0.93, 1]) {
       assert.ok(Math.abs(separation(cap.at(t), cap.center) - cap.radius) < 1e-10)
     }
@@ -171,22 +175,6 @@ await test("rotated footprints fit for every guided tier across RA wrap and both
       }
     }
   }
-})
-
-await test("Easy scales the nominal cap, not the old footprint-expanded cap", () => {
-  const center: Point = [359.93, 0.15]
-  const footprint = [offset(center, -.8, .5), offset(center, .6, 1.1),
-    offset(center, .8, -.5), offset(center, -.6, -1.1)]
-  const cap = searchCap({ difficulty: "Guided", seed: "rotated-0" }, "rotated-footprint", center, footprint)
-  assert.ok(cap)
-  const oldNominal = 1.1902795322860515
-  const oldExpanded = 1.6995988374856132
-  const oldCenter: Point = [0.0821313608867058, -0.21267150652725314]
-  const ratio = 5 * oldNominal / oldExpanded
-  const oldOffset = separation(center, oldCenter)
-  assert.ok(Math.abs(cap.radius - 5 * oldNominal) < 1e-9)
-  assert.ok(Math.abs(separation(cap.center, center) - oldOffset * ratio) < 1e-9)
-  assert.ok(Math.abs(separation(cap.center, oldCenter) - oldOffset * (ratio - 1)) < 1e-9)
 })
 
 await test("only the three highest visible difficulties require a distance estimate", () => {

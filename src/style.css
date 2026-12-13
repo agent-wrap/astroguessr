@@ -620,8 +620,8 @@ kbd {
 .observation-blend output { color: var(--mint); font: 11px/16px var(--mono); }
 .observation-blend input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
 .observation-blend p { color: var(--dim); }
-.guess-frame-blend { padding-inline: 7px; }
-.guess-frame-blend { grid-template-columns: minmax(0, 1fr); }
+.guess-frame-blend { padding-inline: 7px; grid-template-columns: minmax(0, 1fr); }
+#guess-blend-settings[inert] { visibility: hidden; }
 .guess-frame-blend .observation-blend-head { flex-wrap: wrap; }
 .flight[data-fui] .guess-blend-toggle { min-height: 44px; }
 .view[data-primary="false"] [data-sky-comparison] { display: none; }

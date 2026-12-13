@@ -50,8 +50,9 @@ See the [README](README.md) for setup and credits.
   **Field** zooms toward the observation's angular scale, up to the survey's
   useful detail limit. **Add observation** places the clue in the frame;
   **Sky ↔ Observation** adjusts the blend without changing the survey mix.
-  **Remove observation** leaves the outline and sky intact. This is your guess, not the true
-  footprint, which appears only after you lock. DSS is an optical survey;
+  **Remove observation** is the same button in the same spot. It leaves the
+  outline and sky intact. This is your guess, not the true footprint, which
+  appears only after you lock. DSS is an optical survey;
   colors and fine detail can differ from the observation.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
@@ -69,7 +70,9 @@ See the [README](README.md) for setup and credits.
   move the camera. **Peek at sky** hides the image without losing its opacity.
   **Return to target** restores the target center without resetting blend or scale.
   **Share view** copies the selection and sky settings. **Credits** lists the
-  image sources, licenses, software, data and design references.
+  image sources, licenses, software, data and design references. The
+  **Made with Droid** footer link opens Factory in a new tab without
+  changing your current view.
 - **Hints** gives up to two optional clues. The guide opens on the
   first visit and points to the **Guess** preview. Use **Previous** and
   **Next** to move between steps, **Finish** to end the guide, or **Skip tour**

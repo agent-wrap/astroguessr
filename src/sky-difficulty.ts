@@ -47,7 +47,7 @@ function seeded(material: string) {
 }
 
 const radiusPolicy = {
-  Guided: { floor: 0.55, growth: 1.05, room: 1.9, scale: 5 / 2 },
+  Guided: { floor: 0.55, growth: 1.05, room: 1.9, scale: 5 / 4 },
   Easy: { floor: 3, growth: 4, room: 3.6, scale: 1.35 },
   Medium: { floor: 15, growth: 7, room: 4.2, scale: 1.2 },
   Hard: { floor: 45, growth: 8, room: 5, scale: 1.15 },
@@ -61,7 +61,7 @@ export function searchCap({ difficulty, seed }: SkyDifficulty, roundId: string, 
   const baseRadius = Math.max(floor + growth * Math.sqrt(fieldRadius), room * fieldRadius)
   const random = seeded(JSON.stringify([seed, roundId, difficulty]))
   const bearing = random() * 2 * Math.PI
-  // Easy previously halved this base cap. Scaling the original draw keeps its bearing and relative offset.
+  // Scale after sampling so each seed keeps its bearing and relative offset.
   const maxOffset = Math.min(baseRadius * 0.78, baseRadius * footprintLimit - fieldRadius)
   const inner = Math.cos(baseRadius * rad * 0.2)
   const outer = Math.cos(maxOffset * rad)

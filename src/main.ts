@@ -2364,14 +2364,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.button.class("eu-btn guess-blend-toggle").attrs({ type: "button", "aria-controls": "guess-blend-settings",
             disabled: present(!blendAvailable || lockInputsDisabled), "aria-expanded": yes(m.blendAdded),
           }).on("click", M.ToggleGuessBlend()).children(m.blendAdded && "Remove observation" || "Add observation"),
-          h.div.attrs({ id: "guess-blend-settings", hidden: present(!m.blendAdded) }).children(
+          h.div.attrs({ id: "guess-blend-settings", inert: present(!m.blendAdded) }).children(
             h.p.attr("id", "guess-blend-note").children("Guessed placement", m.blendStatus === "preview" && " · crop preview"),
             h.div.class("observation-blend-head").children(
             h.label.attr("for", "guess-observation-blend").children("Sky ↔ Observation"),
             h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
             h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
-              value: String(m.blendOpacity), disabled: present(lockInputsDisabled),
-              "aria-valuetext": `${m.blendOpacity}% observation`, "aria-describedby": "guess-blend-note" })),
+              disabled: present(lockInputsDisabled), "aria-valuetext": `${m.blendOpacity}% observation`,
+              "aria-describedby": "guess-blend-note" }).value(String(m.blendOpacity))),
           !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
         ),
         distanceRequired && h.div.class("lock-stage range-stage").attrs({ "data-guess-field": "range", "data-status": rangeState }).children(
@@ -2555,7 +2555,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           !noVisibleImagery && skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
           skyStatus && h.span.children(skyStatus)),
       h.footer.class("survey-credit").attr("aria-label", "Site and map credits").children(
-        h.span.children("Made with Droid"), h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
+        h.a.attrs({ href: "https://factory.com", target: "_blank", rel: "noopener noreferrer" }).children("Made with Droid"),
+        h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
           href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
         }).children("Aladin Lite"), h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
           href: `${BASE}#/credits`, target: skyPage && "_blank" || undefined, rel: skyPage && "noopener" || undefined,
