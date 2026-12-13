@@ -20,6 +20,8 @@ Open `http://localhost:4173/astraguessr/`. The game is local solo only; no game
 server or API key is required. To host it, serve `dist/` under `/astraguessr/`.
 Aladin Lite still fetches sky imagery from public survey providers.
 
+When changing the interface, follow [the AstraGuessr design system](DESIGN.md).
+
 Launch artwork: [Cosmic Cliffs](https://esawebb.org/images/weic2205a/) from
 Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and shaded).
 
@@ -72,9 +74,11 @@ Webb, credited to NASA, ESA, CSA, and STScI (CC BY 4.0; resized, cropped, and sh
   a sky pin and a confirmed range. The result compares the pinned and target
   coordinates, distances, errors and points in both views.
 - **Hints** gives up to two optional clues. The eight-step guide opens on the
-  first visit and points to the **Guess** preview. Select **Tutorial** to replay
-  it or press `Escape` to skip it. It walks through Projection, Overlays,
-  and Surveys with optional actions on the live controls.
+  first visit and points to the **Guess** preview. Use **Previous** and
+  **Next** to move between steps, **Finish** to end the guide, or **Skip tour**
+  or `Escape` to leave it at any point. Select **Tutorial** to replay it. The guide walks
+  through Projection, Overlays, and Surveys with optional actions on the live
+  controls.
 - **Ambient music** is optional and off by default. The player remembers
   your choice and starts only after a click or tap. The flight HUD's music
   button can mute it, and the selector links to the music credit.

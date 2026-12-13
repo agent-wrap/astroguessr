@@ -28,6 +28,7 @@ import { activeSurveys, bindSurveyReorder, completeSurveyOrder, decodePreference
   moveSurvey, noCatalogLayers, Opacity, OverlayPreferences, projectionCopy, ProjectionId, SkyLayers, storagePreferences,
   SurveyId, surveySettingsKey } from "./sky-preferences.js"
 import { SurveyReader } from "./survey.js"
+import { actionButton, controlGroup, pressedButton } from "./ui-controls.js"
 import "../vendor/eva-modern/primitives.css"
 import "./style.css"
 
@@ -80,7 +81,8 @@ type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
 const M = UiSchema.TaggedEnum({
   Loaded: { rounds: Catalog, seed: Schema.String }, Failed: { error: Schema.String }, AtlasReady: {}, AtlasFailed: {}, Retry: {}, Done: {},
-  Next: {}, Finish: {}, Source: { source: TelescopeSource }, AllSources: {}, Hint: {}, ToggleHints: {}, Submit: {}, Tick: {}, TourStart: {}, TourNext: {}, TourEnd: {},
+  Next: {}, Finish: {}, Source: { source: TelescopeSource }, AllSources: {}, Hint: {}, ToggleHints: {}, Submit: {}, Tick: {}, TourStart: {}, TourEnd: {},
+  TourStep: { direction: Schema.Literals(["previous", "next"]) },
   Difficulty: { difficulty: Difficulty }, Start: {}, Home: {}, Expand: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) }, DismissInspector: {}, ChooseProjection: { id: ProjectionId },
@@ -184,6 +186,7 @@ const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
 const PipFocus = Html.ref("pip", "button")
 const GuideNext = Html.ref("guide-next", "button")
+const GuidePrevious = Html.ref("guide-previous", "button")
 const InspectorFocus = {
   surveys: Html.ref("surveys-toggle", "button"), overlays: Html.ref("overlays-toggle", "button"),
   projection: Html.ref("projection-toggle", "button"),
@@ -473,6 +476,7 @@ const tourCopy = {
   8: ["Lock both inputs", "Lock Coordinates needs your sky pin and a confirmed distance. If either is missing, it will point you to the control."],
 }
 const tourLast = 8
+const tourInspectors: Partial<Record<Step, typeof Inspector.Type>> = { 4: "projection", 5: "overlays", 6: "surveys" }
 const opposite = (mode: Model["mode"]) => {
   if (mode === "Guess") return "Observation"
   return "Guess"
@@ -860,22 +864,26 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Science: $ => $.evolve({ science: !$.model.science }),
     TourStart: $ => {
       if ($.model.phase !== "Guessing") return $.model
-      return $.evolve({ mode: "Observation", tour: 1, hintsOpen: false, inspector: null })
+      return $.evolve({ mode: "Observation", tour: 1, hintsOpen: false, inspector: null, cameraOpen: false })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(PipFocus, done))
     },
-    TourNext: $ => {
-      switch ($.model.tour) {
-        case 2: return $.evolve({ mode: "Guess", tour: 3, hintsOpen: false })
-          .run(stopMotion.make(), setLabels.make({ layers: $.model.overlays.layers }), refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
-        case 3: return $.evolve({ tour: 4, inspector: "projection", cameraOpen: false }).run(HtmlCommand.focus(GuideNext, done))
-        case 4: return $.evolve({ tour: 5, inspector: "overlays", hintsOpen: false }).run(HtmlCommand.focus(GuideNext, done))
-        case 5: return $.evolve({ tour: 6, inspector: "surveys", hintsOpen: false }).run(HtmlCommand.focus(GuideNext, done))
-        case 6: return $.evolve({ tour: 7, inspector: null, hintsOpen: false }).run(HtmlCommand.focus(RangeFocus, done))
-        case 7: return $.evolve({ tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
-        case 0:
-        case 1:
-        case 8: return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+    TourStep: ($, { direction }) => {
+      const m = $.model
+      if (m.phase !== "Guessing" || m.tour === 0) return m
+      if (direction === "next" && m.tour === tourLast) {
+        return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
       }
+      const delta = direction === "previous" && -1 || 1
+      const tour = Tour.literals[m.tour + delta]
+      if (!tour) return m
+      const mode = tour === 1 && "Observation" || "Guess"
+      const focus = direction === "previous" && tour > 1 && GuidePrevious || GuideNext
+      const update = $.evolve({ tour, mode, inspector: tourInspectors[tour] ?? null, hintsOpen: false, cameraOpen: false })
+      const activate = HtmlCommand.focus(focus, done)
+      if (mode === m.mode) return update.run(activate)
+      const labels = setLabels.make({ layers: visibleLayers({ ...m, mode }) })
+      if (mode === "Guess") return update.run(stopMotion.make(), labels, refreshReadings.make(), activate)
+      return update.run(stopMotion.make(), labels, activate)
     },
     TourEnd: $ => {
       if ($.model.tour === 0) return $.model
@@ -1031,11 +1039,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (missing) return "missing"
       return "pending"
     }
-    const button = (label: string, message: Message, cls = "", variant = "secondary") => h.button
-      .class(`eu-btn ${cls}`).attrs({ type: "button", "data-variant": variant }).on("click", message).children(label)
-    const toggle = (label: string, selected: boolean, message: Message) => h.button.class("eu-toggle").attrs({
-      type: "button", "aria-pressed": yes(selected),
-    }).on("click", message).children(label)
+    const button = (label: string, message: Message, className = "", variant: "primary" | "secondary" = "secondary") =>
+      actionButton(h, message, { className, variant }).children(label)
     const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
     const inspectorButton = (label: string, inspector: NonNullable<typeof Inspector.Type>, controls: string) =>
@@ -1075,14 +1080,16 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.tour !== step || !guessing) return null
       const [title, copy] = tourCopy[step]
       let next = "Next"
-      if (step === tourLast) next = "Got it"
-      return h.aside.class(`eu-tooltip tour-tip tour-${step} ${placement}`).attrs({
+      if (step === tourLast) next = "Finish"
+      return h.aside.key(`guide-${step}`).class(`eu-tooltip tour-tip tour-${step} ${placement}`).attrs({
         id: `guide-${step}`, "aria-label": `Flight guide, step ${step} of ${tourLast}`, role: "region", "aria-live": "polite",
       }).children(
         h.span.class("tip-index").children(`FLIGHT GUIDE / ${step} OF ${tourLast}`), h.strong.children(title), h.p.children(copy),
         h.div.class("tip-actions").children(
+          actionButton(h, M.TourStep({ direction: "previous" })).ref(GuidePrevious)
+            .attr("disabled", present(step === 1)).children("Previous"),
+          actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).children(next),
           h.button.class("tip-skip").attr("type", "button").on("click", M.TourEnd()).children("Skip tour"),
-          step !== 1 && h.button.ref(GuideNext).class("eu-btn").attrs({ type: "button", "data-variant": "primary" }).on("click", M.TourNext()).children(next),
         ),
       )
     }
@@ -1167,9 +1174,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           identity(),
         ),
         h.div.class("view-select instrument").children(
-          h.div.class("eu-toggle-group").attrs({ role: "group", "aria-label": "View mode" }).children(
-            toggle("Observation", observation, M.Mode({ mode: "Observation" })),
-            toggle("Guess", !observation, M.Mode({ mode: "Guess" })),
+          controlGroup(h, "View mode").children(
+            pressedButton(h, M.Mode({ mode: "Observation" }), observation).children("Observation"),
+            pressedButton(h, M.Mode({ mode: "Guess" }), !observation).children("Guess"),
           ),
           h.kbd.attr("title", "Swap view").children("V"),
         ),
@@ -1393,21 +1400,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
           h.h1.ref(SelectFocus).attrs({ id: "launch-title", tabindex: "-1" }).children(identity()),
           h.p.class("launch-intro").children("Identify telescope observations, pin them in the sky and estimate their distance."),
-          h.div.class("launch-options").attrs({ role: "group", "aria-label": "Search difficulty" }).children(
+          controlGroup(h, "Search difficulty", "launch-options").children(
             h.span.class("channel").children("DIFFICULTY"),
-            ...Difficulty.literals.map(difficulty => h.button.class("eu-toggle launch-option").attrs({
-              type: "button", "aria-pressed": yes(m.difficulty === difficulty), "data-difficulty": difficultyLabels[difficulty],
-            }).on("click", M.Difficulty({ difficulty })).children(
+            ...Difficulty.literals.map(difficulty => pressedButton(h, M.Difficulty({ difficulty }), m.difficulty === difficulty, "launch-option")
+              .attr("data-difficulty", difficultyLabels[difficulty]).children(
               h.i.attr("aria-hidden", "true"), h.strong.children(difficultyLabels[difficulty]), h.span.children(difficultyCopy[difficulty]),
             )),
           ),
           h.div.class("launch-sources").attrs({ role: "group", "aria-labelledby": "sources-title" }).children(
             h.div.class("source-heading").children(h.span.class("channel").attr("id", "sources-title").children("SOURCES"),
-              button("All sources", M.AllSources(), "source-all").attr("aria-pressed", yes(allSources))),
-            h.div.class("source-options").children(...m.availableSources.map(source =>
-              h.label.class("eu-toggle source-option").attrs({ "data-selected": yes(m.sources.includes(source)) }).children(
-                h.input.attr("type", "checkbox").checked(m.sources.includes(source)).on("change", M.Source({ source })), source,
-              ))),
+              button("All sources", M.AllSources(), "source-all").attr("aria-describedby", "source-status")),
+            controlGroup(h, "Telescope sources", "source-options").children(...m.availableSources.map(source =>
+              pressedButton(h, M.Source({ source }), m.sources.includes(source), "source-option").children(source))),
             h.p.class("source-status").attrs({ id: "source-status", role: "status" }).children(
               allSources && "All telescopes selected" || !m.sources.length && "Select at least one telescope" ||
               `${m.sources.length} of ${m.availableSources.length} telescopes selected`),
@@ -1587,7 +1591,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                 return M.Done()
               }).children(...JournalSort.literals.map(sort => h.option.attr("value", sort).children(sortLabels[sort]))),
             ),
-            toggle("Group by constellation", m.journalGrouped, M.GroupJournal()),
+            pressedButton(h, M.GroupJournal(), m.journalGrouped).children("Group by constellation"),
             h.span.class("journal-feed-context").children(`DSS2 · ${journalSkyPreviewWidthDeg}° · north up`),
           ),
           (m.journal?.storage === "memory" || !!m.journal?.sessionOnly) && h.p.class("journal-notice").attr("role", "status")
