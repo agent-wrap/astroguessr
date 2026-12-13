@@ -150,7 +150,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   if (!flightCache || flightCache.catalog !== catalog || flightCache.key !== key) {
     flightCache = { catalog, key, flight: createFlight(catalog, boards, seed, sources) }
   }
-  return flightCache.flight.round(index)
+  return Result.flatMap(flightCache.flight, flight => flight.round(index))
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, fullRange: false, result: null, hint: 0, hintsOpen: false, science: false,
   attemptId: "", journalThumb: null,
@@ -335,7 +335,7 @@ function storeOverlays() {
 const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty, seed: Schema.String } }, ({ round, difficulty, seed }) =>
   sky.mount(({ startAtlas, boundary, mountLabels }) => {
     const host = document.getElementById("atlas")
-    if (!host) throw new Error("Missing sky mount.")
+    if (!host) return Result.fail(new Error("Missing sky mount."))
     const atlas = startAtlas(host, boundary, readout, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })),
       degrees => writeReading("roll-reading", `${degrees.toFixed(0)}°`),
       ([width]) => writeReading("fov-reading", `${Number(width.toPrecision(3))}°`))
@@ -364,19 +364,19 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
         labelLayout = new ResizeObserver(labelExclusions)
         watchLabelLayout()
       }
-      return { atlas, dispose }
+      return Result.succeed({ atlas, dispose })
     } catch (error) {
       dispose()
-      throw error
+      return Result.fail(error)
     }
   }).pipe(
     Effect.map(ready => ready && M.AtlasReady() || M.Done()),
     Effect.catch(() => Effect.succeed(M.AtlasFailed())),
   ))
 const decodePhoto = Command.make("DecodePhoto", { args: {
-  request: Schema.Number, catalog: Catalog, seed: Schema.String, sources: TelescopeSources, index: Schema.Number,
-} }, ({ request, catalog, seed, sources, index }) =>
-  clueView.show(request, () => observationAt(catalog, seed, sources, index)).pipe(
+  request: Schema.Number, catalog: Catalog, seed: Schema.String, sources: TelescopeSources, index: Schema.Number, retry: Schema.Number,
+} }, ({ request, catalog, seed, sources, index, retry }) =>
+  clueView.show(request, () => observationAt(catalog, seed, sources, index), retry).pipe(
     Effect.map(ready => ready && M.Photo({ request, ready }) || M.Done()),
     Effect.catch(() => Effect.succeed(M.Photo({ request, ready: false }))),
   ))
@@ -385,11 +385,11 @@ const discardPhoto = Command.make("DiscardPhoto", {}, () => Effect.sync(() => {
   return M.Done()
 }))
 const decodeReviewPhoto = Command.make("DecodeReviewPhoto", { args: {
-  request: Schema.Number, entry: JournalEntry, catalog: Catalog,
-} }, ({ request, entry, catalog }) => {
+  request: Schema.Number, entry: JournalEntry, catalog: Catalog, retry: Schema.Number,
+} }, ({ request, entry, catalog, retry }) => {
   const saved = reconstructSavedAttempt(entry, catalog, boards)
   if (saved.status !== "ready") return Effect.succeed(M.Photo({ request, ready: false }))
-  return clueView.show(request, () => saved.round).pipe(
+  return clueView.show(request, () => Result.succeed(saved.round), retry).pipe(
     Effect.map(ready => ready && M.Photo({ request, ready }) || M.Done()),
     Effect.catch(() => Effect.succeed(M.Photo({ request, ready: false }))),
   )
@@ -406,8 +406,8 @@ const restoreJournal = Command.make("RestoreJournal", { args: { attemptId: Schem
     page.scrollTop = journalPosition
     return M.Done()
   }))
-const photoArgs = (m: Model, sources: typeof TelescopeSources.Type, request: number, index = m.index, seed = m.seed) =>
-  ({ request, catalog: m.catalog, seed, sources, index })
+const photoArgs = (m: Model, sources: typeof TelescopeSources.Type, request: number, index = m.index, retry = 0) =>
+  ({ request, catalog: m.catalog, seed: m.seed, sources, index, retry })
 const fitOptics = Command.make("FitOptics", { args: { fill: Schema.Boolean } }, ({ fill }) => Effect.sync(() => {
   clueView.fit(fill)
   return M.Done()
@@ -568,7 +568,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Start: $ => {
       const m = $.model, sources = selectedSources(m)
       if (m.phase !== "Select" || Option.isNone(sources)) return m
-      const entry = observationAt(m.catalog, m.seed, sources.value, 0)
+      const selected = observationAt(m.catalog, m.seed, sources.value, 0)
+      if (Result.isFailure(selected)) return $.evolve({ phase: "Error", error: selected.failure.message })
+      const entry = selected.success
       const round = entry.observation, request = m.photoRequest + 1
       let tour: typeof Tour.Type = 0
       if (!hasSeenTour()) tour = 1
@@ -625,7 +627,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         expanded: false, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false })
       return update.run(stopMotion.make(), setLabels.make({ layers: m.overlays.layers }),
         m.atlas && syncAtlas.make({ ...bound, point: entry.guess.point }) || boot.make(bound),
-        decodeReviewPhoto.make({ request, entry, catalog: m.catalog }), HtmlCommand.focus(RevealFocus, done),
+        decodeReviewPhoto.make({ request, entry, catalog: m.catalog, retry: 0 }), HtmlCommand.focus(RevealFocus, done),
         ...(m.atlas && [steer.make({ action: "reveal", savedAttempt: entry.attemptId })] || []))
     },
     BackToJournal: $ => {
@@ -664,16 +666,17 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     RetryPhoto: $ => {
       const m = $.model
+      const retry = m.photoAttempt + 1
       if (m.reviewing && m.photo === "Error") {
         const request = m.photoRequest + 1
-        return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: m.photoAttempt + 1 })
-          .run(decodeReviewPhoto.make({ request, entry: m.reviewing, catalog: m.catalog }))
+        return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry })
+          .run(decodeReviewPhoto.make({ request, entry: m.reviewing, catalog: m.catalog, retry }))
       }
       const sources = selectedSources(m)
       if (m.photo !== "Error" || Option.isNone(sources)) return m
       const request = m.photoRequest + 1
-      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: m.photoAttempt + 1 })
-        .run(decodePhoto.make(photoArgs(m, sources.value, request)))
+      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry })
+        .run(decodePhoto.make(photoArgs(m, sources.value, request, m.index, retry)))
     },
     Failed: ($, { error }) => $.evolve({ phase: "Error", error }),
     AtlasReady: $ => {
@@ -906,7 +909,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const m = $.model
       const sources = selectedSources(m)
       if (m.phase !== "Reveal" || Option.isNone(sources)) return m
-      const index = m.index + 1, entry = observationAt(m.catalog, m.seed, sources.value, index), round = entry.observation
+      const index = m.index + 1
+      const selected = observationAt(m.catalog, m.seed, sources.value, index)
+      if (Result.isFailure(selected)) return $.evolve({ phase: "Error", error: selected.failure.message })
+      const entry = selected.success, round = entry.observation
       const request = m.photoRequest + 1
       return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
         range: openingRange(round, m.difficulty, m.seed),
@@ -991,11 +997,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const round = current(m), result = m.result
     const reviewing = m.phase === "Review"
     const reveal = m.phase === "Reveal", guessing = m.phase === "Guessing"
-    const comparison = (reveal || reviewing) && round && result && Option.isSome(m.pin) && compareReveal({
+    const compared = (reveal || reviewing) && round && result && Option.isSome(m.pin) && compareReveal({
       guess: { point: m.pin.value, rangeLy: result.guessLy },
       target: { point: round.center, rangeLy: round.distanceLy },
       angleDeg: result.angle, skyPoints: result.direction, rangePoints: result.distance,
     })
+    const comparison = compared && Result.isSuccess(compared) && compared.success
     const flight = isFlight(m)
     const allSources = m.sources.length === m.availableSources.length
     const entries = m.journal?.entries ?? []
@@ -1372,7 +1379,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       ),
       guessing && !observation && h.div.class("aim").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
       flight && !observation && m.atlasError && h.div.class("retry instrument").children(
-        h.p.children("Sky navigation could not start. WebGL 2 is required."), button("Retry atlas", M.Retry()),
+        h.p.children("Sky navigation could not start. WebGL 2 is required."),
+        h.p.children("If the sky download failed, reload the page."), button("Retry atlas", M.Retry()),
       ),
       (guessing || reviewing || reveal && observation) && m.photo !== "Ready" && h.div.class("photo-status instrument").children(
         h.span.attr("role", "status").children(photoLabel),
@@ -1503,6 +1511,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           button("⊙ Target", M.Camera({ action: "target" }), "target-action"),
         ),
         h.div.class("result-copy").attrs({ id: "round-result-details", tabindex: "0", role: "region", "aria-label": "Result details" }).children(
+          compared && Result.isFailure(compared) && h.p.attr("role", "status").children(compared.failure.message),
           comparison && h.div.class("result-comparison").children(
             h.div.class("sighting-grid").children(sighting("Your guess", comparison.guess), sighting(m.romanCrop && "Crop center · parent distance" || "Target", comparison.target)),
             h.p.class("result-misses").children(h.strong.children("Angular miss: "), comparison.angularMiss),
@@ -1644,7 +1653,6 @@ return Effect.gen(function*() {
 }
 
 const app = document.getElementById("app")
-if (!app) throw new Error("The application root is missing.")
 const dependencies = Layer.mergeAll(
   CatalogReader.browser(BASE),
   Layer.mergeAll(SkySession.layer(), JournalSkyPreviews.layer()).pipe(Layer.provide(SurveyReader.layer())),
@@ -1653,6 +1661,7 @@ const dependencies = Layer.mergeAll(
   ObservationJournalLive,
 )
 Effect.gen(function*() {
+  if (!app) return yield* Effect.logError("The application root is missing.")
   yield* mountGame(app, yield* CatalogReader, yield* BrowserPreferences, yield* SkySession,
     yield* ClueView, yield* AudioBinding, yield* ObservationJournal, yield* JournalSkyPreviews)
 }).pipe(Effect.scoped, Effect.provide(dependencies), Effect.runFork)

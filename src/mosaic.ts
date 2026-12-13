@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Result, Schema } from "effect"
 import type { Difficulty } from "./sky-difficulty.js"
 
 const Crop = Schema.Tuple([Schema.Int, Schema.Int, Schema.Int, Schema.Int])
@@ -17,7 +17,7 @@ const Board = Schema.Struct({
   sourcePixels: Raster,
   crops: Schema.Array(Crop),
 })
-const decodeManifest = Schema.decodeUnknownSync(Schema.Struct({
+const decodeManifest = Schema.decodeUnknownResult(Schema.Struct({
   version: Schema.Literal(2),
   boards: Schema.Array(Board),
 }))
@@ -47,12 +47,15 @@ function assetUrl(path: string) {
   return `${import.meta.env?.BASE_URL ?? "/"}${path}`
 }
 
-export function decodeMosaicBoards(value: unknown, resolveAsset = assetUrl): readonly MosaicBoard[] {
-  const { boards } = decodeManifest(value)
+export function decodeMosaicBoards(value: unknown, resolveAsset = assetUrl) {
+  const decoded = decodeManifest(value)
+  if (Result.isFailure(decoded)) return Result.fail(decoded.failure)
+  const { boards } = decoded.success
   if (boards.length < 2 || new Set(boards.map(board => board.id)).size !== boards.length) {
-    throw new Error("The mosaic catalog needs at least two distinct boards.")
+    return Result.fail(new Error("The mosaic catalog needs at least two distinct boards."))
   }
-  return boards.map(board => {
+  const verified: MosaicBoard[] = []
+  for (const board of boards) {
     const { id, width, height, imagePath, crops, source, title, credit, license, overview, levels, sourcePixels } = board
     const [medium, detail] = levels
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
@@ -67,29 +70,34 @@ export function decodeMosaicBoards(value: unknown, resolveAsset = assetUrl): rea
       crops.length < 45 || crops.length > 500 || new Set(crops.map(crop => crop.join(":"))).size !== crops.length ||
       crops.some(([x, y, w, h]) => x < 0 || y < 0 || w <= 0 || h <= 0 ||
         3 * w !== 4 * h || x + w > width || y + h > height)) {
-      throw new Error("A mosaic board failed its integrity check.")
+      return Result.fail(new Error("A mosaic board failed its integrity check."))
     }
-    return { ...board, imageUrl: resolveAsset(imagePath) }
-  })
+    verified.push({ ...board, imageUrl: resolveAsset(imagePath) })
+  }
+  return Result.succeed(verified)
 }
 
-export async function loadMosaicImage(board: MosaicBoard, signal?: AbortSignal): Promise<HTMLImageElement> {
-  signal?.throwIfAborted()
+export async function loadMosaicImage(board: MosaicBoard, signal: AbortSignal, retry = 0): Promise<Result.Result<HTMLImageElement, unknown>> {
+  if (signal.aborted) return Result.fail(signal.reason)
   const image = new Image()
   image.decoding = "async"
-  image.src = board.imageUrl
+  const url = new URL(board.imageUrl, document.baseURI)
+  if (retry) url.searchParams.set("retry", String(retry))
+  image.src = url.href
   const clear = () => image.removeAttribute("src")
-  signal?.addEventListener("abort", clear, { once: true })
+  signal.addEventListener("abort", clear, { once: true })
   try {
     await image.decode()
-    signal?.throwIfAborted()
+    if (signal.aborted) return Result.fail(signal.reason)
+  } catch (cause) {
+    return Result.fail(cause)
   } finally {
-    signal?.removeEventListener("abort", clear)
+    signal.removeEventListener("abort", clear)
   }
   if (image.naturalWidth !== board.overview.width || image.naturalHeight !== board.overview.height) {
-    throw new Error("The mosaic bitmap dimensions do not match its catalog.")
+    return Result.fail(new Error("The mosaic bitmap dimensions do not match its catalog."))
   }
-  return image
+  return Result.succeed(image)
 }
 
 export function mosaicTiles(board: MosaicBoard, bounds: Rect, pixelsPerImageWidth: number): readonly MosaicTile[] {
@@ -169,8 +177,8 @@ function shuffledCrops(board: MosaicBoard, seed: string, cycle: number) {
   return crops
 }
 
-export function sampleMosaicRound(board: MosaicBoard, seed: string, roundIndex: number): MosaicRound {
-  if (!Number.isSafeInteger(roundIndex) || roundIndex < 0) throw new RangeError("Invalid mosaic round index.")
+export function sampleMosaicRound(board: MosaicBoard, seed: string, roundIndex: number): Result.Result<MosaicRound, Error> {
+  if (!Number.isSafeInteger(roundIndex) || roundIndex < 0) return Result.fail(new RangeError("Invalid mosaic round index."))
   const cycle = Math.floor(roundIndex / board.crops.length)
   const position = roundIndex % board.crops.length
   const crops = shuffledCrops(board, seed, cycle)
@@ -183,7 +191,7 @@ export function sampleMosaicRound(board: MosaicBoard, seed: string, roundIndex: 
     }
   }
   const selected = crops[position]
-  if (!selected) throw new Error("No playable crop is available for this mosaic.")
+  if (!selected) return Result.fail(new Error("No playable crop is available for this mosaic."))
   const [windowX, windowY, windowWidth, windowHeight] = selected
   const random = seededRandom(JSON.stringify([2, board.id, seed, cycle, selected]))
   // Scale in 4:3 units so rounding cannot change the aspect or leave the screened window.
@@ -194,20 +202,20 @@ export function sampleMosaicRound(board: MosaicBoard, seed: string, roundIndex: 
   const height = units * 3
   const x = windowX + Math.floor(random() * (windowWidth - width + 1))
   const y = windowY + Math.floor(random() * (windowHeight - height + 1))
-  return {
+  return Result.succeed({
     id: `v2:${board.id}:${x}:${y}:${width}:${height}`,
     boardId: board.id,
     crop: { x, y, width, height },
     bounds: { x: x / board.width, y: y / board.height, width: width / board.width, height: height / board.height },
     center: [(x + width / 2) / board.width, (y + height / 2) / board.height],
     imageSize: [board.width, board.height],
-  }
+  })
 }
 
-export function scoreMosaic(round: MosaicRound, guess: Point): MosaicScore {
+export function scoreMosaic(round: MosaicRound, guess: Point): Result.Result<MosaicScore, RangeError> {
   const [x, y] = guess
   if (![x, y].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
-    throw new RangeError("Mosaic guesses must be inside the image.")
+    return Result.fail(new RangeError("Mosaic guesses must be inside the image."))
   }
   const [boardWidth, boardHeight] = round.imageSize
   const crop = round.crop
@@ -217,5 +225,5 @@ export function scoreMosaic(round: MosaicRound, guess: Point): MosaicScore {
   const missInCrops = missPixels / Math.sqrt(crop.width * crop.height)
   let points = Math.round(4_999 / (1 + missInCrops ** 2))
   if (inside) points = 5_000
-  return { points, inside, missPixels, missInCrops }
+  return Result.succeed({ points, inside, missPixels, missInCrops })
 }

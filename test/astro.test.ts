@@ -1,3 +1,4 @@
+import { expectFailure, expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
@@ -17,13 +18,13 @@ await test("a footprint crossing zero RA awards full directional credit includin
 })
 
 await test("a flight shuffles all 15 unique observations using its seed, independent of catalog order", () => {
-  const rounds = decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8")))
+  const rounds = expectSuccess(decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8"))))
   const flight = flightRounds(rounds, "flight-a")
   assert.equal(flight.length, 15)
   assert.deepEqual(new Set(flight.map(r => r.id)), new Set(rounds.map(r => r.id)))
   assert.deepEqual(flight, flightRounds([...rounds].reverse(), "flight-a"))
   assert.notDeepEqual(flight, flightRounds(rounds, "flight-b"))
-  assert.throws(() => decodeCatalog([{ ...rounds[0], center: [360, 91] }, ...rounds.slice(1)]))
+  expectFailure(decodeCatalog([{ ...rounds[0], center: [360, 91] }, ...rounds.slice(1)]))
 })
 
 await test("distance endpoints and equatorial display round without spilling over", () => {
@@ -33,8 +34,8 @@ await test("distance endpoints and equatorial display round without spilling ove
 })
 
 await test("the catalog rejects a responsive variant that is not narrower", () => {
-  const rounds = decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8")))
+  const rounds = expectSuccess(decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8"))))
   const [first, ...rest] = rounds
   assert.ok(first)
-  assert.throws(() => decodeCatalog([{ ...first, compactWidth: first.imageWidth }, ...rest]), /integrity check/)
+  expectFailure(decodeCatalog([{ ...first, compactWidth: first.imageWidth }, ...rest]), /integrity check/)
 })

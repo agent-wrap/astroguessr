@@ -74,6 +74,10 @@ export default defineConfig([
       "no-restricted-syntax": [
         "error",
         {
+          selector: "ThrowStatement",
+          message: "Return a typed failure or handle the invalid state instead of throwing.",
+        },
+        {
           selector: "TSAsExpression[typeAnnotation.typeName.name='const'], TSTypeAssertion[typeAnnotation.typeName.name='const']",
           message: "Use an explicit type annotation instead of a const assertion.",
         },

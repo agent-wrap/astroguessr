@@ -57,7 +57,7 @@ const atlas: Atlas = {
 
 const fakeSky = SkySession.layer(() => Promise.resolve({
   startAtlas: () => atlas, boundary: { matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rows: [], names: {} },
-  mountLabels: () => { throw new Error("labels are not requested by this installer") },
+  mountLabels: () => assert.fail("labels are not requested by this installer"),
 }), () => Promise.resolve()).pipe(Layer.provide(SurveyReader.layer()))
 
 await test("the sky layer replaces the last mount, and every acquired mount is released exactly once", async () => {
@@ -70,7 +70,7 @@ await test("the sky layer replaces the last mount, and every acquired mount is r
         const id = `${count}/${i}`
         assert.equal(yield* sky.mount(() => {
           history.push(`mount ${id}`)
-          return { atlas, dispose: () => { history.push(`release ${id}`) } }
+          return Result.succeed({ atlas, dispose: () => { history.push(`release ${id}`) } })
         }), true)
         assert.equal(sky.current(), atlas)
       }
@@ -87,10 +87,24 @@ await test("two pending sky mounts only install the current request", async () =
     const sky = yield* SkySession
     const install = (name: string) => sky.mount(() => {
       mounted.push(name)
-      return { atlas, dispose: noop }
+      return Result.succeed({ atlas, dispose: noop })
     })
     return yield* Effect.all([install("older"), install("newer")], { concurrency: "unbounded" })
   }).pipe(Effect.provide(fakeSky)))
   assert.deepEqual(result, [false, true])
   assert.deepEqual(mounted, ["newer"])
+})
+
+await test("a failed sky installer returns its cause and can be retried", async () => {
+  await Effect.runPromise(Effect.gen(function*() {
+    const sky = yield* SkySession
+    const cause = new Error("Missing sky mount.")
+    const failed = yield* Effect.result(sky.mount(() => Result.fail(cause)))
+    assert.ok(Result.isFailure(failed))
+    assert.equal(failed.failure.resource, "sky")
+    assert.equal(failed.failure.cause, cause)
+    assert.equal(sky.current(), undefined)
+    assert.equal(yield* sky.mount(() => Result.succeed({ atlas, dispose: noop })), true)
+    assert.equal(sky.current(), atlas)
+  }).pipe(Effect.provide(fakeSky)))
 })

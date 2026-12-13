@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect, Layer, ManagedRuntime } from "effect"
+import { Effect, Layer, ManagedRuntime, Result } from "effect"
 import type { Point } from "../src/catalog.js"
 import { journalDssPixel, JournalSkyPreviews, type JournalSkyPair, type JournalSkyPreview } from "../src/journal-sky-previews.js"
 import { SurveyReader } from "../src/survey.js"
@@ -10,10 +10,14 @@ const wrap: Point = [359.997, .04]
 const north: Point = [10, 89.999]
 const south: Point = [320, -89.999]
 
-function testRuntime(transport: typeof fetch) {
+function testRuntime(transport: typeof fetch, {
+  malformed = (): boolean => false, encodingUnavailable = (): boolean => false,
+} = {}) {
   return ManagedRuntime.make(JournalSkyPreviews.layer({
     async decode(blob) {
-      const id = Number(await blob.text()) % 251
+      const tile = Number(await blob.text())
+      if (malformed()) return Result.succeed(new Uint8ClampedArray(4))
+      const id = tile % 251
       const data = new Uint8ClampedArray(512 * 512 * 4)
       for (let y = 0; y < 512; y++) {
         for (let x = 0; x < 512; x++) {
@@ -24,9 +28,12 @@ function testRuntime(transport: typeof fetch) {
           data[i + 3] = 255
         }
       }
-      return data
+      return Result.succeed(data)
     },
-    encode: rgba => Promise.resolve(new Blob([rgba])),
+    async encode(rgba) {
+      if (encodingUnavailable()) return Result.fail(new Error("DSS2 raster encoding is unavailable."))
+      return Result.succeed(new Blob([rgba]))
+    },
   }).pipe(Layer.provide(Layer.succeed(SurveyReader, {
     fetch: transport, prepareDss: () => Promise.resolve("https://survey.example"),
   }))))
@@ -34,7 +41,7 @@ function testRuntime(transport: typeof fetch) {
 
 function tileResponse(input: RequestInfo | URL) {
   const nd = /\/Norder4\/Dir0\/Npix(\d+)\.jpg$/.exec(String(input))
-  if (!nd?.[1]) throw new Error("Unexpected tile request")
+  assert.ok(nd?.[1], "Unexpected tile request")
   return new Response(nd[1])
 }
 
@@ -165,6 +172,33 @@ await test("missing tile produces an honest per-slot fallback and a later visit 
     const b = await service.loadPair({ guess: m42, target: wrap }, signal)
     assert.equal(b.guess.kind, "image")
     assert.deepEqual(b.target, a.target)
+  } finally {
+    await runtime.dispose()
+  }
+})
+
+await test("malformed raster data and an unavailable encoder never cache a failed preview", async () => {
+  let malformed = true, encodingUnavailable = true, requests = 0
+  const runtime = testRuntime(input => {
+    requests++
+    return Promise.resolve(tileResponse(input))
+  }, { malformed: () => malformed, encodingUnavailable: () => encodingUnavailable })
+  try {
+    const service = await runtime.runPromise(Effect.gen(function*() { return yield* JournalSkyPreviews }))
+    const points = { guess: m42, target: m42 }
+    const signal = new AbortController().signal
+    const unavailable = { guess: { kind: "unavailable" }, target: { kind: "unavailable" } }
+    assert.deepEqual(await service.loadPair(points, signal), unavailable)
+    const malformedRequests = requests
+    assert.ok(malformedRequests > 0)
+    malformed = false
+    assert.deepEqual(await service.loadPair(points, signal), unavailable)
+    const validRequests = requests
+    assert.ok(validRequests > malformedRequests)
+    encodingUnavailable = false
+    const completed = await service.loadPair(points, signal)
+    assert.ok(completed.guess.kind === "image" && completed.target.kind === "image")
+    assert.equal(requests, validRequests)
   } finally {
     await runtime.dispose()
   }

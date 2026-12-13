@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Semaphore } from "effect"
+import { Context, Effect, Layer, Result, Semaphore } from "effect"
 import { offset, wrap } from "./astro.js"
 import type { Point } from "./catalog.js"
 import { dssMetadata, SurveyReader, surveyOrder } from "./survey.js"
@@ -108,19 +108,19 @@ function lru<K, V>(limit: number) {
 }
 
 interface RasterCodec {
-  decode(jpeg: Blob): Promise<Uint8ClampedArray>
-  encode(rgba: Uint8ClampedArray<ArrayBuffer>): Promise<Blob>
+  decode(jpeg: Blob): Promise<Result.Result<Uint8ClampedArray, Error>>
+  encode(rgba: Uint8ClampedArray<ArrayBuffer>): Promise<Result.Result<Blob, Error>>
 }
 
 const browserRaster: RasterCodec = {
   async decode(jpeg) {
     const bitmap = await createImageBitmap(jpeg)
     try {
-      if (bitmap.width !== tileSize || bitmap.height !== tileSize) throw new Error("Unexpected DSS2 tile dimensions.")
+      if (bitmap.width !== tileSize || bitmap.height !== tileSize) return Result.fail(new Error("Unexpected DSS2 tile dimensions."))
       const ctx = new OffscreenCanvas(tileSize, tileSize).getContext("2d", { willReadFrequently: true })
-      if (!ctx) throw new Error("DSS2 raster decoding is unavailable.")
+      if (!ctx) return Result.fail(new Error("DSS2 raster decoding is unavailable."))
       ctx.drawImage(bitmap, 0, 0)
-      return ctx.getImageData(0, 0, tileSize, tileSize).data
+      return Result.succeed(ctx.getImageData(0, 0, tileSize, tileSize).data)
     } finally {
       bitmap.close()
     }
@@ -128,9 +128,9 @@ const browserRaster: RasterCodec = {
   async encode(rgba) {
     const canvas = new OffscreenCanvas(size, size)
     const ctx = canvas.getContext("2d")
-    if (!ctx) throw new Error("DSS2 raster encoding is unavailable.")
+    if (!ctx) return Result.fail(new Error("DSS2 raster encoding is unavailable."))
     ctx.putImageData(new ImageData(rgba, size), 0, 0)
-    return canvas.convertToBlob({ type: "image/png" })
+    return Result.succeed(await canvas.convertToBlob({ type: "image/png" }))
   },
 }
 
@@ -143,17 +143,18 @@ function makePreviews(surveys: SurveyReader["Service"], raster: RasterCodec) {
 
   async function getTile(root: string, tile: number, signal: AbortSignal) {
     const cached = decoded.get(tile)
-    if (cached) return cached
+    if (cached) return Result.succeed(cached)
     const dir = Math.floor(tile / 10000) * 10000
     const timeout = AbortSignal.any([signal, AbortSignal.timeout(5000)])
     const response = await surveys.fetch(`${root}/Norder${tileOrder}/Dir${dir}/Npix${tile}.jpg`, {
       signal: timeout, credentials: "omit", referrerPolicy: "no-referrer",
     })
-    if (!response.ok) throw new Error("DSS2 tile unavailable.")
+    if (!response.ok) return Result.fail(new Error("DSS2 tile unavailable."))
     const bitmap = await raster.decode(await response.blob())
-    timeout.throwIfAborted()
-    if (bitmap.length !== tileSize ** 2 * 4) throw new Error("Invalid DSS2 tile.")
-    decoded.set(tile, bitmap)
+    if (timeout.aborted) return Result.fail(new Error("DSS2 tile request canceled."))
+    if (Result.isFailure(bitmap)) return bitmap
+    if (bitmap.success.length !== tileSize ** 2 * 4) return Result.fail(new Error("Invalid DSS2 tile."))
+    decoded.set(tile, bitmap.success)
     return bitmap
   }
 
@@ -167,15 +168,18 @@ function makePreviews(surveys: SurveyReader["Service"], raster: RasterCodec) {
       if (grid.tiles.size > maxTiles) return unavailable
       const viewSignal = AbortSignal.any([signal, AbortSignal.timeout(6500)])
       const root = await surveys.prepareDss()
-      viewSignal.throwIfAborted()
+      if (viewSignal.aborted) return unavailable
       const tiles = new Map<number, Uint8ClampedArray>()
       const ids = Array.from(grid.tiles)
       for (let i = 0; i < ids.length; i += 3) {
-        viewSignal.throwIfAborted()
-        const batch = await Promise.allSettled(ids.slice(i, i + 3).map(async tile => {
-          tiles.set(tile, await getTile(root, tile, viewSignal))
-        }))
-        if (batch.some(value => value.status === "rejected")) return unavailable
+        if (viewSignal.aborted) return unavailable
+        const batch = await Promise.allSettled(ids.slice(i, i + 3).map(async tile => ({
+          tile, bitmap: await getTile(root, tile, viewSignal),
+        })))
+        for (const outcome of batch) {
+          if (outcome.status === "rejected" || Result.isFailure(outcome.value.bitmap)) return unavailable
+          tiles.set(outcome.value.tile, outcome.value.bitmap.success)
+        }
       }
       const rgba = new Uint8ClampedArray(size ** 2 * 4)
       for (let i = 0; i < grid.sourceTiles.length; i++) {
@@ -186,9 +190,9 @@ function makePreviews(surveys: SurveyReader["Service"], raster: RasterCodec) {
         rgba.set(pixels.subarray(start, start + 4), i * 4)
       }
       const blob = await raster.encode(rgba)
-      viewSignal.throwIfAborted()
-      blobs.set(key, blob)
-      return { kind: "image", blob }
+      if (viewSignal.aborted || Result.isFailure(blob)) return unavailable
+      blobs.set(key, blob.success)
+      return { kind: "image", blob: blob.success }
     } catch {
       return unavailable
     }

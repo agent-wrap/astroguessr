@@ -5,6 +5,8 @@ import { mergeSupplementalCatalog } from "./supplemental-catalog.js"
 
 type CatalogFile = "rounds.json" | "supplemental-rounds.json" | "mosaics/boards.json"
 type Contents = { readonly observations: readonly Observation[]; readonly boards: readonly MosaicBoard[] }
+const catalogFailure = (cause: unknown) =>
+  new CatalogReadError({ message: "The observation catalog could not load. Reload to try again.", cause })
 export class CatalogReadError extends Schema.TaggedError<CatalogReadError>()("CatalogReadError", {
   message: Schema.String, cause: Schema.Defect(),
 }) {}
@@ -13,25 +15,34 @@ export class CatalogReader extends Context.Service<CatalogReader, {
   readonly load: Effect.Effect<Contents, CatalogReadError>
 }>()("astraguessr/CatalogReader") {
   static layer(read: (file: CatalogFile, signal: AbortSignal) => Promise<unknown>, resolveAsset?: (path: string) => string) {
+    return CatalogReader.reader(file => Effect.tryPromise({ try: signal => read(file, signal), catch: catalogFailure }), resolveAsset)
+  }
+
+  private static reader(read: (file: CatalogFile) => Effect.Effect<unknown, CatalogReadError>, resolveAsset?: (path: string) => string) {
     return Layer.succeed(CatalogReader, {
-      load: Effect.tryPromise({
-        try: async signal => {
-          const [canonical, supplemental, mosaics] = await Promise.all([
-            read("rounds.json", signal), read("supplemental-rounds.json", signal), read("mosaics/boards.json", signal),
-          ])
-          return { observations: mergeSupplementalCatalog(supplemental, decodeCatalog(canonical)), boards: decodeMosaicBoards(mosaics, resolveAsset) }
-        },
-        catch: cause => new CatalogReadError({ message: "The observation catalog could not load. Reload to try again.", cause }),
+      load: Effect.gen(function*() {
+        const [canonical, supplemental, mosaics] = yield* Effect.all([
+          read("rounds.json"), read("supplemental-rounds.json"), read("mosaics/boards.json"),
+        ], { concurrency: "unbounded" })
+        const rounds = yield* Effect.fromResult(decodeCatalog(canonical)).pipe(Effect.mapError(catalogFailure))
+        const observations = yield* Effect.fromResult(mergeSupplementalCatalog(supplemental, rounds)).pipe(Effect.mapError(catalogFailure))
+        const boards = yield* Effect.fromResult(decodeMosaicBoards(mosaics, resolveAsset)).pipe(Effect.mapError(catalogFailure))
+        return { observations, boards }
       }),
     })
   }
 
   static browser(base: string) {
-    return CatalogReader.layer(async (file, signal) => {
-      const response = await fetch(`${base}${file}`, { signal })
-      if (!response.ok) throw new Error(`${file} returned HTTP ${response.status}`)
-      const value: unknown = await response.json()
-      return value
-    }, path => `${base}${path}`)
+    return CatalogReader.reader(file => Effect.gen(function*() {
+      const response = yield* Effect.tryPromise({ try: signal => fetch(`${base}${file}`, { signal }), catch: catalogFailure })
+      if (!response.ok) return yield* catalogFailure(new Error(`${file} returned HTTP ${response.status}`))
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const value: unknown = await response.json()
+          return value
+        },
+        catch: catalogFailure,
+      })
+    }), path => `${base}${path}`)
   }
 }

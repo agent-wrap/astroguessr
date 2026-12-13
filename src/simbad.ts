@@ -1,5 +1,6 @@
 import type A from "aladin-lite"
 import type { Aladin, Catalog } from "aladin-lite"
+import { Result } from "effect"
 import { separation } from "./astro.js"
 import type { Point } from "./catalog.js"
 
@@ -16,7 +17,7 @@ export function simbadSources(tsv: string) {
   const lines = tsv.trimEnd().split(/\r?\n/)
   const header = lines.shift()?.trim()
   if (header !== "main_id\tra\tdec" && header !== "main_id\tra\tdec\totype" &&
-    header !== "main_id\tra\tdec\totype\tdist") throw new Error("Unexpected SIMBAD response.")
+    header !== "main_id\tra\tdec\totype\tdist") return Result.fail(new Error("Unexpected SIMBAD response."))
   const unquote = (value: string) => value.replace(/^"(.*)"$/, "$1").replaceAll('""', '"').trim()
   const sources: SimbadSource[] = []
   const ids = new Set<string>()
@@ -33,7 +34,7 @@ export function simbadSources(tsv: string) {
     if (type) sources.push({ point, id, type })
     else sources.push({ point, id })
   }
-  return { sources: sources.slice(0, limit), limited: sources.length > limit }
+  return Result.succeed({ sources: sources.slice(0, limit), limited: sources.length > limit })
 }
 
 export function nearestSimbadMarker(
@@ -59,18 +60,19 @@ async function requestSimbad({ center: [ra, dec], radius }: Cone, signal: AbortS
   // The padded cone may contain many offscreen sources. An unordered TOP can exclude the visible field.
   const query = `SELECT TOP ${limit + 1} main_id, ra, dec, otype, DISTANCE(${position}, POINT('ICRS', ${origin})) AS dist FROM basic WHERE 1 = CONTAINS(${position}, CIRCLE('ICRS', ${origin}, ${radius.toFixed(6)})) ORDER BY dist`
   for (const mirror of mirrors) {
-    signal.throwIfAborted()
+    if (signal.aborted) break
     try {
       const url = new URL(mirror)
       url.search = new URLSearchParams({ request: "doQuery", lang: "adql", format: "tsv", query }).toString()
       const response = await transport(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(2600)]) })
-      if (response.ok) return simbadSources(await response.text())
+      if (!response.ok) continue
+      const parsed = simbadSources(await response.text())
+      if (Result.isSuccess(parsed)) return parsed
     } catch {
-      // An aborted viewport must not spend another request on the fallback.
-      signal.throwIfAborted()
+      // Transport errors and rejected bodies make this mirror unusable.
     }
   }
-  throw new Error("SIMBAD is unavailable.")
+  return Result.fail(new Error("SIMBAD is unavailable."))
 }
 
 function covers(outer: Cone | undefined, inner: Cone) {
@@ -78,14 +80,16 @@ function covers(outer: Cone | undefined, inner: Cone) {
 }
 
 export function simbadOverlay(
-  host: HTMLElement, api: Pick<typeof A, "catalog" | "source">, viewer: Aladin, center: () => Point, project: (point: Point) => Point | undefined,
+  host: Pick<HTMLElement, "getAttribute" | "getBoundingClientRect" | "append">,
+  api: Pick<typeof A, "catalog" | "source">, viewer: Pick<Aladin, "getSize" | "getFov" | "addCatalog" | "removeOverlay">,
+  center: () => Point | undefined, project: (point: Point) => Point | undefined,
   transport: typeof fetch = fetch,
 ) {
   const listeners = new Set<(status: SimbadStatus) => void>()
   let status: SimbadStatus = "off"
   let enabled = false
   let catalog: Catalog | undefined
-  let timeout = 0
+  let timeout: ReturnType<typeof setTimeout> | undefined
   let request: AbortController | undefined
   let requested: Cone | undefined
   let settled: Cone | undefined
@@ -147,16 +151,28 @@ export function simbadOverlay(
     for (const listener of listeners) listener(status)
   }
 
-  function viewport(): Cone {
-    return { center: center(), radius: Math.hypot(...viewer.getFov()) / 2 }
+  function viewport(): Cone | undefined {
+    const pointing = center()
+    if (pointing) return { center: pointing, radius: Math.hypot(...viewer.getFov()) / 2 }
+    return undefined
   }
 
   function stop() {
     clearTimeout(timeout)
-    timeout = 0
+    timeout = undefined
     request?.abort()
     request = undefined
     requested = undefined
+  }
+
+  function clearPointing() {
+    stop()
+    hideIdentification()
+    settled = undefined
+    sources = []
+    catalog?.removeAll()
+    catalog?.hide()
+    publish("unavailable")
   }
 
   function draw(sources: readonly SimbadSource[], view: Cone) {
@@ -183,6 +199,10 @@ export function simbadOverlay(
     if (!enabled) return
     hideIdentification()
     const view = viewport()
+    if (!view) {
+      clearPointing()
+      return
+    }
     if (view.radius > 5) {
       stop()
       catalog?.hide()
@@ -199,27 +219,39 @@ export function simbadOverlay(
     stop()
     catalog?.hide()
     publish("loading")
-    timeout = window.setTimeout(() => {
-      timeout = 0
+    timeout = setTimeout(() => {
+      timeout = undefined
+      if (!enabled) return
       const view = viewport()
-      if (!enabled || view.radius > 5) return
+      if (!view) {
+        clearPointing()
+        return
+      }
+      if (view.radius > 5) return
       const cone = { center: view.center, radius: Math.max(0.02, view.radius * 1.35) }
       const controller = new AbortController()
       request = controller
       requested = cone
-      requestSimbad(cone, controller.signal, transport).then(({ sources: received, limited }) => {
-        if (controller.signal.aborted || !covers(cone, viewport())) return
+      requestSimbad(cone, controller.signal, transport).then(outcome => {
+        if (controller.signal.aborted) return
+        const current = viewport()
+        if (!current) {
+          clearPointing()
+          return
+        }
+        if (!covers(cone, current)) return
         settled = cone
+        if (Result.isFailure(outcome)) {
+          result = "unavailable"
+          sources = []
+          catalog?.removeAll()
+          publish(result)
+          return
+        }
+        const { sources: received, limited } = outcome.success
         sources = received
         result = limited && "limited" || received.length > 0 && "ready" || "empty"
-        draw(received, viewport())
-        publish(result)
-      }).catch(() => {
-        if (controller.signal.aborted || !covers(cone, viewport())) return
-        settled = cone
-        result = "unavailable"
-        sources = []
-        catalog?.removeAll()
+        draw(received, current)
         publish(result)
       }).finally(() => {
         if (request === controller) {

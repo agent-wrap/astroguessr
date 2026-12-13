@@ -22,16 +22,11 @@ export default defineConfig(({ command }) => ({
       // A .gz suffix can make static servers apply HTTP decoding before our loader sees the bytes.
       const compressed = this.emitFile({ type: "asset", name: "aladin.pack", source: gzipSync(wasm, { level: 9 }) })
       const fallback = this.emitFile({ type: "asset", name: "aladin.wasm", source: wasm })
-      const response = `(() => {
-        if (typeof DecompressionStream !== "function") return import.meta.ROLLUP_FILE_URL_${fallback};
-        return fetch(import.meta.ROLLUP_FILE_URL_${compressed}).then(response => {
-          if (!response.ok || !response.body) throw new Error("Aladin WASM request failed");
-          return new Response(response.body.pipeThrough(new DecompressionStream("gzip")), {
-            headers: { "Content-Type": "application/wasm" }
-          });
-        });
-      })()`
-      return { code: code.replace(embedded[0], response), map: null }
+      const response = `loadAladinWasm(import.meta.ROLLUP_FILE_URL_${compressed}, import.meta.ROLLUP_FILE_URL_${fallback})`
+      return {
+        code: `import { loadAladinWasm } from "/src/aladin-wasm.ts";\n${code.replace(embedded[0], response)}`,
+        map: null,
+      }
     },
   }],
 }))

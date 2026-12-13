@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Result, Schema } from "effect"
 import type { Atlas, startAtlas, prepareAtlas } from "./atlas.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import type { FlightRound } from "./flight.js"
@@ -18,49 +18,54 @@ export class BrowserResourceError extends Schema.TaggedError<BrowserResourceErro
   resource: Schema.Literals(["sky", "clue"]), cause: Schema.Defect(),
 }) {}
 
-async function prepareSky(signal: AbortSignal, surveys: SurveyReader["Service"]): Promise<SkyDriver> {
+type PreparedSky = Result.Result<SkyDriver, unknown>
+async function prepareSky(signal: AbortSignal, surveys: SurveyReader["Service"]): Promise<PreparedSky> {
   surveys.prepareDss().catch(() => undefined)
   const [{ startAtlas: start, prepareAtlas: prepare }, { mountSkyLabels: mountLabels }] = await Promise.all([
     import("./atlas.js"), import("./sky-labels.js"),
   ])
-  signal.throwIfAborted()
+  if (signal.aborted) return Result.fail(signal.reason)
   const boundary = await prepare()
-  signal.throwIfAborted()
-  return {
+  if (signal.aborted) return Result.fail(signal.reason)
+  return Result.succeed({
     startAtlas: (host, boundary, cursor, pin, roll, fov) => start(host, boundary, cursor, pin, roll, fov, surveys),
     boundary, mountLabels,
-  }
+  })
 }
 
 function frame(signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<boolean>(resolve => {
     if (signal.aborted) {
-      reject(new Error("The browser session ended."))
+      resolve(false)
       return
     }
     const id = requestAnimationFrame(() => {
       signal.removeEventListener("abort", stop)
-      resolve()
+      resolve(true)
     })
     function stop() {
       cancelAnimationFrame(id)
-      reject(new Error("The browser session ended."))
+      resolve(false)
     }
     signal.addEventListener("abort", stop, { once: true })
   })
 }
 
-export const nextBrowserFrame = Effect.promise(frame)
+export const nextBrowserFrame = Effect.promise(frame).pipe(Effect.asVoid)
 
-function makeSky(prepare: (signal: AbortSignal) => Promise<SkyDriver>, nextFrame: typeof frame) {
+type NextFrame = (signal: AbortSignal) => Promise<boolean | void>
+function makeSky(prepare: (signal: AbortSignal) => Promise<PreparedSky>, nextFrame: NextFrame) {
   const session = new AbortController()
-  let preparation: Promise<SkyDriver> | undefined
+  let preparation: Promise<PreparedSky> | undefined
   let mounting: symbol | undefined
   let active: { atlas: Atlas; dispose: () => void } | undefined
   function warm() {
-    preparation ??= prepare(session.signal).catch((error: unknown) => {
+    preparation ??= prepare(session.signal).then(result => {
+      if (Result.isFailure(result)) preparation = undefined
+      return result
+    }, (cause: unknown) => {
       preparation = undefined
-      throw error
+      return Result.fail(cause)
     })
     return preparation
   }
@@ -72,34 +77,45 @@ function makeSky(prepare: (signal: AbortSignal) => Promise<SkyDriver>, nextFrame
       previous?.dispose()
     },
     current: () => active?.atlas,
-    warm: Effect.tryPromise({ try: warm, catch: cause => new BrowserResourceError({ resource: "sky", cause }) }),
-    mount: (install: (driver: SkyDriver) => { atlas: Atlas; dispose: () => void }) => Effect.tryPromise({
+    warm: Effect.tryPromise({ try: warm, catch: cause => new BrowserResourceError({ resource: "sky", cause }) }).pipe(
+      Effect.flatMap(result => Effect.fromResult(result).pipe(
+        Effect.mapError(cause => new BrowserResourceError({ resource: "sky", cause })),
+      )),
+    ),
+    mount: (install: (driver: SkyDriver) => Result.Result<{ atlas: Atlas; dispose: () => void }, unknown>) => Effect.tryPromise({
       try: async caller => {
         const signal = AbortSignal.any([session.signal, caller])
         const token = Symbol()
         mounting = token
-        await nextFrame(signal)
-        await nextFrame(signal)
+        if (await nextFrame(signal) === false || await nextFrame(signal) === false) return Result.succeed(false)
         const driver = await warm()
-        signal.throwIfAborted()
-        if (mounting !== token) return false
+        if (signal.aborted || mounting !== token) return Result.succeed(false)
+        if (Result.isFailure(driver)) return Result.fail(driver.failure)
         const previous = active
         active = undefined
         previous?.dispose()
-        active = install(driver)
-        return true
+        const installed = install(driver.success)
+        if (Result.isFailure(installed)) return Result.fail(installed.failure)
+        active = installed.success
+        return Result.succeed(true)
       },
       catch: cause => new BrowserResourceError({ resource: "sky", cause }),
-    }),
+    }).pipe(Effect.flatMap(result => Effect.fromResult(result).pipe(
+      Effect.mapError(cause => new BrowserResourceError({ resource: "sky", cause })),
+    ))),
   }
 }
 
 export class SkySession extends Context.Service<SkySession, ReturnType<typeof makeSky>>()("astraguessr/SkySession") {
-  static layer(prepare: (signal: AbortSignal, surveys: SurveyReader["Service"]) => Promise<SkyDriver> = prepareSky, nextFrame = frame) {
+  static layer(prepare?: (signal: AbortSignal, surveys: SurveyReader["Service"]) => Promise<SkyDriver>, nextFrame: NextFrame = frame) {
     return Layer.effect(SkySession, Effect.gen(function*() {
       const surveys = yield* SurveyReader
+      async function load(signal: AbortSignal): Promise<PreparedSky> {
+        if (prepare) return Result.succeed(await prepare(signal, surveys))
+        return prepareSky(signal, surveys)
+      }
       return yield* Effect.acquireRelease(
-        Effect.sync(() => makeSky(signal => prepare(signal, surveys), nextFrame)), sky => Effect.sync(sky.dispose),
+        Effect.sync(() => makeSky(load, nextFrame)), sky => Effect.sync(sky.dispose),
       )
     }))
   }
@@ -132,47 +148,55 @@ function makeClue() {
     fit: (fill?: boolean) => mounted?.fit(fill),
     magnify: (amount: number) => mounted?.magnify(amount),
     stop: () => mounted?.stop(),
-    show: (request: number, round: () => FlightRound) => Effect.tryPromise({
+    show: (request: number, round: () => Result.Result<FlightRound, unknown>, retry: number) => Effect.tryPromise({
       try: async caller => {
-        if (request < latest || session.signal.aborted) return false
+        if (request < latest || session.signal.aborted) return Result.succeed(false)
         latest = request
         current.abort()
         current = new AbortController()
         const signal = AbortSignal.any([caller, current.signal, session.signal])
         try {
-          await frame(signal)
+          if (!(await frame(signal))) return Result.succeed(false)
           const port = document.getElementById("optics"), surface = document.getElementById("observation-image")
           const backdrop = document.getElementById("observation-backdrop")
-          if (!port) throw new Error("Missing observation mount.")
-          const entry = round()
+          const fail = (cause: unknown) => {
+            dispose()
+            return Result.fail(cause)
+          }
+          if (!port) return fail(new Error("Missing observation mount."))
+          const selected = round()
+          if (Result.isFailure(selected)) return fail(selected.failure)
+          const entry = selected.success
           if (entry.kind === "mosaic" && surface instanceof HTMLCanvasElement) {
             dispose()
-            const image = await loadMosaicImage(entry.board, signal)
-            signal.throwIfAborted()
-            if (!surface.isConnected) return false
-            if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, image, entry.crop.bounds)
-            const clue = mountMosaicClue(surface, entry.board, entry.crop, image)
-            disposeClue = clue.destroy
-            mounted = mountOptics(port, clue)
+            const image = await loadMosaicImage(entry.board, signal, retry)
+            if (signal.aborted || !surface.isConnected) return Result.succeed(false)
+            if (Result.isFailure(image)) return fail(image.failure)
+            if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, image.success, entry.crop.bounds)
+            const clue = mountMosaicClue(surface, entry.board, entry.crop, image.success)
+            if (Result.isFailure(clue)) return fail(clue.failure)
+            disposeClue = clue.success.destroy
+            mounted = mountOptics(port, clue.success)
           } else if (entry.kind === "catalog" && surface instanceof HTMLImageElement) {
             if (active !== surface) dispose()
             await surface.decode()
-            signal.throwIfAborted()
-            if (!surface.isConnected) return false
+            if (signal.aborted || !surface.isConnected) return Result.succeed(false)
             if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, surface)
             if (active !== surface) mounted = mountOptics(port, imageOpticalSource(surface))
             else mounted?.fit()
-          } else throw new Error("Observation clue and mount do not match.")
+          } else return fail(new Error("Observation clue and mount do not match."))
           active = surface
-          return true
+          return Result.succeed(true)
         } catch (cause) {
-          if (signal.aborted) return false
+          if (signal.aborted) return Result.succeed(false)
           dispose()
-          throw cause
+          return Result.fail(cause)
         }
       },
       catch: cause => new BrowserResourceError({ resource: "clue", cause }),
-    }),
+    }).pipe(Effect.flatMap(result => Effect.fromResult(result).pipe(
+      Effect.mapError(cause => new BrowserResourceError({ resource: "clue", cause })),
+    ))),
   }
 }
 

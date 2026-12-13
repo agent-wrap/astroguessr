@@ -1,3 +1,4 @@
+import { expectFailure, expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
@@ -9,7 +10,7 @@ import { decodeMosaicBoards, sampleMosaicRound, type MosaicRound } from "../src/
 import { difficulties, distanceGuide, searchCap } from "../src/sky-difficulty.js"
 
 const readJson = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"))
-const boards = decodeMosaicBoards(await readJson("../public/mosaics/boards.json"))
+const boards = expectSuccess(decodeMosaicBoards(await readJson("../public/mosaics/boards.json")))
 const fixtures = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({
   id: Schema.String,
   raster: Coordinate,
@@ -36,7 +37,7 @@ await test("crop centers, clockwise edges, FoV and raster up agree with WCSLIB o
         crop: { x, y, width, height }, bounds: { x: x / w, y: y / h, width: width / w, height: height / h },
         center: [(x + width / 2) / w, (y + height / 2) / h],
       }
-      const result = mosaicSkyObservation(board, round)
+      const result = expectSuccess(mosaicSkyObservation(board, round))
       assert.ok(separation(result.center, center) * 3600 < 0.00001)
       assert.equal(result.footprint.length, 4)
       for (const [i, point] of footprint.entries()) {
@@ -55,9 +56,9 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
   for (const board of boards) {
     const seed = "shared-flight"
     const index = 7 * board.crops.length + 2
-    const round = sampleMosaicRound(board, seed, index)
-    const result = mosaicSkyObservation(board, round)
-    assert.deepEqual(result, mosaicSkyObservation(board, sampleMosaicRound(board, seed, index)))
+    const round = expectSuccess(sampleMosaicRound(board, seed, index))
+    const result = expectSuccess(mosaicSkyObservation(board, round))
+    assert.deepEqual(result, expectSuccess(mosaicSkyObservation(board, expectSuccess(sampleMosaicRound(board, seed, index)))))
     assert.equal(result.id, round.id)
     assert.equal(result.telescope, "Roman")
     assert.equal(result.credit, board.credit)
@@ -78,8 +79,8 @@ await test("Node can replay a late-cycle crop and score it in the existing spher
         assert.ok(result.footprint.every(point => separation(point, cap.center) < cap.radius))
       }
     }
-    assert.throws(() => mosaicSkyObservation({ ...board, id: "unknown" }, round), /No verified astrometry/)
-    assert.throws(() => mosaicSkyObservation(board, { ...round, crop: { ...round.crop, x: board.width } }), /does not match/)
+    expectFailure(mosaicSkyObservation({ ...board, id: "unknown" }, round), /No verified astrometry/)
+    expectFailure(mosaicSkyObservation(board, { ...round, crop: { ...round.crop, x: board.width } }), /does not match/)
   }
 })
 
@@ -90,8 +91,8 @@ await test("Easy guides the center and range of every generated Roman crop witho
     for (const seed of ["roman-guide", "roman-replay", "roman-long-flight"]) {
       const challenge: { difficulty: "Guided"; seed: string } = { difficulty: "Guided", seed }
       for (let index = 0; index < board.crops.length; index++) {
-        const round = sampleMosaicRound(board, seed, index)
-        const target = mosaicSkyObservation(board, round)
+        const round = expectSuccess(sampleMosaicRound(board, seed, index))
+        const target = expectSuccess(mosaicSkyObservation(board, round))
         const easy = searchCap(challenge, target.id, target.center, target.footprint)
         const medium = searchCap({ difficulty: "Easy", seed }, target.id, target.center, target.footprint)
         assert.ok(easy && medium)

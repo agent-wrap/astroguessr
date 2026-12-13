@@ -112,8 +112,8 @@ interface JournalService {
 export class ObservationJournal extends Context.Service<ObservationJournal, JournalService>()("AstraGuessr/ObservationJournal") {}
 
 interface JournalBackend {
-  readonly insert: (entry: JournalEntry) => Promise<JournalRecordResult["status"]>
-  readonly read: () => Promise<readonly unknown[]>
+  readonly insert: (entry: JournalEntry) => Effect.Effect<JournalRecordResult["status"], unknown>
+  readonly read: () => Effect.Effect<readonly unknown[], unknown>
 }
 
 const decodeReveal = Schema.decodeUnknownEffect(JournalReveal)
@@ -143,40 +143,37 @@ function makeJournal(backend?: JournalBackend): JournalService {
         totalScore: value.score.direction + value.score.distance,
       }
       if (!backend) return Effect.sync(() => saveInMemory(entry))
-      return Effect.promise(async (): Promise<JournalRecordResult> => {
+      return Effect.suspend(() => {
         const stored = volatile.get(entry.attemptId) ?? entry
-        try {
-          const status = await backend.insert(stored)
-          volatile.delete(stored.attemptId)
-          return { status, storage: "indexeddb" }
-        } catch {
-          return saveInMemory(stored)
-        }
+        return backend.insert(stored).pipe(Effect.match({
+          onSuccess(status): JournalRecordResult {
+            volatile.delete(stored.attemptId)
+            return { status, storage: "indexeddb" }
+          },
+          onFailure: () => saveInMemory(stored),
+        }))
       })
     })),
     list(sort = "newest") {
       if (!backend) return Effect.sync(() => memoryListing(sort))
-      return Effect.promise(async (): Promise<JournalListing> => {
-        let rows: readonly unknown[]
-        try {
-          rows = await backend.read()
-        } catch {
-          return memoryListing(sort)
-        }
-        const entries = new Map<string, JournalEntry>()
-        let skipped = 0, sessionOnly = 0
-        for (const row of rows) {
-          const decoded = decodeEntry(row)
-          if (Option.isSome(decoded)) entries.set(decoded.value.attemptId, decoded.value)
-          else skipped++
-        }
-        for (const [id, entry] of volatile) {
-          if (entries.has(id)) continue
-          entries.set(id, entry)
-          sessionOnly++
-        }
-        return { entries: ordered(entries.values(), sort), storage: "indexeddb", skipped, sessionOnly }
-      })
+      return backend.read().pipe(Effect.match({
+        onSuccess(rows): JournalListing {
+          const entries = new Map<string, JournalEntry>()
+          let skipped = 0, sessionOnly = 0
+          for (const row of rows) {
+            const decoded = decodeEntry(row)
+            if (Option.isSome(decoded)) entries.set(decoded.value.attemptId, decoded.value)
+            else skipped++
+          }
+          for (const [id, entry] of volatile) {
+            if (entries.has(id)) continue
+            entries.set(id, entry)
+            sessionOnly++
+          }
+          return { entries: ordered(entries.values(), sort), storage: "indexeddb", skipped, sessionOnly }
+        },
+        onFailure: () => memoryListing(sort),
+      }))
     },
   }
 }
@@ -232,15 +229,22 @@ export function makeObservationJournalLayer(
   getFactory: () => IDBFactory | undefined,
   name = "astraguessr-astradex",
 ): Layer.Layer<ObservationJournal> {
-  async function withDatabase<A>(use: (db: IDBDatabase) => Promise<A>): Promise<A> {
-    const factory = getFactory()
-    if (!factory) throw new Error("IndexedDB is unavailable.")
-    const db = await openDatabase(factory, name)
-    try {
-      return await use(db)
-    } finally {
-      db.close()
-    }
+  function withDatabase<A>(use: (db: IDBDatabase) => Promise<A>): Effect.Effect<A, unknown> {
+    return Effect.gen(function*() {
+      const factory = yield* Effect.try({ try: getFactory, catch: cause => cause })
+      if (!factory) return yield* Effect.fail(new Error("IndexedDB is unavailable."))
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const db = await openDatabase(factory, name)
+          try {
+            return await use(db)
+          } finally {
+            db.close()
+          }
+        },
+        catch: cause => cause,
+      })
+    })
   }
   return Layer.sync(ObservationJournal, () => makeJournal({
     insert: entry => withDatabase(db => insert(db, entry)),

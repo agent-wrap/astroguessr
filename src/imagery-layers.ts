@@ -1,5 +1,6 @@
 import type A from "aladin-lite"
 import type { Aladin, HiPSLayer, HiPSMetadata } from "aladin-lite"
+import { Result } from "effect"
 import type { Point } from "./catalog.js"
 import { dssMetadata, surveyReader, type SurveyReader } from "./survey.js"
 import { loadXmmCoverage, xmmOutside } from "./xmm-coverage.js"
@@ -48,7 +49,7 @@ export function layerOpacity(value: number) {
   return Math.max(0, Math.min(1, value))
 }
 
-export function parseHiPSProperties(text: string, name: string, fraction: number): HiPSMetadata {
+export function parseHiPSProperties(text: string, name: string, fraction: number): Result.Result<HiPSMetadata, Error> {
   const properties = new Map<string, string>()
   for (const line of text.split(/\r?\n/)) {
     const match = /^([^#=\s]+)\s*=\s*(.+?)\s*$/.exec(line)
@@ -66,9 +67,9 @@ export function parseHiPSProperties(text: string, name: string, fraction: number
   else if (formats.includes("webp")) imgFormat = "webp"
   if (!creatorDid?.startsWith("ivo://") || !imgFormat || (cooFrame !== "equatorial" && cooFrame !== "galactic") ||
       !Number.isInteger(maxOrder) || maxOrder < 1 || maxOrder > 29 || ![64, 128, 256, 512, 1024].includes(tileSize)) {
-    throw new Error(`Unsupported HiPS properties for ${name}.`)
+    return Result.fail(new Error(`Unsupported HiPS properties for ${name}.`))
   }
-  return { name, creatorDid, maxOrder, tileSize, skyFraction: fraction, cooFrame, imgFormat }
+  return Result.succeed({ name, creatorDid, maxOrder, tileSize, skyFraction: fraction, cooFrame, imgFormat })
 }
 
 type ImageryViewer = Pick<Aladin, "removeImageLayer" | "setOverlayImageLayer" | "getStackLayers" | "view">
@@ -149,57 +150,50 @@ export function imageryLayers(
     if (!frame && !disposed) frame = frames.request(reconcile)
   }
 
+  async function loadSource(survey: Survey, signal: AbortSignal, cache: RequestCache): Promise<Result.Result<NonNullable<LayerEntry["source"]>, unknown>> {
+    try {
+      if (survey.id === "dss2") return Result.succeed({ url: await surveys.prepareDss(), metadata: dssMetadata })
+      const { url } = survey
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+      if (survey.id === "chandra") {
+        // A covered tile tests real browser image access without fetching
+        // the mirror's large properties file or mistaking sparse 404s for failure.
+        const response = await surveys.fetch(`${url}/Norder11/Dir0/Npix221.png`, { signal: deadline, cache })
+        if (!response.ok) return Result.fail(new Error("Chandra’s covered reference tile is unavailable."))
+        const image = await createImageBitmap(await response.blob())
+        const correctSize = image.width === 512 && image.height === 512
+        image.close()
+        if (!correctSize) return Result.fail(new Error("Malformed Chandra reference tile."))
+        return Result.succeed({
+          url,
+          metadata: {
+            name: survey.label, creatorDid: "ivo://cxc.harvard.edu/P/cda/hips/allsky/rgb", maxOrder: 11,
+            tileSize: 512, skyFraction: survey.fraction, cooFrame: "equatorial", imgFormat: "png",
+          },
+        })
+      }
+      const response = await surveys.fetch(`${url}/properties`, { signal: deadline, cache })
+      if (!response.ok) return Result.fail(new Error(`Survey properties: ${response.status}`))
+      return Result.map(parseHiPSProperties(await response.text(), survey.label, survey.fraction), metadata => ({ url, metadata }))
+    } catch (cause) {
+      return Result.fail(cause)
+    }
+  }
+
   function startProbe(survey: Survey, entry: LayerEntry) {
     const probe = new AbortController()
     entry.probe = probe
     probes++
-    async function load() {
-      if (survey.id === "dss2") {
-        try {
-          const url = await surveys.prepareDss()
-          if (!probe.signal.aborted) entry.source = { url, metadata: dssMetadata }
-        } catch {
-          if (!probe.signal.aborted) entry.state = "unavailable"
-        }
+    const cache: RequestCache = entry.fresh && "reload" || "default"
+    loadSource(survey, probe.signal, cache).then(outcome => {
+      if (probe.signal.aborted) return
+      if (Result.isFailure(outcome)) {
+        entry.state = "unavailable"
         return
       }
-      const { url } = survey
-      try {
-        if (!probe.signal.aborted) {
-          const signal = AbortSignal.any([probe.signal, AbortSignal.timeout(5000)])
-          const cache: RequestCache = entry.fresh && "reload" || "default"
-          if (survey.id === "chandra") {
-            // A covered tile tests real browser image access without fetching
-            // the mirror's large properties file or mistaking sparse 404s for failure.
-            const response = await surveys.fetch(`${url}/Norder11/Dir0/Npix221.png`, { signal, cache })
-            if (!response.ok) throw new Error("Chandra’s covered reference tile is unavailable.")
-            const image = await createImageBitmap(await response.blob())
-            const correctSize = image.width === 512 && image.height === 512
-            image.close()
-            if (!correctSize) throw new Error("Malformed Chandra reference tile.")
-            if (!probe.signal.aborted) entry.source = {
-              url,
-              metadata: {
-                name: survey.label, creatorDid: "ivo://cxc.harvard.edu/P/cda/hips/allsky/rgb", maxOrder: 11,
-                tileSize: 512, skyFraction: survey.fraction, cooFrame: "equatorial", imgFormat: "png",
-              },
-            }
-            return
-          }
-          const response = await surveys.fetch(`${url}/properties`, { signal, cache })
-          if (!response.ok) throw new Error(`Survey properties: ${response.status}`)
-          const metadata = parseHiPSProperties(await response.text(), survey.label, survey.fraction)
-          if (!probe.signal.aborted) {
-            entry.source = { url, metadata }
-            if (survey.id === "xmm") probeXmmCoverage(url)
-          }
-          return
-        }
-      } catch {
-        if (!probe.signal.aborted) entry.state = "unavailable"
-      }
-    }
-    load().finally(() => {
+      entry.source = outcome.success
+      if (survey.id === "xmm") probeXmmCoverage(outcome.success.url)
+    }).finally(() => {
       delete entry.probe
       probes--
       schedule()
@@ -291,10 +285,10 @@ export function imageryLayers(
   schedule()
 
   return {
-    checkCoverage(center: Point, radius: number | undefined) {
+    checkCoverage(center: Point | undefined, radius: number | undefined) {
       if (disposed || !entries.has("xmm")) return
       viewport = undefined
-      if (radius !== undefined) viewport = { center, radius }
+      if (center && radius !== undefined) viewport = { center, radius }
       applyCoverage()
     },
     needsCoverage() {

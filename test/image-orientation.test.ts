@@ -1,3 +1,4 @@
+import { expectFailure, expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
@@ -6,8 +7,8 @@ import { decodeCatalog, Round } from "../src/catalog.js"
 import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
-const canonical = decodeCatalog(read("../public/rounds.json"))
-const all = mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), canonical)
+const canonical = expectSuccess(decodeCatalog(read("../public/rounds.json")))
+const all = expectSuccess(mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), canonical))
 
 await test("only the pointing-only coronagraph lacks a verified static orientation", () => {
   assert.equal(all.length, 19)
@@ -19,9 +20,9 @@ await test("only the pointing-only coronagraph lacks a verified static orientati
 await test("the round decoder accepts zero and rejects invalid position angles", () => {
   const [round] = canonical
   assert.ok(round)
-  const decode = Schema.decodeUnknownSync(Round)
-  assert.equal(decode({ ...round, imageUpPositionAngleDeg: 0 }).imageUpPositionAngleDeg, 0)
+  const decode = Schema.decodeUnknownResult(Round)
+  assert.equal(expectSuccess(decode({ ...round, imageUpPositionAngleDeg: 0 })).imageUpPositionAngleDeg, 0)
   for (const angle of [-1, 360, NaN, Infinity, -Infinity, "90", null]) {
-    assert.throws(() => decode({ ...round, imageUpPositionAngleDeg: angle }))
+    expectFailure(decode({ ...round, imageUpPositionAngleDeg: angle }))
   }
 })

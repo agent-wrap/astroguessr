@@ -1,3 +1,4 @@
+import { expectFailure, expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
@@ -5,20 +6,20 @@ import { decodeMosaicBoards, mosaicSearchArea, mosaicTiles, type MosaicRound, sa
 
 const url = new URL("../public/mosaics/boards.json", import.meta.url)
 const text = await readFile(url, "utf8")
-const boards = decodeMosaicBoards(JSON.parse(text))
+const boards = expectSuccess(decodeMosaicBoards(JSON.parse(text)))
 
 await test("version, unique board IDs and the packaged crop geometry are checked", () => {
-  assert.throws(() => decodeMosaicBoards({ version: 1, boards }))
+  expectFailure(decodeMosaicBoards({ version: 1, boards }))
   const [first, ...rest] = boards
   assert.ok(first)
-  assert.throws(() => decodeMosaicBoards({ version: 2, boards: [first, first] }))
-  assert.throws(() => decodeMosaicBoards({
+  expectFailure(decodeMosaicBoards({ version: 2, boards: [first, first] }))
+  expectFailure(decodeMosaicBoards({
     version: 2, boards: [{ ...first, imagePath: "../escape.webp" }, ...rest],
   }))
-  assert.throws(() => decodeMosaicBoards({
+  expectFailure(decodeMosaicBoards({
     version: 2, boards: [{ ...first, crops: [[first.width, 0, 400, 300], ...first.crops.slice(1)] }, ...rest],
   }))
-  assert.throws(() => decodeMosaicBoards({
+  expectFailure(decodeMosaicBoards({
     version: 2, boards: [{ ...first, crops: first.crops.concat(first.crops.slice(0, 1)) }, ...rest],
   }))
 })
@@ -41,7 +42,7 @@ await test("viewports select only intersecting tiles, with consistent detail coo
     assert.deepEqual(mosaicTiles(board, whole, board.overview.width), [])
     assert.deepEqual(mosaicTiles(board, whole, board.width * 2), [])
     assert.deepEqual(mosaicTiles(board, { ...whole, x: 2 }, board.width * 2), [])
-    const round = sampleMosaicRound(board, "tiles", 6)
+    const round = expectSuccess(sampleMosaicRound(board, "tiles", 6))
     const medium = mosaicTiles(board, round.bounds, board.overview.width + 1)
     const detail = mosaicTiles(board, round.bounds, board.width * 2)
     assert.ok(medium.length > 0 && medium.length < detail.length && detail.length <= 24)
@@ -75,7 +76,7 @@ await test("seeded assistance nests all three search areas without revealing the
   for (const board of boards) {
     let shifted = 0
     for (let i = 0; i < board.crops.length; i++) {
-      const round = sampleMosaicRound(board, "search-geometry", i)
+      const round = expectSuccess(sampleMosaicRound(board, "search-geometry", i))
       const easy = mosaicSearchArea(round, "Easy", "one")
       const medium = mosaicSearchArea(round, "Medium", "one")
       const hard = mosaicSearchArea(round, "Hard", "one")
@@ -103,7 +104,7 @@ await test("seeded assistance nests all three search areas without revealing the
 await test("seeds span the photographed field and sample without replacement through each cycle", () => {
   for (const board of boards) {
     const n = board.crops.length
-    const sample = (seed: string, i: number) => sampleMosaicRound(board, seed, i)
+    const sample = (seed: string, i: number) => expectSuccess(sampleMosaicRound(board, seed, i))
     for (const seed of ["roman", "other-seed", "✨", ""]) {
       const rounds = Array.from({ length: n * 3 }, (_, i) => sample(seed, i))
       assert.deepEqual(sample(seed, n + 3), rounds[n + 3])
@@ -119,18 +120,18 @@ await test("seeds span the photographed field and sample without replacement thr
       }
     }
     assert.ok(new Set(Array.from({ length: 32 }, (_, i) => sample(`run-${i}`, 0).id)).size >= 20)
-    assert.throws(() => sample("seed", -1), RangeError)
-    assert.throws(() => sample("seed", 1.5), RangeError)
+    expectFailure(sampleMosaicRound(board, "seed", -1), RangeError)
+    expectFailure(sampleMosaicRound(board, "seed", 1.5), RangeError)
   }
 })
 
 await test("exact image-pixel bounds map to the hit area, with isotropic pixel misses", () => {
   for (const board of boards) {
-    const round = sampleMosaicRound(board, "geometry-check", 7)
+    const round = expectSuccess(sampleMosaicRound(board, "geometry-check", 7))
     const { x, y, width, height } = round.crop
     const cx = x + width / 2
     const cy = y + height / 2
-    const score = (px: number, py: number) => scoreMosaic(round, [px / board.width, py / board.height])
+    const score = (px: number, py: number) => expectSuccess(scoreMosaic(round, [px / board.width, py / board.height]))
     assert.deepEqual(round.center, [cx / board.width, cy / board.height])
     assert.deepEqual(Object.values(round.bounds), [x / board.width, y / board.height, width / board.width, height / board.height])
     assert.deepEqual(score(cx, cy), { inside: true, points: 5000, missInCrops: 0, missPixels: 0 })
@@ -147,8 +148,8 @@ await test("exact image-pixel bounds map to the hit area, with isotropic pixel m
     assert.ok(Math.abs(near.missPixels - (width / 2 + 1)) < 1e-8)
     assert.ok(Math.abs(score(cx, y).missPixels - height / 2) < 1e-8)
     assert.ok(Math.abs(near.missInCrops - (width / 2 + 1) / Math.sqrt(width * height)) < 1e-8)
-    assert.throws(() => scoreMosaic(round, [NaN, 0]), RangeError)
-    assert.throws(() => scoreMosaic(round, [1, -0.01]), RangeError)
+    expectFailure(scoreMosaic(round, [NaN, 0]), RangeError)
+    expectFailure(scoreMosaic(round, [1, -0.01]), RangeError)
   }
 })
 
@@ -158,7 +159,7 @@ await test("the same safe windows produce distinct inset clues across later cycl
     const sampleCycle = (seed: string, cycle: number) => {
       const shifted = new Map<number, MosaicRound>()
       for (let offset = 0; offset < count; offset++) {
-        const round = sampleMosaicRound(board, seed, cycle * count + offset)
+        const round = expectSuccess(sampleMosaicRound(board, seed, cycle * count + offset))
         const { x, y, width, height } = round.crop
         const windows = board.crops.flatMap(([wx, wy, ww, wh], index) => {
           if (x >= wx && y >= wy && x + width <= wx + ww && y + height <= wy + wh) return [{ index, ww }]
@@ -175,8 +176,8 @@ await test("the same safe windows produce distinct inset clues across later cycl
         assert.deepEqual(round.bounds, {
           x: x / board.width, y: y / board.height, width: width / board.width, height: height / board.height,
         })
-        assert.equal(scoreMosaic(round, round.center).points, 5000)
-        assert.equal(scoreMosaic(round, [(x - 1) / board.width, round.center[1]]).inside, false)
+        assert.equal(expectSuccess(scoreMosaic(round, round.center)).points, 5000)
+        assert.equal(expectSuccess(scoreMosaic(round, [(x - 1) / board.width, round.center[1]])).inside, false)
       }
       return shifted
     }

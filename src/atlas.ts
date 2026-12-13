@@ -89,6 +89,7 @@ export function startAtlas(
   let identifyTimer = 0
   const touches = new Set<number>()
   let settling = 0
+  let incompletePointing = false
   const surface = host.querySelector("canvas.aladin-imageCanvas")
   function renderSize(): Point {
     if (surface instanceof HTMLCanvasElement) return [surface.width, surface.height]
@@ -113,7 +114,9 @@ export function startAtlas(
 
   function projection(): SkyProjection {
     const [width, height] = viewer.getSize()
-    return { width, height, horizontalFov: viewer.getFov()[0], center: center(), projectionId, project: overlay.project }
+    const pointing = center()
+    return { width, height, horizontalFov: viewer.getFov()[0], ...(pointing && { center: pointing }),
+      projectionId, project: overlay.project }
   }
 
   function publishDetail(next: SkyDetailStatus) {
@@ -177,9 +180,14 @@ export function startAtlas(
     if (host.hasPointerCapture(id)) host.releasePointerCapture(id)
   }
 
-  function center(): Point {
+  function center(): Point | undefined {
     const [ra, dec] = viewer.getRaDec()
-    if (ra === undefined || dec === undefined) throw new Error("Aladin returned an incomplete pointing.")
+    if (ra === undefined || dec === undefined || !Number.isFinite(ra) || !Number.isFinite(dec)) {
+      if (!incompletePointing) console.warn("Aladin returned an incomplete pointing.")
+      incompletePointing = true
+      return
+    }
+    incompletePointing = false
     return [ra, dec]
   }
 
@@ -200,12 +208,18 @@ export function startAtlas(
     scheduleFrame()
   }
 
+  function readCenter() {
+    const point = center()
+    if (point) readCursor(...point)
+  }
+
   function drawField() {
     if (!round || revealed || !fieldActive) return
     const [width, height] = round.fovDeg
     const w = width / 2, h = height / 2
     const c = center()
     boxLayer.removeAll()
+    if (!c) return
     boxLayer.add(A.polygon([offset(c, -w, -h), offset(c, w, -h), offset(c, w, h), offset(c, -w, h)]))
   }
 
@@ -235,7 +249,7 @@ export function startAtlas(
       }
       if (settling) {
         const point = center()
-        if (point[0] !== lastCursor[0] || point[1] !== lastCursor[1]) {
+        if (point && (point[0] !== lastCursor[0] || point[1] !== lastCursor[1])) {
           settling = 3
           lastCursor = point
           cameraChanged()
@@ -266,7 +280,8 @@ export function startAtlas(
         projectionDirty = false
         if (imagery.needsCoverage()) {
           const pointing = center()
-          imagery.checkCoverage(pointing, coverageRadius(projectionId, pointing, viewer.getSize(), worldFromPixel))
+          if (pointing) imagery.checkCoverage(pointing, coverageRadius(projectionId, pointing, viewer.getSize(), worldFromPixel))
+          else imagery.checkCoverage(undefined, undefined)
         }
         updateDetail()
         simbad.cameraChanged()
@@ -337,7 +352,7 @@ export function startAtlas(
     projectionId = id
     viewer.setProjection(id)
     const after = center()
-    if (Math.abs(after[0] - pointing[0]) > 1e-8 || Math.abs(after[1] - pointing[1]) > 1e-8) viewer.gotoRaDec(...pointing)
+    if (pointing && (!after || Math.abs(after[0] - pointing[0]) > 1e-8 || Math.abs(after[1] - pointing[1]) > 1e-8)) viewer.gotoRaDec(...pointing)
     if (Math.abs(signedRoll(viewer.getRotation() - rotation)) > 1e-8) viewer.setRotation(rotation)
     setFov(width)
     scheduleField()
@@ -382,7 +397,8 @@ export function startAtlas(
   }
 
   function pinCenter() {
-    if (!revealed) onPin(center())
+    const point = center()
+    if (!revealed && point) onPin(point)
   }
 
   function frameTarget(round: Observation, rotation?: number) {
@@ -522,7 +538,7 @@ export function startAtlas(
   host.addEventListener("pointerleave", event => {
     if (event.pointerType !== "touch") cancelIdentification()
     mouse = undefined
-    readCursor(...center())
+    readCenter()
   }, { signal })
   viewer.on("positionChanged", ({ dragging }) => {
     // Aladin only reports its inertial motion through the throttled callback.
@@ -541,12 +557,12 @@ export function startAtlas(
       size = next
       mouse = undefined
       restoreFov = true
-      readCursor(...center())
+      readCenter()
     } else if (!restoreFov) horizontalFov = fov
     cameraChanged()
   }, { signal })
   host.addEventListener("AL:position.changed", () => {
-    readCursor(...center())
+    readCenter()
     cameraChanged()
   }, { signal })
   function releaseKey(event: KeyboardEvent) {

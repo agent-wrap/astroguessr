@@ -1,3 +1,4 @@
+import { Result } from "effect"
 import { separation } from "./astro.js"
 import type { Observation } from "./catalog.js"
 import type { FlightRound } from "./flight.js"
@@ -60,15 +61,11 @@ export function reconstructSavedAttempt(
       if (!board) return unavailable("mosaic-missing")
       const crop = restoreCrop(clue, board)
       if (!crop) return unavailable("clue-changed")
-      let original: Observation
-      try {
-        original = mosaicSkyObservation(board, crop)
-      } catch {
-        return unavailable("astrometry-unavailable")
-      }
+      const original = mosaicSkyObservation(board, crop)
+      if (Result.isFailure(original)) return unavailable("astrometry-unavailable")
       return ready({
         kind: "mosaic", source: "Roman", board, crop,
-        observation: { ...original, ...entry.observation },
+        observation: { ...original.success, ...entry.observation },
       })
     }
   }

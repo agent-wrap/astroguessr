@@ -1,3 +1,4 @@
+import { Result } from "effect"
 import { offset, separation } from "./astro.js"
 import type { Observation, Point } from "./catalog.js"
 import type { MosaicBoard, MosaicRound } from "./mosaic.js"
@@ -65,17 +66,17 @@ function skyAt(release: Release, x: number, y: number): Point {
 export function mosaicSkyObservation(
   board: MosaicBoard & { readonly overview?: { readonly width: number } },
   round: MosaicRound,
-): Observation {
+): Result.Result<Observation, Error> {
   const release = releases.get(board.id)
   if (!release || board.source !== `https://science.nasa.gov/asset/roman/${board.id}/`) {
-    throw new Error("No verified astrometry is available for this mosaic.")
+    return Result.fail(new Error("No verified astrometry is available for this mosaic."))
   }
   const { x, y, width, height } = round.crop
   const [roundWidth, roundHeight] = round.imageSize
   if (round.boardId !== board.id || roundWidth !== board.width || roundHeight !== board.height ||
     ![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0 ||
     x + width > board.width || y + height > board.height) {
-    throw new Error("The mosaic crop does not match its source raster.")
+    return Result.fail(new Error("The mosaic crop does not match its source raster."))
   }
   const left = x / board.width, right = (x + width) / board.width
   const top = y / board.height, bottom = (y + height) / board.height
@@ -90,12 +91,12 @@ export function mosaicSkyObservation(
   const fovDeg: Point = [separation(skyAt(release, left, midY), skyAt(release, right, midY)),
     separation(skyAt(release, midX, top), skyAt(release, midX, bottom))]
   const overviewWidth = board.overview?.width ?? board.width
-  return {
+  return Result.succeed({
     ...release.context,
     ...imageAxes,
     id: round.id, name: `${board.title} · Roman crop`, image: board.imagePath,
     imageWidth: overviewWidth, compactWidth: overviewWidth, telescope: "Roman", instrument: "Wide Field Instrument",
     center, footprint, fovDeg, source: board.source, credit: board.credit, license: board.license,
     astrometry: "Official release AVM, ICRS TAN; independently cross-checked against Gaia DR3 star positions.",
-  }
+  })
 }

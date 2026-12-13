@@ -1,3 +1,4 @@
+import { expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { readFileSync } from "node:fs"
@@ -46,7 +47,7 @@ await test("caps vary across flight seeds, rounds and difficulties; poles and wr
 })
 
 await test("catalog footprints and their edges fit exposure-scaled caps with spherical margin", () => {
-  const rounds = decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8")))
+  const rounds = expectSuccess(decodeCatalog(JSON.parse(readFileSync(new URL("../public/rounds.json", import.meta.url), "utf8"))))
   assert.equal(rounds.length, 15)
   const sizes: { field: number; easy: number; medium: number; hard: number }[] = []
   for (const round of rounds) {
@@ -85,7 +86,7 @@ await test("catalog footprints and their edges fit exposure-scaled caps with sph
 
 await test("Easy narrows both guides without centering on any catalog exposure", () => {
   const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
-  const rounds = mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), decodeCatalog(read("../public/rounds.json")))
+  const rounds = expectSuccess(mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), expectSuccess(decodeCatalog(read("../public/rounds.json")))))
   assert.equal(rounds.length, 19)
   assert.deepEqual(difficulties.map(id => difficultyLabels[id]), ["Easy", "Medium", "Hard", "Hardcore", "Singularity"])
   const sortedRadii: { field: number; radius: number }[] = []

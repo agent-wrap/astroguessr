@@ -1,3 +1,4 @@
+import { Result } from "effect"
 import { mosaicTiles, type MosaicBoard, type MosaicRound, type MosaicTile } from "./mosaic.js"
 import type { OpticalView } from "./optics.js"
 
@@ -7,7 +8,7 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value))
 
 export function mountMosaicClue(canvas: HTMLCanvasElement, board: MosaicBoard, round: MosaicRound, image: HTMLImageElement) {
   const context = canvas.getContext("2d")
-  if (!context) throw new Error("Canvas is unavailable")
+  if (!context) return Result.fail(new Error("Canvas is unavailable"))
   const ctx = context
   const b = round.bounds
   const decoded = new Map<string, ImageBitmap>()
@@ -25,7 +26,10 @@ export function mountMosaicClue(canvas: HTMLCanvasElement, board: MosaicBoard, r
   async function request(tile: MosaicTile, controller: AbortController) {
     try {
       const response = await fetch(tile.url, { signal: controller.signal })
-      if (!response.ok) throw new Error("Mosaic tile unavailable")
+      if (!response.ok) {
+        if (!controller.signal.aborted) failed.add(tile.id)
+        return
+      }
       const bitmap = await createImageBitmap(await response.blob())
       if (dead || controller.signal.aborted) bitmap.close()
       else if (bitmap.width !== tile.width || bitmap.height !== tile.height) {
@@ -87,7 +91,7 @@ export function mountMosaicClue(canvas: HTMLCanvasElement, board: MosaicBoard, r
     }
     ctx.restore()
   }
-  return {
+  return Result.succeed({
     width: () => round.crop.width,
     height: () => round.crop.height,
     draw(next: OpticalView) {
@@ -101,5 +105,5 @@ export function mountMosaicClue(canvas: HTMLCanvasElement, board: MosaicBoard, r
       for (const bitmap of decoded.values()) bitmap.close()
       decoded.clear()
     },
-  }
+  })
 }

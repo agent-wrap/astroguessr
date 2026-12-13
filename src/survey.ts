@@ -26,39 +26,52 @@ export function fieldFraming(field: readonly [number, number], width: number, he
   return Math.min(360, Math.max(context, nativeSurveyFov(width, sampling)))
 }
 
-export async function selectDssSurvey(probe: (root: string) => Promise<boolean>) {
+const findDssSurvey = Effect.fnUntraced(function* <E>(probe: (root: string) => Effect.Effect<boolean, E>) {
   for (const root of [irsa, cds]) {
-    if (await probe(root)) return root
+    if (yield* probe(root)) return root
   }
-  throw new Error("Neither DSS2 mirror is available.")
+  return yield* Effect.fail(new Error("Neither DSS2 mirror is available."))
+})
+
+export function selectDssSurvey(probe: (root: string) => Promise<boolean>) {
+  return Effect.runPromise(findDssSurvey(root => Effect.tryPromise({ try: () => probe(root), catch: cause => cause })))
 }
 
 export function surveyReader(transport: typeof fetch = fetch, lifetime?: AbortSignal) {
   let warmed: Promise<string> | undefined
+  const probe = Effect.fnUntraced(function* (root: string) {
+    if (lifetime?.aborted) {
+      const reason: unknown = lifetime.reason
+      return yield* Effect.fail(reason)
+    }
+    const timeout = AbortSignal.timeout(2200)
+    const available = yield* Effect.tryPromise({
+      try: async () => {
+        const response = await transport(`${root}/properties`, {
+          signal: lifetime && AbortSignal.any([lifetime, timeout]) || timeout,
+        })
+        if (!response.ok) return false
+        const properties = await response.text()
+        return /^creator_did\s*=\s*ivo:\/\/CDS\/P\/DSS2\/color\s*$/m.test(properties) &&
+          /^hips_order\s*=\s*9\s*$/m.test(properties) && /^hips_tile_width\s*=\s*512\s*$/m.test(properties)
+      },
+      catch: cause => cause,
+    }).pipe(Effect.orElseSucceed(() => false))
+    if (lifetime?.aborted) {
+      const reason: unknown = lifetime.reason
+      return yield* Effect.fail(reason)
+    }
+    return available
+  })
   return {
     fetch(input: RequestInfo | URL, init?: RequestInit) {
       return transport(input, init)
     },
     prepareDss() {
-      warmed ??= selectDssSurvey(async root => {
-        lifetime?.throwIfAborted()
-        const timeout = AbortSignal.timeout(2200)
-        try {
-          const response = await transport(`${root}/properties`, {
-            signal: lifetime && AbortSignal.any([lifetime, timeout]) || timeout,
-          })
-          if (!response.ok) return false
-          const properties = await response.text()
-          return /^creator_did\s*=\s*ivo:\/\/CDS\/P\/DSS2\/color\s*$/m.test(properties) &&
-            /^hips_order\s*=\s*9\s*$/m.test(properties) && /^hips_tile_width\s*=\s*512\s*$/m.test(properties)
-        } catch {
-          lifetime?.throwIfAborted()
-          return false
-        }
-      }).catch((error: unknown) => {
+      // Install the shared promise before a closed scope can fail the probe synchronously.
+      warmed ??= Promise.resolve().then(() => Effect.runPromise(findDssSurvey(probe).pipe(Effect.tapError(() => Effect.sync(() => {
         warmed = undefined
-        throw error
-      })
+      })))))
       return warmed
     },
   }

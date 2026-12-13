@@ -10,6 +10,7 @@ import {
   JournalReveal,
 } from "../src/observation-journal.js"
 import { difficulties } from "../src/sky-difficulty.js"
+import { expectSuccess } from "./result.js"
 
 function reveal(attemptId: string, overrides: Partial<JournalReveal> = {}): JournalReveal {
   return {
@@ -86,11 +87,11 @@ await test("bundled Roman thumbnail references retain the source overview and ph
   async function read(path: string): Promise<unknown> {
     return JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"))
   }
-  const boards = decodeMosaicBoards(await read("../public/mosaics/boards.json"))
-  const catalog = decodeCatalog(await read("../public/rounds.json"))
-  const round = createFlight(catalog, boards, "journal-test", ["Roman"]).round(0)
-  assert.equal(round.kind, "mosaic")
-  if (round.kind !== "mosaic") throw new Error("Expected a physical crop")
+  const boards = expectSuccess(decodeMosaicBoards(await read("../public/mosaics/boards.json")))
+  const catalog = expectSuccess(decodeCatalog(await read("../public/rounds.json")))
+  const flight = expectSuccess(createFlight(catalog, boards, "journal-test", ["Roman"]))
+  const round = expectSuccess(flight.round(0))
+  assert.ok(round.kind === "mosaic", "Expected a physical crop")
   const thumbnail = journalThumbnail(round)
   assert.deepEqual(thumbnail, {
     kind: "mosaic-crop", boardId: round.board.id, cropId: round.crop.id, src: round.board.imagePath,
@@ -134,9 +135,7 @@ await test("rejects invalid metadata, angles, scores and remote or out-of-bounds
 })
 
 await test("falls back to one session-only record if IndexedDB is unavailable", async () => {
-  const runtime = ManagedRuntime.make(makeObservationJournalLayer(() => {
-    throw new DOMException("Storage permission denied", "SecurityError")
-  }))
+  const runtime = ManagedRuntime.make(makeObservationJournalLayer(() => undefined))
   try {
     const result = await runtime.runPromise(program)
     assert.deepEqual(result.first, { status: "saved", storage: "memory" })

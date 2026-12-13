@@ -1,3 +1,4 @@
+import { expectFailure, expectSuccess } from "./result.js"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
@@ -8,9 +9,9 @@ import { createFlight } from "../src/flight.js"
 import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
-const canonical = decodeCatalog(read("../public/rounds.json"))
+const canonical = expectSuccess(decodeCatalog(read("../public/rounds.json")))
 const raw = read("../public/supplemental-rounds.json")
-const all = mergeSupplementalCatalog(raw, canonical)
+const all = expectSuccess(mergeSupplementalCatalog(raw, canonical))
 const supplemental = all.slice(canonical.length)
 const evidence = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Struct({
   url: Schema.String, point: Coordinate, gaiaMatches: Schema.Int, gaiaMedianArcsec: Schema.Number,
@@ -18,8 +19,8 @@ const evidence = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.St
 })))(read("../science/supplemental-proof.json"))
 
 await test("Euclid rounds link to the official public image pages rather than XML records", () => {
-  const flight = createFlight(all, [], "source-links", ["Euclid"])
-  const observations = [flight.round(0).observation, flight.round(1).observation]
+  const flight = expectSuccess(createFlight(all, [], "source-links", ["Euclid"]))
+  const observations = [expectSuccess(flight.round(0)).observation, expectSuccess(flight.round(1)).observation]
   assert.deepEqual(observations.map(round => [round.id, round.source]).sort(), [
     ["euclid-ic342", "https://www.esa.int/media/euclid-s-view-of-spiral-galaxy-ic-342-en-378047"],
     ["euclid-ngc6744", "https://www.esa.int/media/euclid-s-new-image-of-spiral-galaxy-ngc-6744-en-378167"],
@@ -30,12 +31,12 @@ await test("supplemental merge validates both catalogs and rejects duplicates an
   assert.deepEqual(all.slice(0, canonical.length), canonical)
   const [entry] = supplemental, [old] = canonical
   assert.ok(entry && old)
-  assert.throws(() => mergeSupplementalCatalog({}, canonical))
-  assert.throws(() => mergeSupplementalCatalog([entry, entry], canonical))
-  assert.throws(() => mergeSupplementalCatalog([{ ...entry, id: old.id }], canonical))
-  assert.throws(() => mergeSupplementalCatalog([{ ...entry, telescope: "Unknown" }], canonical))
-  assert.throws(() => mergeSupplementalCatalog([{ ...entry, center: [400, 0] }], canonical))
-  assert.throws(() => mergeSupplementalCatalog([{ ...entry, distanceLy: "123" }], canonical))
+  expectFailure(mergeSupplementalCatalog({}, canonical))
+  expectFailure(mergeSupplementalCatalog([entry, entry], canonical))
+  expectFailure(mergeSupplementalCatalog([{ ...entry, id: old.id }], canonical))
+  expectFailure(mergeSupplementalCatalog([{ ...entry, telescope: "Unknown" }], canonical))
+  expectFailure(mergeSupplementalCatalog([{ ...entry, center: [400, 0] }], canonical))
+  expectFailure(mergeSupplementalCatalog([{ ...entry, distanceLy: "123" }], canonical))
 })
 
 await test("verified science rows have real targets, Gaia alignment and responsive local WebP assets", () => {

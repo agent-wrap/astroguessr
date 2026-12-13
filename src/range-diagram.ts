@@ -1,4 +1,5 @@
 import type { Html } from "@effect/ui/html"
+import { Result } from "effect"
 import { sexagesimal } from "./astro.js"
 import type { Point } from "./catalog.js"
 import { formatSeparation, greatCircle } from "./sky-geometry.js"
@@ -51,7 +52,7 @@ function rayPoint(radians: number, radius: number): Point {
 
 export function calculateRangeDiagram(guess: Sighting, target: Sighting) {
   if (!Number.isFinite(guess.rangeLy) || !Number.isFinite(target.rangeLy) || guess.rangeLy <= 0 || target.rangeLy <= 0) {
-    throw new RangeError("The diagram needs positive, finite ranges")
+    return Result.fail(new RangeError("The diagram needs positive, finite ranges"))
   }
   const farLog = Math.log(Math.max(guess.rangeLy, target.rangeLy))
   const nearLog = Math.log(Math.min(guess.rangeLy, target.rangeLy))
@@ -65,12 +66,14 @@ export function calculateRangeDiagram(guess: Sighting, target: Sighting) {
   const half = angleDeg * Math.PI / 360
   const guessEnd = rayPoint(-half, radius(guess.rangeLy))
   const targetEnd = rayPoint(half, radius(target.rangeLy))
-  return { observer, guessEnd, targetEnd, angleDeg, half, exponent }
+  return Result.succeed({ observer, guessEnd, targetEnd, angleDeg, half, exponent })
 }
 
 export function compareReveal(input: RevealComparisonInput) {
   const { guess, target, skyPoints, rangePoints, angleDeg } = input
-  const diagram = calculateRangeDiagram(guess, target)
+  const calculated = calculateRangeDiagram(guess, target)
+  if (Result.isFailure(calculated)) return Result.fail(calculated.failure)
+  const diagram = calculated.success
   const rangeDeltaLy = guess.rangeLy - target.rangeLy
   const ratio = guess.rangeLy / target.rangeLy
   const factor = Math.max(guess.rangeLy, target.rangeLy) / Math.min(guess.rangeLy, target.rangeLy)
@@ -95,16 +98,16 @@ export function compareReveal(input: RevealComparisonInput) {
   if (diagram.exponent < 1) scale = "Compressed ranges"
   let angularMiss = formatSeparation(angleDeg)
   if (angleDeg === 0) angularMiss = "0°"
-  return {
+  return Result.succeed({
     guess: sightingText(guess, digits),
     target: sightingText(target, digits),
     angleDeg, angularMiss, rangeDeltaLy, ratio, factor, rangeMiss, rangeFactor, scale, diagram,
     points: `Sky ${number.format(skyPoints)} / 5,000 · Range ${number.format(rangePoints)} / 5,000`,
     rangeExplanation: "Range runs from the observer along your chosen direction. Equal moves on the range slider multiply the distance. Points depend on the ratio to the target range, not the difference in light-years.",
-  }
+  })
 }
 
-type Comparison = ReturnType<typeof compareReveal>
+type Comparison = Result.Result.Success<ReturnType<typeof compareReveal>>
 
 export function renderRangeDiagram<Msg>(h: Html.H<Msg>, comparison: Comparison) {
   const { diagram, angularMiss, scale, rangeMiss, rangeFactor } = comparison
