@@ -12,6 +12,8 @@ import type { Route } from "./routes.js"
 import { astrodexScoreHash, summarizeAstrodex } from "./astrodex-summary.js"
 import { defaultExploreView, encodeExploreView, type ExploreCamera, type ExploreView } from "./explore-view.js"
 import { createGallery, loadGalleryRegistration, type GalleryItem } from "./gallery-data.js"
+import { galleryDetail } from "./gallery-detail.js"
+import { bindGalleryOriginal, galleryOriginal } from "./gallery-original.js"
 import { parseGalleryId, type GalleryId } from "./gallery-id.js"
 import { creditSections } from "./credits.js"
 import { defaultSurveyFilters, SurveyCoverage, SurveyDetail, SurveyFilters, surveyMatchesFilters, SurveyWavelength } from "./survey-filters.js"
@@ -42,6 +44,7 @@ import { bindCockpitDropdowns, cockpitDropdown } from "./cockpit-dropdown.js"
 import "../vendor/eva-modern/primitives.css"
 import "./style.css"
 import "./cockpit-dropdown.css"
+import "./gallery-original.css"
 
 const Mode = Schema.Literals(["Observation", "Guess"])
 const Inspector = Schema.NullOr(Schema.Literals(["surveys", "overlays", "projection"]))
@@ -50,8 +53,19 @@ const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) s
 const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north"])
-const BlendStatus = Schema.Literals(["loading", "image", "preview", "unavailable"])
+const BlendStatus = Schema.Literals(["loading", "image", "preview", "refining", "detail", "unavailable"])
 const BlendPhase = Schema.Literals(["Guessing", "Reveal", "Review"])
+const blendReady = (status: typeof BlendStatus.Type) => status !== "loading" && status !== "unavailable"
+function comparisonStatus(status: import("./sky-comparison.js").ComparisonDetailStatus): typeof BlendStatus.Type {
+  if (status === "loading") return "refining"
+  return status
+}
+function comparisonNotice(status: typeof BlendStatus.Type) {
+  if (status === "preview") return "Observation preview"
+  if (status === "refining") return "Loading image detail…"
+  if (status === "detail") return "Higher detail visible"
+  return ""
+}
 const AimPose = Schema.Struct({ center: Coordinate, horizontalFov: Schema.Finite.check(Schema.isGreaterThan(0)),
   roll: Schema.Finite, projection: ProjectionId })
 const RoundResult = Schema.Struct({
@@ -107,7 +121,7 @@ const Model = Schema.Struct({
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   blendStatus: BlendStatus, blendOpacity: Schema.Number, blendAdded: Schema.Boolean,
-  galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean,
+  galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
@@ -124,6 +138,7 @@ const M = UiSchema.TaggedEnum({
   BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number },
   ToggleGuessBlend: {},
   OpenGallery: {}, GallerySelect: { id: Schema.String }, GalleryTarget: {}, GalleryPeek: {}, GalleryShelf: {},
+  GalleryOriginalOpen: {}, GalleryOriginalClose: {},
   GalleryReady: { request: Schema.Number, status: BlendStatus },
   GalleryOpacity: { request: Schema.Number, value: Schema.Number }, ShareGallery: {},
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) },
@@ -683,7 +698,7 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
     }
     const renderer = yield* Effect.tryPromise(() => import("./sky-comparison.js"))
     if (!current()) return
-    let detailed = clue.detailedCrop?.()
+    let detailed = phase === "Guessing" && clue.detailedCrop?.() || undefined
     const source = detailed || clue.round.kind === "mosaic" && renderer.comparisonCrop(clue.image, clue.round.crop.bounds) || clue.image
     if (clue.round.kind === "mosaic" && source === clue.image) {
       publish("unavailable")
@@ -709,7 +724,7 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
     let opacity = 0
     const applyOpacity = (value: number) => {
       if (!current() || !Number.isFinite(value)) return
-      if (value > 0 && opacity === 0 && !detailed) {
+      if (phase === "Guessing" && value > 0 && opacity === 0 && !detailed) {
         detailed = clue.detailedCrop?.()
         if (detailed && mounted.layer.setSource(detailed)) publish("image")
       }
@@ -739,7 +754,10 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
         if (!listener.signal.aborted && current() && clue.image.currentSrc === uri) unavailable()
       })
     }, { signal: listener.signal })
-    publish(clue.round.kind === "mosaic" && !detailed && "preview" || "image")
+    if (clue.round.kind === "mosaic" && phase !== "Guessing") {
+      mounted.layer.setDetail({ kind: "mosaic", board: clue.round.board, bounds: clue.round.crop.bounds },
+        status => publish(comparisonStatus(status)))
+    } else publish(clue.round.kind === "mosaic" && !detailed && "preview" || "image")
   }).pipe(Effect.catch(() => Effect.sync(() => {
     Queue.offerUnsafe(queue, M.BlendReady({ request, phase, status: "unavailable" }))
   }))))
@@ -750,6 +768,10 @@ const setGuessBlend = Command.make("SetGuessBlend", { args: { value: Schema.Fini
 }))
 const setGalleryBlend = Command.make("SetGalleryBlend", { args: { value: Schema.Finite } }, ({ value }) => Effect.sync(() => {
   events.dispatchEvent(new CustomEvent("gallery-blend", { detail: value }))
+  return M.Done()
+}))
+const setGalleryOriginalVisible = Command.make("SetGalleryOriginalVisible", { args: { visible: Schema.Boolean } }, ({ visible }) => Effect.sync(() => {
+  events.dispatchEvent(new CustomEvent("gallery-original-visibility", { detail: visible }))
   return M.Done()
 }))
 function galleryComparison(id: string, request: number, initialOpacity: number) {
@@ -778,10 +800,8 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
         return renderer.comparisonCrop(decoded.success, entry.crop.bounds)
       }
       const image = new Image()
-      image.srcset = frameSet(entry.observation)
-      image.sizes = "100vw"
       image.src = frameSource(entry.observation)
-      const clear = () => { image.removeAttribute("srcset"); image.removeAttribute("src") }
+      const clear = () => image.removeAttribute("src")
       signal.addEventListener("abort", clear, { once: true })
       try {
         await image.decode()
@@ -804,6 +824,19 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
       publish("unavailable")
       return
     }
+    let originalOpen = !!app.querySelector("dialog[data-gallery-original]")
+    mounted.layer.setDetailVisible(!originalOpen)
+    const updateDetail = (status: import("./sky-comparison.js").ComparisonDetailStatus) => publish(comparisonStatus(status))
+    if (entry.kind === "mosaic") {
+      if (item.kind === "mosaic-window") mounted.layer.setDetail({
+        kind: "mosaic", board: entry.board, bounds: entry.crop.bounds,
+      }, updateDetail)
+      else mounted.layer.setDetail({ kind: "mosaic", board: entry.board }, updateDetail)
+    } else {
+      const detail = galleryDetail(entry.observation, BASE)
+      if (detail) mounted.layer.setDetail(detail, updateDetail)
+      else publish("image")
+    }
     const apply = (value: number) => {
       if (!current()) return false
       if (mounted.layer.setOpacity(value / 100)) return true
@@ -817,12 +850,20 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
       const field = event.target
       if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== "gallery-observation-blend") return
       const value = field.valueAsNumber
-      if (Number.isFinite(value) && apply(value)) Queue.offerUnsafe(queue, M.GalleryOpacity({ request, value }))
+      if (!Number.isFinite(value)) return
+      mounted.layer.setDetailVisible(!originalOpen)
+      if (apply(value)) Queue.offerUnsafe(queue, M.GalleryOpacity({ request, value }))
     }, { capture: true, signal: listener.signal })
     events.addEventListener("gallery-blend", event => {
-      if (event instanceof CustomEvent && typeof event.detail === "number") apply(event.detail)
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "number" || !current()) return
+      if (event.detail <= 0) mounted.layer.setDetailVisible(false)
+      if (apply(event.detail) && event.detail > 0) mounted.layer.setDetailVisible(!originalOpen)
     }, { signal: listener.signal })
-    publish(item.kind === "mosaic-window" && "preview" || "image")
+    events.addEventListener("gallery-original-visibility", event => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "boolean" || !current()) return
+      originalOpen = event.detail
+      mounted.layer.setDetailVisible(!originalOpen)
+    }, { signal: listener.signal })
   }).pipe(Effect.catch(() => Effect.sync(() => Queue.offerUnsafe(queue, M.GalleryReady({ request, status: "unavailable" }))))))
 }
 const warmCamera = Command.make("WarmCamera", {}, () => sky.warm.pipe(Effect.ignore, Effect.as(M.Done())))
@@ -933,7 +974,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     reviewing: null, reviewOrigin: "Select", journalReviewFailed: false,
     flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
     surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0],
-    galleryId: "", galleryPeek: false, galleryShelfOpen: true,
+    galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false,
     music: "Off",
     }).run(load.make())
   },
@@ -962,7 +1003,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources), seed: newSeed(),
         atlas: !!sky.current(), atlasError: false, overlays: wantedOverlays, soloSurvey,
         surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "",
-        galactic: false, galleryId: "", galleryPeek: false, galleryShelfOpen: true } satisfies Partial<Model>
+        galactic: false, galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false } satisfies Partial<Model>
       const cleanup = [stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers })]
       const unavailable = "This flight page isn’t available in this browser."
       if (location.kind === "invalid") return $.evolve({ ...leaving, routeNotice: "This AstroGuessr address is invalid." })
@@ -1215,6 +1256,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if ($.model.phase !== "Gallery" || !$.model.galleryId) return $.model
       return $.run(frameGallery.make({ id: $.model.galleryId, preserveScale: true }))
     },
+    GalleryOriginalOpen: $ => {
+      const m = $.model
+      if (m.phase !== "Gallery" || !m.galleryId || m.galleryOriginalOpen) return m
+      return $.evolve({ galleryOriginalOpen: true }).run(stopMotion.make(), setGalleryOriginalVisible.make({ visible: true }))
+    },
+    GalleryOriginalClose: $ => {
+      if ($.model.phase !== "Gallery" || !$.model.galleryOriginalOpen) return $.model
+      return $.evolve({ galleryOriginalOpen: false }).run(setGalleryOriginalVisible.make({ visible: false }))
+    },
     GalleryReady: ($, { request, status }) => {
       if ($.model.phase !== "Gallery" || $.model.photoRequest !== request) return $.model
       return $.evolve({ blendStatus: status })
@@ -1227,7 +1277,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     GalleryPeek: $ => {
       const m = $.model
-      if (m.phase !== "Gallery" || m.blendStatus !== "image" && m.blendStatus !== "preview") return m
+      if (m.phase !== "Gallery" || !blendReady(m.blendStatus)) return m
       return $.evolve({ galleryPeek: !m.galleryPeek }).run(setGalleryBlend.make({ value: m.galleryPeek && m.blendOpacity || 0 }))
     },
     ShareGallery: $ => {
@@ -1372,7 +1422,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ToggleGuessBlend: $ => {
       const m = $.model
       if (m.phase !== "Guessing" || m.mode !== "Guess" || m.lockDraft ||
-        m.blendStatus !== "image" && m.blendStatus !== "preview") return m
+        !blendReady(m.blendStatus)) return m
       const blendAdded = !m.blendAdded
       return $.evolve({ blendAdded }).run(setGuessBlend.make({ value: blendAdded && 60 || 0 }))
     },
@@ -1749,6 +1799,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Subscription.make("shortcuts", Stream.fromEventListener(window, "keydown").pipe(
       Stream.filter(event => event instanceof KeyboardEvent),
       Stream.filter(event => {
+        if (app.querySelector("dialog[data-gallery-original]")) return false
         if (event.key === "Escape") return !event.defaultPrevented
         const target = event.target
         if (target instanceof HTMLElement && target.closest("input, select, textarea, [contenteditable]")) return false
@@ -1787,7 +1838,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     )
     const sourceNames = m.sources.join(" · ")
     const observation = m.mode === "Observation", preview = opposite(m.mode)
-    const blendAvailable = m.blendStatus === "image" || m.blendStatus === "preview"
+    const blendAvailable = blendReady(m.blendStatus)
+    const comparisonCopy = m.blendOpacity > 0 && !m.galleryPeek && comparisonNotice(m.blendStatus)
     const blendUnavailable = m.blendStatus === "unavailable" || m.photo === "Error" || m.atlasError
     const selectedImagery = activeSurveys(m.overlays.surveys, m.soloSurvey)
     const noVisibleImagery = !selectedImagery.some(({ opacity }) => opacity > 0)
@@ -1996,23 +2048,27 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.h2.children(selectedItem.title),
           h.p.class("gallery-source-credit").children(selectedItem.round.observation.credit, " · ",
             h.a.attrs({ href: selectedItem.round.observation.source, target: "_blank", rel: "noreferrer" }).children("Original source")),
-          h.div.class("gallery-actions").children(
-            button("Return to target", M.GalleryTarget()).attr("disabled", present(!m.atlas)),
-            blendAvailable && h.button.class("eu-btn").attrs({ type: "button", "aria-pressed": yes(m.galleryPeek) })
-              .on("click", M.GalleryPeek()).children(m.galleryPeek && "Show blend" || "Peek at sky"),
-          ),
           blendAvailable && h.div.class("observation-blend").children(
             h.div.class("observation-blend-head").children(h.label.attr("for", "gallery-observation-blend").children("Sky ↔ Observation"),
               h.output.attr("for", "gallery-observation-blend").children(`${m.blendOpacity}%`)),
             h.input.attrs({ id: "gallery-observation-blend", type: "range", min: "0", max: "100", step: "1",
               value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation` }),
-            m.blendStatus === "preview" && h.p.children("Roman crop preview"),
+            comparisonCopy && h.p.children(comparisonCopy),
           ),
           !blendAvailable && h.p.attr("role", "status").children(
-            blendUnavailable && "Aligned comparison unavailable. Browse the original image above." || "Preparing aligned comparison…"),
+            blendUnavailable && "Aligned comparison unavailable. You can still browse the original image." || "Preparing aligned comparison…"),
           m.shareLink && sharing("Gallery link"),
         ),
+        selectedItem && h.div.key("gallery-actions").class("gallery-actions").children(
+          button("Return to target", M.GalleryTarget()).key("gallery-target").attr("disabled", present(!m.atlas)),
+          blendAvailable && h.button.key("gallery-peek").class("eu-btn").attrs({ type: "button", "aria-pressed": yes(m.galleryPeek) })
+            .on("click", M.GalleryPeek()).children(m.galleryPeek && "Show blend" || "Peek at sky"),
+          button("Original", M.GalleryOriginalOpen()).key("gallery-original").attrs({
+            "data-gallery-original-trigger": selectedItem.id, "aria-haspopup": "dialog",
+          }),
+        ),
       ),
+      selectedItem && m.galleryOriginalOpen && galleryOriginal(h, { item: selectedItem, close: M.GalleryOriginalClose() }),
       m.phase === "Credits" && h.section.class("credits-page instrument").attr("aria-labelledby", "credits-title").children(
         h.header.children(h.h1.ref(CreditsFocus).attrs({ id: "credits-title", tabindex: "-1" }).children("Credits"),
           h.a.class("eu-btn").attr("href", `${BASE}#/`).children("AstroGuessr home")),
@@ -2437,8 +2493,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               h.output.attr("for", "observation-blend").children(`${m.blendOpacity}%`)),
             blendAvailable && h.input.attrs({ id: "observation-blend", type: "range", min: "0", max: "100", step: "1",
               value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation`,
-              "aria-describedby": m.blendStatus === "preview" && "observation-blend-note" || undefined }),
-            m.blendStatus === "preview" && h.p.attr("id", "observation-blend-note").children("Roman crop preview"),
+              "aria-describedby": comparisonCopy && "observation-blend-note" || undefined }),
+            comparisonCopy && h.p.attr("id", "observation-blend-note").children(comparisonCopy),
             !blendAvailable && h.p.attr("role", "status").children(
               blendUnavailable && "Aligned comparison unavailable. The observation remains separate." || "Preparing aligned comparison…"),
           ),
@@ -2579,6 +2635,7 @@ return Effect.gen(function*() {
   )
   yield* Effect.acquireRelease(Effect.sync(() => bindJournalPreviews(app, previews)), stop => Effect.sync(stop))
   yield* Effect.acquireRelease(Effect.sync(() => bindCockpitDropdowns(app)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => bindGalleryOriginal(app, BASE, id => gallery.select(id))), stop => Effect.sync(stop))
   yield* Effect.addFinalizer(() => Effect.sync(() => {
     cancelExploreWrite()
     cancelAnimationFrame(labelFrame)

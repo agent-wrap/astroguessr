@@ -1,5 +1,9 @@
 import type { SkyProjection } from "./atlas.js"
 import type { Point } from "./catalog.js"
+import { comparisonDetailCache, comparisonDetailTiles, comparisonTileMesh, visibleComparison,
+  type ComparisonDetail, type ComparisonDetailStatus } from "./comparison-detail.js"
+import type { MosaicTile } from "./mosaic.js"
+export type { ComparisonDetail, ComparisonDetailStatus } from "./comparison-detail.js"
 
 export type ComparisonPlacement = (u: number, v: number) => Point | undefined
 type Projection = Pick<SkyProjection, "width" | "height" | "project">
@@ -168,8 +172,9 @@ function compile(gl: WebGL2RenderingContext, kind: number, code: string) {
 }
 
 function imageSurface(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext("webgl2", { alpha: true, depth: false, stencil: false })
-  if (!gl) return
+  const context = canvas.getContext("webgl2", { alpha: true, depth: false, stencil: false })
+  if (!context) return
+  const gl = context
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexShader)
   const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentShader)
   const program = gl.createProgram()
@@ -199,32 +204,47 @@ function imageSurface(canvas: HTMLCanvasElement) {
     if (texture) gl.deleteTexture(texture)
     texture = null
   }
+  function makeTexture(source: Source, preview: boolean): WebGLTexture | undefined {
+    const [width, height] = sourceSize(source)
+    if (width > textureLimit || height > textureLimit) return undefined
+    const next = gl.createTexture()
+    if (!next) return undefined
+    gl.bindTexture(gl.TEXTURE_2D, next)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, preview && gl.LINEAR_MIPMAP_LINEAR || gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+      if (preview) gl.generateMipmap(gl.TEXTURE_2D)
+      if (gl.getError() === gl.NO_ERROR) return next
+    } catch {
+      // An undecoded or cross-origin raster cannot become a comparison texture.
+    }
+    gl.deleteTexture(next)
+    return undefined
+  }
+  const textureLimit = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))
+  function draw(vertices: Float32Array, source: WebGLTexture | null) {
+    gl.bindTexture(gl.TEXTURE_2D, source)
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW)
+    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 4)
+  }
   return {
+    textureLimit,
+    uploadDetail: (source: Source) => makeTexture(source, false),
+    release: (entry: WebGLTexture) => gl.deleteTexture(entry),
     upload(source: Source) {
       clearSource()
-      texture = gl.createTexture()
-      if (!texture) return false
-      gl.bindTexture(gl.TEXTURE_2D, texture)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      try {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-        gl.generateMipmap(gl.TEXTURE_2D)
-        if (gl.getError() === gl.NO_ERROR) return true
-      } catch {
-        // An undecoded or cross-origin raster cannot become a comparison texture.
-      }
-      clearSource()
-      return false
+      texture = makeTexture(source, true) ?? null
+      return texture !== null
     },
     clearSource,
-    paint(vertices: Float32Array, width: number, height: number) {
+    paint(vertices: Float32Array, width: number, height: number, detail: readonly { vertices: Float32Array; texture: WebGLTexture }[]) {
       gl.viewport(0, 0, width, height)
       gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW)
-      gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 4)
+      draw(vertices, texture)
+      for (const entry of detail) if (entry.vertices.length) draw(entry.vertices, entry.texture)
     },
     dispose() {
       clearSource()
@@ -294,8 +314,60 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
   let surface: ReturnType<typeof imageSurface>
   let view: Projection | undefined
   let opacity = 0, uploaded = false, disposed = false, lost = false
+  let detail: ComparisonDetail | undefined
+  let detailStatus: ComparisonDetailStatus | undefined
+  let onDetail: ((status: ComparisonDetailStatus) => void) | undefined
+  let detailVisible = true, primary = true
   const world = new Map<number, Point | undefined>()
   const events = new AbortController()
+  const cache = comparisonDetailCache(loadDetail, texture => surface?.release(texture), redraw)
+
+  async function loadDetail(tile: MosaicTile, signal: AbortSignal) {
+    const existing = surface
+    if (!existing || !window || signal.aborted) return
+    const url = new URL(tile.url, doc.baseURI)
+    if (url.origin !== window.location.origin) return
+    const response = await window.fetch(url, { signal })
+    if (!response.ok || signal.aborted) return
+    const blob = await response.blob()
+    if (signal.aborted || blob.size > 16 * 1024 * 1024) return
+    const bmp = await window.createImageBitmap(blob, { premultiplyAlpha: "none" })
+    try {
+      if (signal.aborted || surface !== existing || bmp.width !== tile.width || bmp.height !== tile.height) return
+      return existing.uploadDetail(bmp)
+    } finally { bmp.close() }
+  }
+
+  function publish(status: ComparisonDetailStatus) {
+    if (status === detailStatus) return
+    detailStatus = status
+    onDetail?.(status)
+  }
+
+  function reconcileDetail(mesh: Float32Array, dpr: number) {
+    if (!detail || !detailVisible || !primary || !source || !view || !surface) {
+      cache.select([])
+      publish("preview")
+      return []
+    }
+    const visible = visibleComparison(mesh, view.width * dpr, view.height * dpr)
+    const planned = visible && comparisonDetailTiles(detail, visible, sourceSize(source), surface.textureLimit) || []
+    const geometries = new Map<string, Float32Array>()
+    const visibleTiles = planned.filter(tile => {
+      const vertices = comparisonTileMesh(mesh, tile.bounds)
+      if (!vertices.length) return false
+      geometries.set(tile.url, vertices)
+      return true
+    })
+    cache.select(visibleTiles)
+    const results = cache.selected().flatMap(({ tile, texture }) => {
+      const vertices = geometries.get(tile.url)
+      return vertices && [{ vertices, texture }] || []
+    })
+    const shown = results.some(entry => entry.vertices.length)
+    publish(shown && "detail" || cache.pending() && "loading" || "preview")
+    return results
+  }
 
   function upload() {
     if (uploaded) return true
@@ -308,6 +380,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
   function redraw() {
     if (disposed || !view || !placement || !Number.isFinite(view.width) || !Number.isFinite(view.height) ||
         view.width <= 0 || view.height <= 0) {
+      cache.select([])
       canvas.style.visibility = "hidden"
       drawOutline("")
       return
@@ -318,6 +391,8 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     svg.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`)
     drawOutline(mesh.outline)
     if (!surface || !texture || mesh.vertices.length === 0) {
+      cache.select([])
+      publish("preview")
       canvas.style.visibility = "hidden"
       return
     }
@@ -325,7 +400,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     const w = Math.max(1, Math.round(view.width * dpr)), h = Math.max(1, Math.round(view.height * dpr))
     if (canvas.width !== w) canvas.width = w
     if (canvas.height !== h) canvas.height = h
-    surface.paint(mesh.vertices, w, h)
+    surface.paint(mesh.vertices, w, h, reconcileDetail(mesh.vertices, dpr))
     canvas.style.visibility = "visible"
   }
 
@@ -333,6 +408,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     event.preventDefault()
     lost = true
     uploaded = false
+    cache.clear()
     surface = undefined
     canvas.style.visibility = "hidden"
   }, { signal: events.signal })
@@ -353,6 +429,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       surface?.clearSource()
       uploaded = false
       source = undefined
+      if (!next) cache.clear()
       if (next) {
         const [width, height] = sourceSize(next)
         if (width > 0 && height > 0) source = next
@@ -370,6 +447,28 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       view = next
       redraw()
     },
+    setDetail(next?: ComparisonDetail, onStatus?: (status: ComparisonDetailStatus) => void) {
+      if (disposed || purpose !== "registered") return
+      if (next !== detail) cache.clear()
+      detail = next
+      onDetail = onStatus
+      detailStatus = undefined
+      redraw()
+      if (detailStatus === undefined) publish("preview")
+    },
+    setDetailVisible(visible: boolean) {
+      if (disposed || visible === detailVisible) return
+      detailVisible = visible
+      redraw()
+    },
+    setPrimary(visible: boolean) {
+      if (disposed || visible === primary) return
+      primary = visible
+      if (!visible) {
+        cache.select([])
+        publish("preview")
+      }
+    },
     setOpacity(alpha: number) {
       if (disposed || !Number.isFinite(alpha)) return false
       const next = Math.min(1, Math.max(0, alpha))
@@ -378,13 +477,14 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       if (entering && !upload()) return false
       opacity = next
       canvas.style.opacity = String(next)
-      if (entering) redraw()
+      if (entering || next === 0) redraw()
       return true
     },
     dispose() {
       if (disposed) return
       disposed = true
       events.abort()
+      cache.clear()
       surface?.dispose()
       surface = undefined
       view = undefined

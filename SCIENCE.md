@@ -100,6 +100,24 @@ The Beta Carinae release does not show a normal star field: its pointing is the
 SIMBAD Hipparcos position propagated to the final observing date, and its
 footprint is the nominal Band 1 coronagraph search region.
 
+### Gallery image detail
+
+Gallery registration uses the same verified footprint and pixel mapping at
+every zoom. The local detail pyramid for 15 catalog images contains 2,852
+WebP tiles (154,080,858 bytes total). The top level preserves the pinned
+source image dimensions or the verified Euclid crop dimensions, encoded at
+WebP quality 96, not losslessly. The app requests visible tiles on demand
+instead of loading the pyramid. The other four catalog images use the best
+bundled frame. The Original viewer can show more detail for visible-light
+Hubble Pillars without claiming verified sky alignment.
+
+Roman registered views use the bundled local mosaics and their tile pyramids
+with the same WCS in Gallery, Reveal and saved Review. The image-only Original
+viewer can request the official STScI deep-zoom layers directly, up to
+52,205 × 31,171 for the Large Magellanic Cloud and 97,501 × 107,819 for
+the Galactic Center. Those remote images are not used as registered sky
+textures. If the source fails to load, the initial local preview stays visible.
+
 The generator writes proof to `.cache/contact-sheet.png`: the left side shows
 Gaia DR3 stars at their projected image coordinates, and the right side shows
 the same footprint on the DSS2 color survey. Image credits, wavelength

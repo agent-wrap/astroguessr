@@ -75,10 +75,17 @@ export function startAtlas(
   let fieldRotation: number | undefined
   let fieldPlacement: ComparisonPlacement | undefined
   const paintRing = ringLayer.draw.bind(ringLayer)
+  const primary = () => host.parentElement?.dataset["primary"] !== "false"
   ringLayer.draw = context => {
-    if ((!round || revealed) && registered && host.parentElement?.dataset["primary"] !== "false") registered.draw(projection())
+    registered?.setPrimary(primary())
+    if ((!round || revealed) && registered && primary()) registered.draw(projection())
     else paintRing(context)
   }
+  const visibility = new MutationObserver(() => {
+    registered?.setPrimary(primary())
+    if (registered && primary()) viewer.view.requestRedraw()
+  })
+  if (host.parentElement) visibility.observe(host.parentElement, { attributes: true, attributeFilter: ["data-primary"] })
   function clearRegistered() {
     registered?.dispose()
     registered = undefined
@@ -783,6 +790,7 @@ export function startAtlas(
       clearRegistered()
       const layer = mount(host)
       registered = layer
+      layer.setPrimary(primary())
       viewer.view.requestRedraw()
       return {
         layer,
@@ -873,6 +881,7 @@ export function startAtlas(
       stopMotion()
       cancelIdentification()
       controls.abort()
+      visibility.disconnect()
       if (frame) cancelAnimationFrame(frame)
       clearTimeout(poseTimer)
       projections.clear()

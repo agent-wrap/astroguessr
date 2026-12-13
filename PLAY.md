@@ -64,11 +64,18 @@ See the [README](README.md) for setup and credits.
   and above it also compares distances and distance scores.
 - In Reveal and saved Review, the sky view offers **Sky ↔ Observation** when
   the source has a verified sky alignment. Use **Details** on compact screens
-  for scores and viewpoints. The blend and navigation stay available.
+  for scores and viewpoints. On short landscape screens, scroll the result
+  panel to reach its blend and viewpoints; navigation stays outside it.
+  Zoom into a Roman result for more detail where local tiles are available.
 - Open **Gallery** to browse all observations, including Roman boards and
   windows. Selecting a card opens it in the sky; scrolling the list does not
   move the camera. **Peek at sky** hides the image without losing its opacity.
   **Return to target** restores the target center without resetting blend or scale.
+  Zoom in to load finer image tiles where available. A preview stays in place
+  while detail loads or when it is unavailable. **Original** opens an image-only
+  view, including for images without verified sky alignment. Pan, zoom or
+  choose **Fit** there without changing your sky view. **Close** or `Escape`
+  returns to the same selection and blend.
   **Share view** copies the selection and sky settings. **Credits** lists the
   image sources, licenses, software, data and design references. The
   **Made with Droid** footer link opens Factory in a new tab without
