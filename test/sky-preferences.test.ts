@@ -22,12 +22,21 @@ await test("legacy partial stacks complete once and keep row order across zero a
 
 await test("an off survey remembers opacity without joining the stack, then enables in one edit", () => {
   const edited = editSurvey(defaults.surveys, "chandra", layer => ({ ...layer, opacity: 0.37 }))
-  assert.deepEqual(activeSurveys(edited, null), defaults.surveys)
+  const freshBlend = [{ id: "dss2", opacity: 1, enabled: true }, { id: "2mass", opacity: 0.2, enabled: true }]
+  assert.deepEqual(activeSurveys(edited, null), freshBlend)
   const enabled = editSurvey(edited, "chandra", layer => ({ ...layer, enabled: true }))
-  assert.deepEqual(activeSurveys(enabled, null), [...defaults.surveys, { id: "chandra", opacity: 0.37, enabled: true }])
-  assert.deepEqual(editSurvey(defaults.surveys, "galex", layer => ({ ...layer, enabled: true })).at(-1),
+  assert.deepEqual(activeSurveys(enabled, null), [...freshBlend, { id: "chandra", opacity: 0.37, enabled: true }])
+  assert.deepEqual(editSurvey(defaults.surveys, "galex", layer => ({ ...layer, enabled: true })).find(layer => layer.id === "galex"),
     { id: "galex", opacity: 0.55, enabled: true })
   assert.deepEqual(decodePreferences(JSON.stringify({ ...defaults, surveys: enabled })).surveys, enabled)
+})
+
+await test("the new blend applies only without saved preferences, preserving explicit DSS2-only", () => {
+  const prefs = decodePreferences(null)
+  assert.deepEqual(prefs.surveys.map(({ id }) => id), ["dss2", "panstarrs", "2mass", "sdss9", "allwise", "galex", "erosita", "xmm", "chandra", "fermi"])
+  assert.deepEqual(activeSurveys(prefs.surveys, null).map(({ id, opacity }) => [id, opacity]), [["dss2", 1], ["2mass", 0.2]])
+  const dssOnly = { ...prefs, surveys: [{ id: "dss2", enabled: true, opacity: 0.8 }] }
+  assert.deepEqual(decodePreferences(JSON.stringify(dssOnly)), dssOnly)
 })
 
 await test("preferences validate order, ranges and uniqueness before applying", () => {

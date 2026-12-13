@@ -20,6 +20,11 @@ export class BrowserResourceError extends Schema.TaggedError<BrowserResourceErro
 
 type PreparedSky = Result.Result<SkyDriver, unknown>
 async function prepareSky(signal: AbortSignal, surveys: SurveyReader["Service"]): Promise<PreparedSky> {
+  if (signal.aborted) return Result.fail(signal.reason)
+  // Aladin 3.9.5 caches its WebGL check at import time, including failure.
+  const probe = document.createElement("canvas").getContext("webgl2")
+  if (!probe) return Result.fail(new Error("WebGL 2 is not currently available."))
+  probe.getExtension("WEBGL_lose_context")?.loseContext()
   surveys.prepareDss().catch(() => undefined)
   const [{ startAtlas: start, prepareAtlas: prepare }, { mountSkyLabels: mountLabels }] = await Promise.all([
     import("./atlas.js"), import("./sky-labels.js"),
@@ -69,12 +74,17 @@ function makeSky(prepare: (signal: AbortSignal) => Promise<PreparedSky>, nextFra
     })
     return preparation
   }
+  function clear() {
+    mounting = undefined
+    const previous = active
+    active = undefined
+    previous?.dispose()
+  }
   return {
+    clear,
     dispose() {
       session.abort()
-      const previous = active
-      active = undefined
-      previous?.dispose()
+      clear()
     },
     current: () => active?.atlas,
     warm: Effect.tryPromise({ try: warm, catch: cause => new BrowserResourceError({ resource: "sky", cause }) }).pipe(
@@ -106,7 +116,7 @@ function makeSky(prepare: (signal: AbortSignal) => Promise<PreparedSky>, nextFra
   }
 }
 
-export class SkySession extends Context.Service<SkySession, ReturnType<typeof makeSky>>()("astraguessr/SkySession") {
+export class SkySession extends Context.Service<SkySession, ReturnType<typeof makeSky>>()("astroguessr/SkySession") {
   static layer(prepare?: (signal: AbortSignal, surveys: SurveyReader["Service"]) => Promise<SkyDriver>, nextFrame: NextFrame = frame) {
     return Layer.effect(SkySession, Effect.gen(function*() {
       const surveys = yield* SurveyReader
@@ -200,7 +210,7 @@ function makeClue() {
   }
 }
 
-export class ClueView extends Context.Service<ClueView, ReturnType<typeof makeClue>>()("astraguessr/ClueView") {
+export class ClueView extends Context.Service<ClueView, ReturnType<typeof makeClue>>()("astroguessr/ClueView") {
   static readonly live = Layer.effect(ClueView, Effect.acquireRelease(
     Effect.sync(makeClue), clue => Effect.sync(clue.close),
   ))
@@ -208,7 +218,7 @@ export class ClueView extends Context.Service<ClueView, ReturnType<typeof makeCl
 
 export class AudioBinding extends Context.Service<AudioBinding, {
   readonly bind: (root: HTMLElement, source: string, notify: Parameters<typeof bindMusic>[2]) => Effect.Effect<void, never, import("effect").Scope.Scope>
-}>()("astraguessr/AudioBinding") {
+}>()("astroguessr/AudioBinding") {
   static readonly live = Layer.effect(AudioBinding, Effect.map(BrowserPreferences, preferences => ({
     bind: (root, source, notify) => Effect.acquireRelease(
       Effect.sync(() => bindMusic(root, source, notify, preferences)), stop => Effect.sync(stop),

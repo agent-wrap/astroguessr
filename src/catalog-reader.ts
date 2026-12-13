@@ -13,7 +13,7 @@ export class CatalogReadError extends Schema.TaggedError<CatalogReadError>()("Ca
 
 export class CatalogReader extends Context.Service<CatalogReader, {
   readonly load: Effect.Effect<Contents, CatalogReadError>
-}>()("astraguessr/CatalogReader") {
+}>()("astroguessr/CatalogReader") {
   static layer(read: (file: CatalogFile, signal: AbortSignal) => Promise<unknown>, resolveAsset?: (path: string) => string) {
     return CatalogReader.reader(file => Effect.tryPromise({ try: signal => read(file, signal), catch: catalogFailure }), resolveAsset)
   }

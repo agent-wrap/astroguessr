@@ -275,6 +275,7 @@ def process(item, directory):
     image = image.convert("RGB")
     webp = image.copy()
     webp.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+    # Keep the published IDs stable for saved journal attempts and flight checkpoints.
     opaque = hashlib.sha256(("astra:" + key).encode()).hexdigest()[:12]
     output = FRAMES / (opaque + ".webp")
     webp.save(output, quality=88, method=5)
@@ -323,7 +324,7 @@ def contact_sheet(results, path):
     for start in range(0, len(results), 4):
         page = Image.new("RGB", (1120, 1440), "#0d1520")
         labeler = ImageDraw.Draw(page)
-        labeler.text((22, 16), "ASTRAGUESSR  /  ASTROMETRY CONTACT SHEET", fill="#9cece6", font=font)
+        labeler.text((22, 16), "ASTROGUESSR  /  ASTROMETRY CONTACT SHEET", fill="#9cece6", font=font)
         labeler.text((22, 46), "Left: released image and projected Gaia DR3 stars   •   Right: DSS2 color and footprint", fill="#a9c1ce", font=small)
         for i, (r, _, image, dss, label, _) in enumerate(results[start:start + 4]):
             y = 78 + i * 335

@@ -226,7 +226,7 @@ function makePreviews(surveys: SurveyReader["Service"], raster: RasterCodec) {
 
 export class JournalSkyPreviews extends Context.Service<JournalSkyPreviews, {
   loadPair(points: PairPoints, signal: AbortSignal): Promise<JournalSkyPair>
-}>()("astraguessr/JournalSkyPreviews") {
+}>()("astroguessr/JournalSkyPreviews") {
   static layer(raster: RasterCodec = browserRaster) {
     return Layer.effect(JournalSkyPreviews, Effect.gen(function*() {
       const surveys = yield* SurveyReader

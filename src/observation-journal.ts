@@ -127,7 +127,7 @@ interface JournalService {
   readonly list: (sort?: JournalSort) => Effect.Effect<JournalListing>
 }
 
-export class ObservationJournal extends Context.Service<ObservationJournal, JournalService>()("AstraGuessr/ObservationJournal") {}
+export class ObservationJournal extends Context.Service<ObservationJournal, JournalService>()("astroguessr/ObservationJournal") {}
 
 interface JournalBackend {
   readonly insert: (entry: JournalEntry) => Effect.Effect<JournalRecordResult["status"], unknown>
@@ -211,13 +211,13 @@ function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
     let blocked = false
     request.onblocked = () => {
       blocked = true
-      reject(new Error("ASTRADEX database is blocked by another tab."))
+      reject(new Error("ASTRODEX database is blocked by another tab."))
     }
     request.onupgradeneeded = () => {
       if (!blocked) request.result.createObjectStore(storeName, { keyPath: "attemptId" })
       else request.transaction?.abort()
     }
-    request.onerror = () => { reject(request.error ?? new Error("ASTRADEX database could not open.")) }
+    request.onerror = () => { reject(request.error ?? new Error("ASTRODEX database could not open.")) }
     request.onsuccess = () => {
       if (blocked) request.result.close()
       else resolve(request.result)
@@ -236,7 +236,7 @@ function insert(db: IDBDatabase, entry: JournalEntry): Promise<JournalRecordResu
       event.preventDefault()
       status = "duplicate"
     }
-    transaction.onabort = () => { reject(transaction.error ?? new Error("ASTRADEX write aborted.")) }
+    transaction.onabort = () => { reject(transaction.error ?? new Error("ASTRODEX write aborted.")) }
     transaction.oncomplete = () => { resolve(status) }
   })
 }
@@ -245,7 +245,7 @@ function read(db: IDBDatabase): Promise<readonly unknown[]> {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, "readonly")
     const request = transaction.objectStore(storeName).getAll()
-    transaction.onabort = () => { reject(transaction.error ?? new Error("ASTRADEX read aborted.")) }
+    transaction.onabort = () => { reject(transaction.error ?? new Error("ASTRODEX read aborted.")) }
     transaction.oncomplete = () => { resolve(request.result) }
   })
 }

@@ -1,0 +1,101 @@
+# Playing AstroGuessr
+
+See the [README](README.md) for setup and credits.
+
+## Controls
+
+- Choose **Easy**, **Medium**, **Hard**, **Hardcore**, or **Singularity**, select one or more
+  telescope sources (all are selected initially), then select **Start**.
+  Easy and Medium require only a sky pin and score up to 5,000 points. Hard,
+  Hardcore, and Singularity also require a distance estimate and score up to
+  10,000 points. Easy is the default. Each search ring fits the full observed
+  footprint; Singularity has no ring. The rings never restrict navigation.
+  After a reveal, choose **Next observation** or **Finish flight**.
+- Open **ASTRODEX** from launch or the flight report to review completed
+  attempts. It stays in this browser, includes repeats, and can sort by date
+  or sky accuracy and group by the target's constellation. If browser storage
+  is unavailable, only the current session retains new attempts.
+- Each exposure opens in **Observation**, fitted to show the whole image
+  without distortion. Use **+** and **−**, pinch, or scroll to zoom.
+  Drag to pan, **Fill** to fill the view, or **Fit** to reset it.
+  The **Source** link opens the original image release, which can name the target.
+- Select **Guess**, click the bottom-right preview, or press `V` to swap
+  between the full-screen views without resetting either camera. Use the
+  separate expand button to resize the preview without swapping.
+- In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
+  drag or the roll controls to rotate around the line of sight. **N** resets north.
+  Hold any steer, roll, or zoom button for continuous motion.
+  **Surveys** lists the base first; lower rows draw on top. Fresh and reset
+  skies layer 2MASS at 20% over DSS2 at 100%. Filters change the displayed
+  rows without changing the configured or active map layers.
+  Toggle a survey directly, blend it with its opacity slider, reorder enabled
+  layers by drag or arrow buttons, or solo one to compare. Partial surveys
+  may be blank in parts of the sky.
+  A temporary DSS2 background fills in when no active full-sky survey is
+  configured without changing your survey selections. The sky status shows
+  the fallback without moving the rows; retry from the DSS2 row if it fails.
+  Large stacks can use substantial memory, so stacks with more than four active surveys reopen
+  with only DSS2 enabled. Use **Overlays** to control the grid, stars,
+  constellations, galaxies and [SIMBAD from CDS](https://simbad.cfa.harvard.edu/simbad/)
+  independently. SIMBAD is off by default. Close any of these panels with
+  **×**, a tap outside it, or `Escape`. **Projection** controls how the sky
+  is mapped, independently of the surveys. A narrower projection can limit
+  the field of view without changing your pin coordinates.
+- With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
+  movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
+  Click or tap the sky without dragging to pin that point. **Pin center**
+  (or `Enter` or `Space` with the atlas focused) pins the center. Lock
+  Coordinates shows the pinned RA and Dec separately from live coordinates.
+- **Field** zooms toward the observation's angular scale, up to the survey's
+  useful detail limit, without revealing its location. DSS is an optical survey;
+  colors and fine detail can differ from the observation.
+- In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
+  the slider multiply the distance; use **Scale & examples** or pick a range
+  landmark. Moving the slider or choosing a landmark sets the estimate immediately.
+  Select **Use preview** to accept the starting distance without moving the
+  slider. **Lock Coordinates** always needs a sky pin and also checks the
+  distance estimate on those tiers.
+  The reveal compares pinned and target coordinates and sky scores. On Hard
+  and above it also compares distances and distance scores.
+- **Hints** gives up to two optional clues. The guide opens on the
+  first visit and points to the **Guess** preview. Use **Previous** and
+  **Next** to move between steps, **Finish** to end the guide, or **Skip tour**
+  or `Escape` to leave it at any point. Select **Tutorial** to replay it. The guide walks
+  through Projection, Overlays, and Surveys with optional actions on the live
+  controls. Easy and Medium skip the distance step.
+- **Ambient music** is optional and off by default. The player remembers
+  your choice and starts only after a click or tap. The flight HUD's music
+  button can mute it, and the selector links to the music credit.
+
+Direction earns 5,000 points inside the
+footprint and decays with great-circle separation outside it. Distance earns
+up to an additional 5,000 points on Hard and above, based on absolute log-ratio error. For redshift-based
+distances the catalog uses the Planck18 comoving convention; the cosmic
+microwave background tick follows that convention.
+
+## Explore and share
+
+Open **Explore** from Launch to roam without a flight, scores, or a timer.
+Use RA and Dec to jump to a field, tap or click for a marker, and use the
+same sky drawers to adjust the map. **Share view** copies the current view
+and its settings. **Share score** in ASTRODEX copies aggregate points only.
+See the [URL contract](URLS.md) for what each link includes.
+
+## Roman mosaic clues
+
+Selecting Roman includes both original release observations and close-ups
+sampled from the published Large Magellanic Cloud and Galactic Center mosaics.
+Only the current clue's overview and needed detail tiles are downloaded.
+The crop is projected to its real sky coordinates using the release astrometry.
+Pin it in Aladin just like any other observation. The range refers to the
+parent galaxy or region, not a distance measured for the crop or its stars.
+See the reveal for the image and distance citations.
+
+## Local data
+
+Local scores, attempts, and preferences belong to the browser profile and site
+origin (scheme, host and port). Moving from `/astraguessr/` to `/astroguessr/`
+on the same origin keeps that data; no export or reset is needed. If an old
+bookmark no longer opens, replace the path and keep everything after `#`.
+The former online server and shared leaderboard are no longer used. The game
+does not delete or import that server’s existing SQLite files.

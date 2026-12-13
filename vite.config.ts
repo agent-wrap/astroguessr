@@ -2,7 +2,7 @@ import { defineConfig } from "vite"
 import { gzipSync } from "node:zlib"
 
 export default defineConfig(({ command }) => ({
-  base: "/astraguessr/",
+  base: "/astroguessr/",
   resolve: { dedupe: ["effect"] },
   optimizeDeps: { exclude: ["aladin-lite"] },
   plugins: [{

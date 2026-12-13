@@ -19,7 +19,7 @@ interface Survey {
 }
 export const skySurveys = [
   { id: "dss2", label: "DSS2 color", band: "Optical", coverage: "All sky", fraction: 1, url: `${cds}/DSS/DSSColor`, credit: "STScI/NASA; color HiPS by CDS", creditUrl: "https://archive.stsci.edu/dss/" },
-  { id: "panstarrs", label: "PanSTARRS irg", band: "Optical / near-infrared", coverage: "About 76% of the sky", fraction: .764, url: `${cds}/Pan-STARRS/DR1/color-i-r-g`, credit: "Pan-STARRS1; HiPS by CDS", creditUrl: "https://outerspace.stsci.edu/display/PANSTARRS" },
+  { id: "panstarrs", label: "PanSTARRS irg", band: "Optical (i/r/g)", coverage: "About 76% of the sky", fraction: .764, url: `${cds}/Pan-STARRS/DR1/color-i-r-g`, credit: "Pan-STARRS1; HiPS by CDS", creditUrl: "https://outerspace.stsci.edu/display/PANSTARRS" },
   { id: "sdss9", label: "SDSS9 color (CDS)", band: "Optical", coverage: "About 36% of the sky", fraction: .356, url: `${cds}/SDSS/DR9/color-alt`, credit: "Sloan Digital Sky Survey; g/r/i color composite and HiPS by CDS", creditUrl: "https://www.sdss.org/dr9/" },
   { id: "2mass", label: "2MASS color", band: "Near-infrared", coverage: "All sky", fraction: 1, url: `${cds}/2MASS/Color`, credit: "2MASS / IPAC; HiPS by CDS", creditUrl: "https://irsa.ipac.caltech.edu/Missions/2mass.html" },
   { id: "allwise", label: "AllWISE color", band: "Infrared", coverage: "All sky", fraction: 1, url: `${cds}/AllWISE/RGB-W4-W2-W1`, credit: "NASA/IPAC AllWISE; HiPS by CDS", creditUrl: "https://irsa.ipac.caltech.edu/Missions/wise.html" },
@@ -270,7 +270,7 @@ export function imageryLayers(
           const layer = api.HiPS(url, { ...metadata, opacity: alpha, errorCallback: failed })
           layer.setOpacity(alpha)
           entry.layer = layer
-          viewer.setOverlayImageLayer(layer, `astra-${id}`)
+          viewer.setOverlayImageLayer(layer, `astro-${id}`)
         } catch {
           failed()
         }

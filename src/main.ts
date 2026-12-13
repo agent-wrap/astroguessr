@@ -5,7 +5,13 @@ import { type Atlas, type SkyDetailStatus, type SkyMotion, type SkyOcclusion } f
 import type { SimbadStatus } from "./simbad.js"
 import { formatDistance, galactic, landmarks, maxLog, minLog, score, scoreDirection, sexagesimal } from "./astro.js"
 import { Catalog, Coordinate, Round, type Observation, type Point } from "./catalog.js"
-import { createFlight, listSources, normalizeSources, TelescopeSource, TelescopeSources } from "./flight.js"
+import { createFlight, FlightSeed, listSources, normalizeSources, TelescopeSource, TelescopeSources } from "./flight.js"
+import { BrowserRouter } from "./browser-router.js"
+import { createFlightSnapshots, type FlightSnapshotSlot } from "./flight-snapshots.js"
+import type { Route } from "./routes.js"
+import { astrodexScoreHash, summarizeAstrodex } from "./astrodex-summary.js"
+import { defaultExploreView, encodeExploreView, type ExploreView } from "./explore-view.js"
+import { defaultSurveyFilters, SurveyCoverage, SurveyDetail, SurveyFilters, surveyMatchesFilters, SurveyWavelength } from "./survey-filters.js"
 import { skySurveys, type SkyImageryBackdropStatus } from "./imagery-layers.js"
 import { bindJournalPreviews, journalCard } from "./journal-view.js"
 import { JournalSkyPreviews, journalSkyPreviewWidthDeg } from "./journal-sky-previews.js"
@@ -29,8 +35,10 @@ import { activeSurveys, bindSurveyReorder, completeSurveyOrder, decodePreference
   SurveyHints, SurveyId, surveySettingsKey } from "./sky-preferences.js"
 import { SurveyReader } from "./survey.js"
 import { actionButton, controlGroup, pressedButton } from "./ui-controls.js"
+import { bindCockpitDropdowns, cockpitDropdown } from "./cockpit-dropdown.js"
 import "../vendor/eva-modern/primitives.css"
 import "./style.css"
+import "./cockpit-dropdown.css"
 
 const Mode = Schema.Literals(["Observation", "Guess"])
 const Inspector = Schema.NullOr(Schema.Literals(["surveys", "overlays", "projection"]))
@@ -43,19 +51,34 @@ const RoundResult = Schema.Struct({
   angle: Schema.Number, within: Schema.Boolean, direction: Schema.Number,
   range: Schema.NullOr(Schema.Struct({ points: Schema.Number, guessLy: Schema.Number })),
 })
+const LockDraft = Schema.Struct({ result: RoundResult, revealedAt: Schema.String })
 const FlightStats = Schema.Struct({ count: Schema.Int, sum: Schema.Int, best: Schema.Int })
 const HistoryRound = Schema.Struct({ name: Schema.String, index: Schema.Int, score: Schema.Int })
+const FlightCheckpoint = Schema.Struct({
+  version: Schema.Literal(1), seed: FlightSeed, sources: TelescopeSources, difficulty: Difficulty,
+  stats: FlightStats, history: Schema.Array(HistoryRound).check(Schema.isMaxLength(20)),
+  round: Schema.NullOr(Schema.Struct({
+    observationId: Schema.String, attemptId: Schema.String,
+    pin: Schema.NullOr(Coordinate), range: Schema.Struct({ log: Schema.Finite, accepted: Schema.Boolean }),
+    result: Schema.NullOr(RoundResult), lockDraft: Schema.optionalKey(LockDraft), sessionOnly: Schema.optionalKey(Schema.Boolean),
+    hint: Schema.Int, started: Schema.Finite,
+  })),
+})
 const JournalListing = Schema.Struct({
   entries: Schema.Array(JournalEntry), storage: Schema.Literals(["indexeddb", "memory"]),
   skipped: Schema.Int, sessionOnly: Schema.Int,
 })
 const noStats = { count: 0, sum: 0, best: 0 }
 const Model = Schema.Struct({
-  phase: Schema.Literals(["Loading", "Select", "Guessing", "Reveal", "Review", "Summary", "Error"]),
+  phase: Schema.Literals(["Loading", "Select", "Guessing", "Reveal", "Review", "Summary", "SharedScore", "Explore", "Error"]),
   mode: Mode, error: Schema.String, atlas: Schema.Boolean, atlasError: Schema.Boolean,
   catalog: Catalog, round: Schema.NullOr(Round), romanCrop: Schema.Boolean, index: Schema.Number,
   result: Schema.NullOr(RoundResult), stats: FlightStats, history: Schema.Array(HistoryRound), pin: Schema.Option(Coordinate),
-  attemptId: Schema.String, journalThumb: Schema.NullOr(JournalThumbnail),
+  lockDraft: Schema.NullOr(LockDraft), lockRequest: Schema.String, sessionOnly: Schema.Boolean,
+  attemptId: Schema.String, journalThumb: Schema.NullOr(JournalThumbnail), flightId: Schema.String,
+  routeNotice: Schema.String, sharedScore: Schema.NullOr(Schema.Struct({
+    totalScore: Schema.Int, possibleScore: Schema.Int, attempts: Schema.Int, discoveries: Schema.Int,
+  })), shareLink: Schema.String, shareNotice: Schema.String, pendingAttempt: Schema.String,
   journalOpen: Schema.Boolean, journalSort: JournalSort, journalGrouped: Schema.Boolean,
   journalReadId: Schema.Int, journalLoading: Schema.Boolean, journalWriteFailed: Schema.Boolean,
   journal: Schema.NullOr(JournalListing),
@@ -71,6 +94,8 @@ const Model = Schema.Struct({
   overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, surveyHints: SurveyHints, backdropStatus: BackdropStatus,
   surveyDetails: Schema.NullOr(SurveyId),
+  surveyFilters: SurveyFilters, expandedSurveys: Schema.Array(SurveyId), exploreMarker: Schema.NullOr(Coordinate),
+  exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
@@ -84,7 +109,8 @@ const M = UiSchema.TaggedEnum({
   TourStep: { direction: Schema.Literals(["previous", "next"]) },
   Difficulty: { difficulty: Difficulty }, Start: {}, Home: {}, Expand: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
-  ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) }, DismissInspector: {}, ChooseProjection: { id: ProjectionId },
+  ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) },
+  DismissInspector: { outside: Schema.optionalKey(Schema.Boolean) }, ChooseProjection: { id: ProjectionId },
   ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
   ToggleSurveyDetails: { id: SurveyId },
   CompareSurveys: {}, MoveSurvey: { id: SurveyId, index: Schema.Int }, ResetOverlays: {}, ResetSurveys: {},
@@ -98,8 +124,12 @@ const M = UiSchema.TaggedEnum({
   MusicChanged: { state: MusicState },
   ToggleCamera: {}, ResultDetails: {}, DetailChanged: { status: DetailStatus }, CatalogChanged: { status: CatalogStatus },
   OpenJournal: {}, CloseJournal: {}, GroupJournal: {}, SortJournal: { sort: JournalSort },
-  ReviewAttempt: { attemptId: Schema.String }, BackToJournal: {},
-  JournalRead: { id: Schema.Int, listing: JournalListing }, JournalWrite: { saved: Schema.Boolean },
+  ReviewAttempt: { attemptId: Schema.String, readId: Schema.optionalKey(Schema.Int) }, BackToJournal: {},
+  RouteChanged: {}, OpenExplore: {}, ShareScore: {}, ShareExplore: {}, ShareDone: { url: Schema.String, copied: Schema.Boolean },
+  ExploreLocate: {}, ClearExploreMarker: {}, FilterSurveys: { filters: SurveyFilters },
+  ExploreCenter: { point: Coordinate },
+  JournalRead: { id: Schema.Int, listing: JournalListing },
+  JournalWrite: { request: Schema.String, outcome: Schema.Literals(["indexeddb", "memory", "invalid"]) },
 })
 type Message = typeof M.Type
 const BASE = import.meta.env.BASE_URL
@@ -144,7 +174,69 @@ function recordResult(m: Model, round: Observation, index: number, result: typeo
 }
 function mountGame(app: HTMLElement, reader: CatalogReader["Service"], preferences: BrowserPreferences["Service"],
   sky: SkySession["Service"], clueView: ClueView["Service"], audio: AudioBinding["Service"],
-  journal: ObservationJournal["Service"], previews: JournalSkyPreviews["Service"]) {
+  journal: ObservationJournal["Service"], previews: JournalSkyPreviews["Service"], router: BrowserRouter["Service"]) {
+const checkpoints = createFlightSnapshots(FlightCheckpoint)
+let exploreView: ExploreView | undefined
+let exploreTimeout = 0
+let exploreHash = ""
+function cancelExploreWrite() {
+  clearTimeout(exploreTimeout)
+  exploreTimeout = 0
+}
+function flushExplore() {
+  cancelExploreWrite()
+  if (!exploreView || exploreHash !== window.location.hash) return
+  const camera = sky.current()?.readExploreCamera() ?? exploreView.camera
+  exploreView = { ...exploreView, camera, overlays: { ...exploreView.overlays, projection: camera.projection } }
+  if (navigate({ kind: "explore", view: exploreView }, "replace")) exploreHash = window.location.hash
+  events.dispatchEvent(new CustomEvent("explore-center", { detail: camera.center }))
+}
+function updateExplore(changes: Partial<ExploreView>) {
+  if (!exploreView) return
+  exploreView = { ...exploreView, ...changes }
+  if (!exploreTimeout) exploreTimeout = window.setTimeout(flushExplore, 150)
+}
+function navigate(route: Route, mode: "push" | "replace" = "push") {
+  if (mode === "push" && route.kind !== "explore") flushExplore()
+  return Effect.runSync(router.navigate(route, mode).pipe(Effect.match({ onFailure: () => false, onSuccess: () => true })))
+}
+function playRoute(m: Model, view: "observation" | "guess" | "reveal"): Route {
+  return { kind: "play", flightId: m.flightId, roundIndex: m.index, view }
+}
+function saveCheckpoint(m: Model, slot: FlightSnapshotSlot) {
+  const sources = selectedSources(m)
+  if (Option.isNone(sources)) return
+  const { round, stats, history, seed, difficulty, attemptId, pin, range, result, lockDraft, sessionOnly, hint, started } = m
+  checkpoints.save(m.flightId, slot, { version: 1, seed, difficulty, sources: sources.value, stats, history,
+    round: slot.kind === "round" && round && { observationId: round.id, attemptId,
+      pin: Option.getOrNull(pin), range, result, ...(lockDraft && { lockDraft }), ...(sessionOnly && { sessionOnly }), hint, started } || null })
+}
+const roundSlot = (index: number): FlightSnapshotSlot => ({ kind: "round", roundIndex: index })
+function saveRound(m: Model) { saveCheckpoint(m, roundSlot(m.index)) }
+function navigateMode(m: Model, mode: Model["mode"], replace = false) {
+  if (m.phase !== "Guessing") return
+  saveRound(m)
+  navigate(playRoute(m, mode === "Guess" && "guess" || "observation"), replace && "replace" || "push")
+}
+const readLocation = Command.make("ReadLocation", {}, () => Effect.succeed(M.RouteChanged()))
+const readAttempt = Command.make("ReadAttempt", { args: { attemptId: Schema.String, readId: Schema.Int } }, args =>
+  Effect.succeed(M.ReviewAttempt(args)))
+const copyLink = Command.make("CopyLink", { args: { url: Schema.String } }, ({ url }) => Effect.tryPromise({
+  try: () => navigator.clipboard.writeText(url), catch: error => error,
+}).pipe(Effect.match({ onFailure: () => M.ShareDone({ url, copied: false }), onSuccess: () => M.ShareDone({ url, copied: true }) })))
+function absoluteLink(hash: string) {
+  const url = new URL(hash, window.location.href)
+  url.search = ""
+  url.username = ""
+  url.password = ""
+  return url.href
+}
+const restoreScienceFocus = Command.make("RestoreScienceFocus", {}, () => Effect.sync(() => {
+  for (const trigger of app.querySelectorAll<HTMLButtonElement>(".science-action, .science-action-mobile")) {
+    if (trigger.getClientRects().length) { trigger.focus(); break }
+  }
+  return M.Done()
+}))
 let boards: readonly MosaicBoard[] = []
 let flightCache: { catalog: Model["catalog"]; key: string; flight: ReturnType<typeof createFlight> } | undefined
 function observationAt(catalog: Model["catalog"], seed: string, sources: typeof TelescopeSources.Type, index: number) {
@@ -155,7 +247,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   return Result.flatMap(flightCache.flight, flight => flight.round(index))
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  attemptId: "", journalThumb: null,
+  attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
   missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 }
 const noLayers = noCatalogLayers
 const events = new EventTarget()
@@ -175,6 +267,7 @@ const RangeFocus = Html.ref("range", "input")
 const PinCenterFocus = Html.ref("pin-center", "button")
 const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
+const CameraFocus = Html.ref("camera", "button")
 const PipFocus = Html.ref("pip", "button")
 const GuideNext = Html.ref("guide-next", "button")
 const GuidePrevious = Html.ref("guide-previous", "button")
@@ -252,7 +345,7 @@ const saveSources = Command.make("SaveSources", { args: { sources: Schema.Array(
   }))
 
 const canAttemptLock = (m: Model) => m.phase === "Guessing" && m.mode === "Guess" &&
-  m.atlas && m.photo === "Ready"
+  !m.lockRequest && (m.lockDraft !== null || m.result !== null || m.atlas && m.photo === "Ready")
 
 function frameSource(round: Observation, attempt = 0) {
   const source = `${BASE}${round.image}`
@@ -271,7 +364,7 @@ const load = Command.make("Load", {}, () => reader.load.pipe(
   }),
   Effect.catch(error => Effect.succeed(M.Failed({ error: error.message }))),
 ))
-const occlusionSelector = ".pip-hit, .pip-size, .pilot, .coordinate-ribbon, .flight-head > *, .utility > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip"
+const occlusionSelector = ".pip-hit, .pip-size, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .utility > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip"
 function labelExclusions() {
   const host = document.getElementById("sky-labels")
   if (!host || !labels) return
@@ -303,8 +396,20 @@ function applyOverlays(target: Atlas) {
   target.setGrid(wantedOverlays.layers.grid, wantedOverlays.gridOpacity)
   target.setProjection(wantedOverlays.projection)
 }
+function applyExploreOverlays(target: Atlas, view: ExploreView) {
+  target.setImageryLayers(activeSurveys(view.overlays.surveys, view.solo))
+  target.setGrid(view.overlays.layers.grid, view.overlays.gridOpacity)
+  target.setProjection(view.overlays.projection)
+  target.setSimbadVisible(view.overlays.layers.simbad)
+}
 const setOverlays = Command.make("SetOverlays", { args: { preferences: OverlayPreferences, solo: Schema.NullOr(SurveyId) } },
   ({ preferences, solo }) => Effect.sync(() => {
+    if (exploreView) {
+      updateExplore({ overlays: preferences, solo })
+      const atlas = sky.current()
+      if (atlas && exploreView) applyExploreOverlays(atlas, exploreView)
+      return M.Done()
+    }
     if (wantedOverlays !== preferences) {
       wantedOverlays = preferences
       clearTimeout(preferenceTimer)
@@ -314,7 +419,7 @@ const setOverlays = Command.make("SetOverlays", { args: { preferences: OverlayPr
     if (!overlayFrame) overlayFrame = requestAnimationFrame(() => {
       overlayFrame = 0
       const atlas = sky.current()
-      if (atlas) applyOverlays(atlas)
+        if (atlas && !exploreView) applyOverlays(atlas)
     })
     return M.Done()
   }))
@@ -326,8 +431,8 @@ function storeOverlays() {
   preferenceTimer = 0
   preferences.setItem(surveySettingsKey, JSON.stringify(storagePreferences(wantedOverlays)))
 }
-const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty, seed: Schema.String } }, ({ round, difficulty, seed }) =>
-  sky.mount(({ startAtlas, boundary, mountLabels }) => {
+function mountAtlas(binding?: { round: Observation; difficulty: typeof Difficulty.Type; seed: string }) {
+  return sky.mount(({ startAtlas, boundary, mountLabels }) => {
     const host = document.getElementById("atlas")
     if (!host) return Result.fail(new Error("Missing sky mount."))
     const atlas = startAtlas(host, boundary, readout, point => events.dispatchEvent(new CustomEvent("pin", { detail: point })),
@@ -349,9 +454,23 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
       stops.push(atlas.subscribeImageryLayersStatus(status => events.dispatchEvent(new CustomEvent("imagery-status", { detail: status }))))
       stops.push(atlas.subscribeImageryBackdropStatus(status => events.dispatchEvent(new CustomEvent("imagery-backdrop", { detail: status }))))
       stops.push(atlas.subscribeSurveyHints(hints => events.dispatchEvent(new CustomEvent("survey-hints", { detail: hints }))))
-      applyOverlays(atlas)
-      atlas.round(round, { difficulty, seed })
-      atlas.setSimbadVisible(wantedLayers.simbad)
+      if (binding) {
+        applyOverlays(atlas)
+        atlas.round(binding.round, binding)
+        atlas.setSimbadVisible(wantedLayers.simbad)
+      } else if (exploreView) {
+        const initial = exploreView
+        applyExploreOverlays(atlas, initial)
+        atlas.setExploreMarker(initial.marker)
+        atlas.restoreExploreCamera(initial.camera)
+        stops.push(atlas.subscribeExploreCamera(camera => {
+          if (!exploreView) return
+          const previous = exploreView.camera
+          if (camera.center[0] === previous.center[0] && camera.center[1] === previous.center[1] &&
+              camera.horizontalFov === previous.horizontalFov && camera.roll === previous.roll && camera.projection === previous.projection) return
+          updateExplore({ camera })
+        }))
+      }
       const labelHost = document.getElementById("sky-labels")
       if (labelHost) {
         labels = mountLabels(labelHost, atlas)
@@ -367,7 +486,10 @@ const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty
   }).pipe(
     Effect.map(ready => ready && M.AtlasReady() || M.Done()),
     Effect.catch(() => Effect.succeed(M.AtlasFailed())),
-  ))
+  )
+}
+const boot = Command.make("Boot", { args: { round: Round, difficulty: Difficulty, seed: Schema.String } }, mountAtlas)
+const bootExplore = Command.make("BootExplore", {}, () => mountAtlas())
 const decodePhoto = Command.make("DecodePhoto", { args: {
   request: Schema.Number, catalog: Catalog, seed: Schema.String, sources: TelescopeSources, index: Schema.Number, retry: Schema.Number,
 } }, ({ request, catalog, seed, sources, index, retry }) =>
@@ -475,6 +597,7 @@ const opposite = (mode: Model["mode"]) => {
 }
 const isFlight = (m: Model) => m.phase === "Guessing" || m.phase === "Reveal" || m.phase === "Review"
 const visibleLayers = (m: Model) => {
+  if (m.phase === "Explore") return m.overlays.layers
   if ((m.phase === "Guessing" || m.phase === "Review") && m.mode === "Guess") return m.overlays.layers
   return noLayers
 }
@@ -505,18 +628,17 @@ function opacityValue(value: string) {
   return 0
 }
 
-const decodeJournalSort = Schema.decodeUnknownOption(JournalSort)
 const decodeJournalTelescope = Schema.decodeUnknownOption(TelescopeSource)
 const sortLabels = { newest: "Newest first", oldest: "Oldest first", "best-sky": "Best sky accuracy", "worst-sky": "Worst sky accuracy" }
 const makeGame = (journal: ObservationJournal["Service"]) => {
   const readJournal = Command.make("ReadJournal", { args: { id: Schema.Int, sort: JournalSort } }, ({ id, sort }) =>
     journal.list(sort).pipe(Effect.map(listing => M.JournalRead({ id, listing }))))
-  const writeJournal = Command.make("WriteJournal", { args: { reveal: JournalReveal } }, ({ reveal }) =>
+  const writeJournal = Command.make("WriteJournal", { args: { request: Schema.String, reveal: JournalReveal } }, ({ request, reveal }) =>
     journal.record(reveal).pipe(Effect.match({
-      onFailure: () => M.JournalWrite({ saved: false }),
-      onSuccess: () => M.JournalWrite({ saved: true }),
+      onFailure: () => M.JournalWrite({ request, outcome: "invalid" }),
+      onSuccess: value => M.JournalWrite({ request, outcome: value.storage }),
     })))
-  return Html.component({ name: "AstraGuessr", model: Model, message: M }).make({
+  return Html.component({ name: "AstroGuessr", model: Model, message: M }).make({
   init: $ => {
     wantedOverlays = decodePreferences(preferences.getItem(surveySettingsKey))
     const difficulty = savedDifficulty()
@@ -528,8 +650,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     soloSurvey: null, imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
     journalOpen: false, journalSort: "newest", journalGrouped: false, journalReadId: 0,
-    journalLoading: false, journalWriteFailed: false, journal: null,
+    journalLoading: false, journal: null,
     reviewing: null, reviewOrigin: "Select", journalReviewFailed: false,
+    flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
+    surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0],
     music: "Off",
     }).run(load.make())
   },
@@ -538,7 +662,91 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const sources = listSources(rounds, boards)
       if (!sources.length) return $.evolve({ phase: "Error", error: "No telescope observations were available." })
       return $.evolve({ phase: "Select", catalog: rounds, seed, sources: savedSources(sources), availableSources: sources })
-        .run(warmCamera.make(), HtmlCommand.focus(SelectFocus, done))
+        .run(warmCamera.make(), readLocation.make())
+    },
+    RouteChanged: $ => {
+      const m = $.model
+      if (m.phase === "Loading") return m
+      const location = router.current()
+      cancelExploreWrite()
+      if (exploreView) sky.clear()
+      exploreView = undefined
+      exploreHash = ""
+      const leaving = { ...resetRound, phase: "Select", mode: "Observation", round: null,
+        ...noHistory, index: 0, expanded: false, tour: 0, journalOpen: false, reviewing: null, pendingAttempt: "",
+        photo: "Loading", photoRequest: m.photoRequest + 1, photoAttempt: 0, routeNotice: "",
+        journalReviewFailed: false, sharedScore: null, shareLink: "", shareNotice: "", flightId: "",
+        difficulty: savedDifficulty(), sources: savedSources(m.availableSources), seed: newSeed(),
+        atlas: !!sky.current(), atlasError: false, overlays: wantedOverlays, soloSurvey,
+        surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "",
+        galactic: false } satisfies Partial<Model>
+      const cleanup = [stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers })]
+      const unavailable = "This flight page isn’t available in this browser."
+      if (location.kind === "invalid") return $.evolve({ ...leaving, routeNotice: "This AstroGuessr address is invalid." })
+        .run(...cleanup, HtmlCommand.focus(SelectFocus, done))
+      const route = location.route
+      if (route.kind === "home") return $.evolve(leaving).run(...cleanup, HtmlCommand.focus(SelectFocus, done))
+      if (route.kind === "score") return $.evolve({ ...leaving, phase: "SharedScore", sharedScore: route.summary })
+        .run(...cleanup, HtmlCommand.focus(SummaryFocus, done))
+      if (route.kind === "explore") {
+        sky.clear()
+        exploreView = route.view
+        exploreHash = window.location.hash
+        return $.evolve({ ...leaving, phase: "Explore", mode: "Guess", atlas: false,
+          overlays: route.view.overlays, soloSurvey: route.view.solo, inspector: route.view.inspector,
+          expandedSurveys: route.view.expandedSurveys, cameraOpen: route.view.cameraOpen,
+          exploreMarker: route.view.marker, surveyFilters: route.view.filters, exploreCenter: route.view.camera.center,
+          imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", detailStatus: "idle", catalogStatus: "off" })
+          .run(stopMotion.make(), discardPhoto.make(), updateFrame.make({ galactic: false }), setLabels.make({ layers: route.view.overlays.layers }),
+            bootExplore.make(), HtmlCommand.focus(SkyFocus, done))
+      }
+      if (route.kind === "astrodex" || route.kind === "attempt") {
+        const id = m.journalReadId + 1
+        const returnFlightId = route.kind === "attempt" && route.returnFlightId
+        const report = returnFlightId && checkpoints.load(returnFlightId, { kind: "report" })
+        const origin = report && report.status === "ready" && report.snapshot.round === null && report.snapshot
+        const attemptId = route.kind === "attempt" && route.attemptId || ""
+        return $.evolve({ ...leaving, ...(origin && { ...origin, phase: "Summary", flightId: returnFlightId || "" }), round: null,
+          journalOpen: true, journalSort: route.sort, journalGrouped: route.grouped, journalLoading: true,
+          journalReadId: id, pendingAttempt: attemptId })
+          .run(...cleanup, readJournal.make({ id, sort: route.sort }), HtmlCommand.focus(JournalFocus, done))
+      }
+      if (route.kind === "report") {
+        const saved = checkpoints.load(route.flightId, { kind: "report" })
+        if (saved.status !== "ready" || saved.snapshot.round !== null || saved.snapshot.stats.count < 1) {
+          return $.evolve({ ...leaving, routeNotice: unavailable }).run(...cleanup, HtmlCommand.focus(SelectFocus, done))
+        }
+        return $.evolve({ ...leaving, ...saved.snapshot, round: null, flightId: route.flightId, phase: "Summary" })
+          .run(...cleanup, HtmlCommand.focus(SummaryFocus, done))
+      }
+      const saved = checkpoints.load(route.flightId, roundSlot(route.roundIndex))
+      if (saved.status !== "ready" || !saved.snapshot.round) {
+        return $.evolve({ ...leaving, routeNotice: unavailable }).run(...cleanup, HtmlCommand.focus(SelectFocus, done))
+      }
+      const { round: state, seed, difficulty, sources, stats, history } = saved.snapshot
+      const selected = observationAt(m.catalog, seed, sources, route.roundIndex)
+      if (Result.isFailure(selected) || selected.success.observation.id !== state.observationId ||
+        route.view === "reveal" && (!state.pin || !state.result) || state.lockDraft && (!state.pin || state.result)) {
+        return $.evolve({ ...leaving, routeNotice: unavailable }).run(...cleanup, HtmlCommand.focus(SelectFocus, done))
+      }
+      const entry = selected.success
+      const round = entry.observation, index = route.roundIndex, request = m.photoRequest + 1
+      const phase = route.view === "reveal" && "Reveal" || "Guessing"
+      const mode = route.view === "observation" && "Observation" || "Guess"
+      const bound = { round, difficulty, seed }
+      const pin = Option.fromNullOr(state.pin)
+      const update = $.evolve({ ...leaving, phase, mode, flightId: route.flightId, round, index, seed, difficulty, sources, stats, history,
+        pin, range: state.range, result: state.result, lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
+        hint: state.hint, started: state.started, now: Date.now(),
+        attemptId: state.attemptId, journalThumb: journalThumbnail(entry), romanCrop: entry.kind === "mosaic", photoRequest: request })
+      const focus = route.view === "reveal" && RevealFocus || (mode === "Guess" && SkyFocus || OpticFocus)
+      const labels = setLabels.make({ layers: visibleLayers({ ...m, phase, mode }) })
+      if (!leaving.atlas) return update.run(stopMotion.make(), labels, boot.make(bound),
+        decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), HtmlCommand.focus(focus, done))
+      return update.run(stopMotion.make(), labels, syncAtlas.make(bound),
+        ...(Option.isSome(pin) && [syncAtlas.make({ point: pin.value })] || []),
+        ...(phase === "Reveal" && [steer.make({ action: "reveal" })] || []),
+        decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), HtmlCommand.focus(focus, done))
     },
     Difficulty: ($, { difficulty }) => {
       if ($.model.phase !== "Select") return $.model
@@ -565,9 +773,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const round = entry.observation, request = m.photoRequest + 1
       let tour: typeof Tour.Type = 0
       if (!hasSeenTour()) tour = 1
-      const update = $.evolve({ phase: "Guessing", round, romanCrop: entry.kind === "mosaic", tour,
-        attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
-        photo: "Loading", photoRequest: request, photoAttempt: 0 })
+      const next = { phase: "Guessing", round, romanCrop: entry.kind === "mosaic", tour,
+        attemptId: crypto.randomUUID(), flightId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
+        photo: "Loading", photoRequest: request, photoAttempt: 0 } satisfies Partial<Model>
+      const checkpoint = { ...m, ...next }
+      saveRound(checkpoint)
+      navigate(playRoute(checkpoint, "observation"))
+      const update = $.evolve(next)
       const roundArgs = { round, difficulty: m.difficulty, seed: m.seed }
       const commands = [m.atlas && syncAtlas.make(roundArgs) || boot.make(roundArgs), decodePhoto.make(photoArgs(m, sources.value, request, 0))]
       if (tour === 1) return update.run(...commands, HtmlCommand.focus(PipFocus, done))
@@ -575,19 +787,23 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     Home: $ => {
       const m = $.model
+      navigate({ kind: "home" })
+      if (m.phase === "SharedScore" || m.phase === "Explore" || m.phase === "Error" || m.routeNotice) return $.run(readLocation.make())
       if (m.journalOpen && m.phase === "Select") {
         return $.evolve({ journalOpen: false }).run(HtmlCommand.focus(SelectFocus, done))
       }
       if (!isFlight(m) && m.phase !== "Summary") return m
       return $.evolve({
         ...resetRound, ...noHistory, phase: "Select", mode: "Observation", index: 0, expanded: false, round: null, romanCrop: false, seed: newSeed(),
-        tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1, journalOpen: false, reviewing: null,
+        tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1, journalOpen: false, reviewing: null, flightId: "",
+        difficulty: savedDifficulty(), sources: savedSources(m.availableSources),
       }).run(stopMotion.make(), setLabels.make({ layers: noLayers }), discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
     },
     OpenJournal: $ => {
       const m = $.model
       if (m.journalOpen || (m.phase !== "Select" && m.phase !== "Summary")) return m
       const id = m.journalReadId + 1
+      navigate({ kind: "astrodex", sort: m.journalSort, grouped: m.journalGrouped })
       return $.evolve({ journalOpen: true, journalLoading: true, journalReadId: id, journalReviewFailed: false })
         .run(readJournal.make({ id, sort: m.journalSort }), HtmlCommand.focus(JournalFocus, done))
     },
@@ -595,16 +811,22 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const m = $.model
       if (!m.journalOpen) return m
       let focus = LaunchJournalFocus
-      if (m.phase === "Summary") focus = ReportJournalFocus
-      return $.evolve({ journalOpen: false }).run(HtmlCommand.focus(focus, done))
+      if (m.phase === "Summary") {
+        focus = ReportJournalFocus
+        navigate({ kind: "report", flightId: m.flightId })
+      } else navigate({ kind: "home" })
+      return $.evolve({ journalOpen: false, pendingAttempt: "" }).run(HtmlCommand.focus(focus, done))
     },
-    ReviewAttempt: ($, { attemptId }) => {
+    ReviewAttempt: ($, { attemptId, readId }) => {
       const m = $.model
       if (!m.journalOpen || (m.phase !== "Select" && m.phase !== "Summary")) return m
+      if (readId !== undefined && (readId !== m.journalReadId || m.pendingAttempt !== attemptId)) return m
       const entry = m.journal?.entries.find(item => item.attemptId === attemptId)
-      if (!entry) return m
+      if (!entry) return $.evolve({ journalReviewFailed: true, pendingAttempt: "" })
       const saved = reconstructSavedAttempt(entry, m.catalog, boards)
-      if (saved.status !== "ready") return $.evolve({ journalReviewFailed: true })
+      if (saved.status !== "ready") return $.evolve({ journalReviewFailed: true, pendingAttempt: "" })
+      if (m.pendingAttempt !== attemptId) navigate({ kind: "attempt", attemptId, sort: m.journalSort, grouped: m.journalGrouped,
+        ...(m.phase === "Summary" && { returnFlightId: m.flightId }) })
       const page = document.querySelector(".journal-page")
       journalPosition = page?.scrollTop ?? 0
       const request = m.photoRequest + 1
@@ -615,7 +837,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         range: entry.version === 1 && { points: entry.score.distance, guessLy: entry.guess.distanceLy } || null }
       const update = $.evolve({ ...resetRound, phase: "Review", mode: "Guess", reviewing: entry, reviewOrigin: m.phase,
         round, result, pin: Option.some(entry.guess.point), romanCrop: saved.round.kind === "mosaic",
-        expanded: false, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false })
+        expanded: false, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false, pendingAttempt: "" })
       return update.run(stopMotion.make(), setLabels.make({ layers: m.overlays.layers }),
         m.atlas && syncAtlas.make({ ...bound, point: entry.guess.point }) || boot.make(bound),
         decodeReviewPhoto.make({ request, entry, catalog: m.catalog, retry: 0 }), HtmlCommand.focus(RevealFocus, done),
@@ -624,35 +846,106 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     BackToJournal: $ => {
       const m = $.model
       if (!m.reviewing || m.phase !== "Review") return m
+      navigate({ kind: "astrodex", sort: m.journalSort, grouped: m.journalGrouped })
       return $.evolve({ ...resetRound, phase: m.reviewOrigin, mode: "Observation", reviewing: null,
         round: null, romanCrop: false, expanded: false, photoRequest: m.photoRequest + 1 })
         .run(stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers }),
           restoreJournal.make({ attemptId: m.reviewing.attemptId }))
     },
-    GroupJournal: $ => $.evolve({ journalGrouped: !$.model.journalGrouped }),
+    GroupJournal: $ => {
+      const m = $.model
+      navigate({ kind: "astrodex", sort: m.journalSort, grouped: !m.journalGrouped }, "replace")
+      return $.evolve({ journalGrouped: !m.journalGrouped, shareLink: "", shareNotice: "" })
+    },
     SortJournal: ($, { sort }) => {
       const m = $.model
       if (!m.journalOpen || sort === m.journalSort) return m
       const id = m.journalReadId + 1
+      navigate({ kind: "astrodex", sort, grouped: m.journalGrouped }, "replace")
       return $.evolve({ journalSort: sort, journalLoading: true, journalReadId: id }).run(readJournal.make({ id, sort }))
     },
     JournalRead: ($, { id, listing }) => {
       if (!$.model.journalOpen || $.model.journalReadId !== id) return $.model
-      return $.evolve({ journal: listing, journalLoading: false })
+      const update = $.evolve({ journal: listing, journalLoading: false })
+      if ($.model.pendingAttempt) return update.run(readAttempt.make({ attemptId: $.model.pendingAttempt, readId: id }))
+      return update
     },
-    JournalWrite: ($, { saved }) => {
+    ShareScore: $ => {
       const m = $.model
-      if (!saved) return $.evolve({ journalWriteFailed: true })
-      if (!m.journalOpen) return m
-      const id = m.journalReadId + 1
-      return $.evolve({ journalReadId: id }).run(readJournal.make({ id, sort: m.journalSort }))
+      if (!m.journalOpen || m.journalLoading) return m
+      const hash = astrodexScoreHash(summarizeAstrodex(m.journal?.entries ?? []))
+      if (!hash) return $.evolve({ shareNotice: "This score could not be shared." })
+      const url = absoluteLink(hash)
+      return $.evolve({ shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
+    },
+    ShareDone: ($, { url, copied }) => {
+      if ($.model.shareLink !== url) return $.model
+      return $.evolve({ shareNotice: copied && "Link copied." || "Copy the link below." })
+    },
+    OpenExplore: $ => {
+      if (!navigate({ kind: "explore", view: defaultExploreView })) return $.model
+      return $.run(readLocation.make())
+    },
+    ShareExplore: $ => {
+      flushExplore()
+      if (!exploreView) return $.model
+      const url = absoluteLink(`#/explore?${encodeExploreView(exploreView)}`)
+      return $.evolve({ shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
+    },
+    ExploreLocate: $ => {
+      if (!exploreView) return $.model
+      const raField = document.getElementById("explore-ra"), decField = document.getElementById("explore-dec")
+      if (!(raField instanceof HTMLInputElement) || !(decField instanceof HTMLInputElement)) return $.model
+      const ra = raField.valueAsNumber, dec = decField.valueAsNumber
+      if (!Number.isFinite(ra) || ra < 0 || ra >= 360 || !Number.isFinite(dec) || Math.abs(dec) > 90) {
+        return $.evolve({ exploreLocationError: "Enter RA from 0 to less than 360° and Dec from −90 to 90°." })
+      }
+      const atlas = sky.current()
+      if (atlas) {
+        const current = atlas.readExploreCamera() ?? exploreView.camera
+        atlas.restoreExploreCamera({ ...current, center: [ra, dec] })
+        updateExplore({ camera: atlas.readExploreCamera() ?? current })
+      }
+      return $.evolve({ exploreLocationError: "" })
+    },
+    ClearExploreMarker: $ => {
+      if (!exploreView) return $.model
+      sky.current()?.setExploreMarker(null)
+      updateExplore({ marker: null })
+      return $.evolve({ exploreMarker: null })
+    },
+    ExploreCenter: ($, { point }) => {
+      const m = $.model
+      if (m.phase !== "Explore" || point[0] === m.exploreCenter[0] && point[1] === m.exploreCenter[1]) return m
+      return $.evolve({ exploreCenter: point })
+    },
+    FilterSurveys: ($, { filters }) => {
+      updateExplore({ filters })
+      return $.evolve({ surveyFilters: filters })
+    },
+    JournalWrite: ($, { request, outcome }) => {
+      const m = $.model
+      const location = router.current()
+      if (m.phase !== "Guessing" || request !== m.lockRequest || !m.round || !m.lockDraft || location.kind === "invalid" ||
+        location.route.kind !== "play" || location.route.flightId !== m.flightId || location.route.roundIndex !== m.index ||
+        location.route.view !== "guess") return m
+      if (outcome === "invalid") return $.evolve({ lockRequest: "", journalWriteFailed: true }).run(HtmlCommand.focus(LockFocus, done))
+      const revealed = { ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
+        lockRequest: "", lockDraft: null, sessionOnly: outcome === "memory", hintsOpen: false, inspector: null,
+        cameraOpen: false, resultOpen: false } satisfies Partial<Model>
+      saveRound({ ...m, ...revealed })
+      navigate(playRoute(m, "reveal"))
+      return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }),
+        saveTour.make(), HtmlCommand.focus(RevealFocus, done))
     },
     Photo: ($, { request, ready }) => {
       const m = $.model
       if (m.photoRequest !== request || m.photo !== "Loading") return m
       if (!ready) return $.evolve({ photo: "Error" })
       if (m.phase !== "Guessing") return $.evolve({ photo: "Ready" })
+      if (m.started) return $.evolve({ photo: "Ready" })
       const start = Date.now()
+      saveRound({ ...m, started: start })
       return $.evolve({ photo: "Ready", started: start, now: start })
     },
     RetryPhoto: $ => {
@@ -673,6 +966,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     AtlasReady: $ => {
       const m = $.model
       const update = $.evolve({ atlas: true, atlasError: false })
+      if (m.phase === "Guessing" && Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }))
       if (m.phase !== "Reveal" && m.phase !== "Review") return update
       const reveal = steer.make({ action: "reveal", savedAttempt: m.reviewing?.attemptId })
       if (Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }), reveal)
@@ -680,6 +974,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     AtlasFailed: $ => $.evolve({ atlasError: true, detailStatus: "idle", catalogStatus: "off" }),
     Retry: $ => {
+      if ($.model.phase === "Explore" && $.model.atlasError) return $.evolve({ atlasError: false }).run(bootExplore.make())
       const round = current($.model)
       if ($.model.atlas || !$.model.atlasError || !round) return $.model
       return $.evolve({ atlasError: false }).run(boot.make({
@@ -690,8 +985,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     MusicChanged: ($, { state }) => $.evolve({ music: state }),
     DetailChanged: ($, { status }) => $.evolve({ detailStatus: status }),
     CatalogChanged: ($, { status }) => $.evolve({ catalogStatus: status }),
-    ToggleCamera: $ => $.evolve({ cameraOpen: !$.model.cameraOpen, hintsOpen: false, inspector: null })
-      .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
+    ToggleCamera: $ => {
+      const cameraOpen = !$.model.cameraOpen
+      updateExplore({ cameraOpen, inspector: null })
+      return $.evolve({ cameraOpen, hintsOpen: false, inspector: null })
+        .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) }))
+    },
     ResultDetails: $ => {
       const m = $.model
       if (m.phase !== "Reveal" && m.phase !== "Review") return m
@@ -700,7 +999,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return update
     },
     Mode: ($, { mode }) => {
-      if (!isFlight($.model) || mode === $.model.mode) return $.model
+      if (!isFlight($.model) || mode === $.model.mode || $.model.lockRequest) return $.model
+      navigateMode($.model, mode)
       const update = $.evolve({ mode, inspector: null })
       const layerCommand = setLabels.make({ layers: visibleLayers({ ...$.model, mode }) })
       if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, inspector: null, tour: 2 })
@@ -709,8 +1009,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
     },
     Swap: $ => {
-      if (!isFlight($.model)) return $.model
+      if (!isFlight($.model) || $.model.lockRequest) return $.model
       const mode = opposite($.model.mode)
+      navigateMode($.model, mode)
       const update = $.evolve({ mode, inspector: null })
       const layerCommand = setLabels.make({ layers: visibleLayers({ ...$.model, mode }) })
       if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, inspector: null, tour: 2 })
@@ -719,14 +1020,19 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
     },
     Expand: $ => $.evolve({ expanded: !$.model.expanded }).run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
-    ToggleInspector: ($, { inspector }) => $.evolve({
-      inspector: $.model.inspector !== inspector && inspector || null, cameraOpen: false, hintsOpen: false, surveyDetails: null,
-    })
-      .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
-    DismissInspector: $ => {
+    ToggleInspector: ($, { inspector }) => {
+      const next = $.model.inspector !== inspector && inspector || null
+      updateExplore({ inspector: next, cameraOpen: false })
+      return $.evolve({ inspector: next, cameraOpen: false, hintsOpen: false, surveyDetails: null })
+        .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) }))
+    },
+    DismissInspector: ($, { outside }) => {
       const m = $.model
       if (!m.inspector) return m
-      return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+      updateExplore({ inspector: null })
+      const closed = $.evolve({ inspector: null, surveyDetails: null })
+      if (outside) return closed
+      return closed.run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
     },
     ChooseProjection: ($, { id }) => {
       const m = $.model
@@ -739,7 +1045,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays, soloSurvey: null }).run(setOverlays.make({ preferences: overlays, solo: null }))
     },
-    ToggleSurveyDetails: ($, { id }) => $.evolve({ surveyDetails: $.model.surveyDetails !== id && id || null }),
+    ToggleSurveyDetails: ($, { id }) => {
+      const m = $.model
+      if (m.phase !== "Explore") return $.evolve({ surveyDetails: m.surveyDetails !== id && id || null })
+      const expandedSurveys = m.expandedSurveys.includes(id) && m.expandedSurveys.filter(item => item !== id) ||
+        [...m.expandedSurveys, id]
+      updateExplore({ expandedSurveys })
+      return $.evolve({ expandedSurveys })
+    },
     RetrySurvey: ($, { id }) => {
       const m = $.model
       if (m.imageryStatuses[id] !== "unavailable" && !(id === "dss2" && m.backdropStatus === "unavailable")) return m
@@ -794,28 +1107,46 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const m = $.model
       if (m.tour !== 0) return $.evolve({ tour: 0, inspector: null })
         .run(saveTour.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(GuideFocus, done))
-      if (m.inspector) return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+      if (m.inspector) {
+        updateExplore({ inspector: null })
+        return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+      }
+      if (m.science) return $.evolve({ science: false }).run(restoreScienceFocus.make())
+      if (m.hintsOpen) return $.evolve({ hintsOpen: false }).run(HtmlCommand.focus(HintFocus, done))
+      if (m.cameraOpen) {
+        updateExplore({ cameraOpen: false })
+        return $.evolve({ cameraOpen: false }).run(stopMotion.make(), HtmlCommand.focus(CameraFocus, done))
+      }
       return m
     },
     Pin: ($, { point }) => {
       const m = $.model
-      if (m.phase !== "Guessing" || m.mode !== "Guess") return m
+      if (m.phase === "Explore") {
+        sky.current()?.setExploreMarker(point)
+        updateExplore({ marker: point })
+        return $.evolve({ exploreMarker: point })
+      }
+      if (m.phase !== "Guessing" || m.mode !== "Guess" || m.result || m.lockDraft) return m
       const command = syncAtlas.make({ point })
       const placed = { pin: Option.some(point), missingGuess: { ...m.missingGuess, pin: false } }
+      saveRound({ ...m, ...placed })
       if (m.tour === 2 || m.tour === 3) return $.evolve({ ...placed, tour: 4, inspector: "projection" })
         .run(command, HtmlCommand.focus(GuideNext, done))
       return $.evolve(placed).run(command)
     },
     Range: ($, { value }) => {
       const m = $.model
-      if (m.phase !== "Guessing" || m.mode !== "Guess" || !requiresDistance(m.difficulty) || !Number.isFinite(value)) return m
-      return $.evolve({ range: acceptRangeInput(m.range, value), missingGuess: { ...m.missingGuess, range: false } })
+      if (m.phase !== "Guessing" || m.mode !== "Guess" || m.result || m.lockDraft || !requiresDistance(m.difficulty) || !Number.isFinite(value)) return m
+      const range = acceptRangeInput(m.range, value)
+      saveRound({ ...m, range })
+      return $.evolve({ range, missingGuess: { ...m.missingGuess, range: false } })
     },
     SetRange: $ => {
       const m = $.model
-      if (m.phase !== "Guessing" || m.mode !== "Guess" || !requiresDistance(m.difficulty) || m.range.accepted) return m
+      if (m.phase !== "Guessing" || m.mode !== "Guess" || m.result || m.lockDraft || !requiresDistance(m.difficulty) || m.range.accepted) return m
       const range = { ...m.range, accepted: true }
       const confirmed = { range, missingGuess: { ...m.missingGuess, range: false } }
+      saveRound({ ...m, range })
       if (m.tour === 7) return $.evolve({ ...confirmed, tour: 8 }).run(HtmlCommand.focus(LockFocus, done))
       return $.evolve(confirmed).run(HtmlCommand.focus(RangeFocus, done))
     },
@@ -823,25 +1154,48 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const galactic = !$.model.galactic
       return $.evolve({ galactic }).run(updateFrame.make({ galactic }))
     },
-    Hint: $ => $.evolve({ hintsOpen: true, hint: Math.min($.model.hint + 1, 2) }).run(setLabels.make({ layers: visibleLayers($.model) })),
-    ToggleHints: $ => $.evolve({ hintsOpen: !$.model.hintsOpen, inspector: null })
-      .run(setLabels.make({ layers: visibleLayers($.model) })),
+    Hint: $ => {
+      const m = $.model
+      if (m.lockDraft || m.result) return m
+      const hint = Math.min(m.hint + 1, 2)
+      if (m.phase === "Guessing") saveRound({ ...m, hint })
+      return $.evolve({ hintsOpen: true, hint }).run(setLabels.make({ layers: visibleLayers(m) }))
+    },
+    ToggleHints: $ => {
+      const m = $.model
+      const update = $.evolve({ hintsOpen: !m.hintsOpen, inspector: null })
+      const labels = setLabels.make({ layers: visibleLayers(m) })
+      if (m.hintsOpen) return update.run(labels, HtmlCommand.focus(HintFocus, done))
+      return update.run(labels)
+    },
     Tick: $ => $.evolve({ now: Date.now() }),
     Zoom: ($, { scale }) => $.run(zoomOptics.make({ scale })),
     Camera: ($, { action }) => {
       if ($.model.mode !== "Guess" || !$.model.atlas) return $.model
+      if (action === "pinCenter" && ($.model.lockDraft || $.model.result)) return $.model
+      if (exploreView && action === "reset") {
+        const camera = { ...defaultExploreView.camera, projection: $.model.overlays.projection }
+        sky.current()?.restoreExploreCamera(camera)
+        updateExplore({ camera })
+        return $.model
+      }
       return $.run(steer.make({ action, savedAttempt: $.model.reviewing?.attemptId }))
     },
     Fit: ($, { fill }) => $.run(fitOptics.make({ fill })),
-    Science: $ => $.evolve({ science: !$.model.science }),
+    Science: $ => {
+      const m = $.model
+      if (m.science) return $.evolve({ science: false }).run(restoreScienceFocus.make())
+      return $.evolve({ science: true, cameraOpen: false, inspector: null, hintsOpen: false })
+    },
     TourStart: $ => {
-      if ($.model.phase !== "Guessing") return $.model
+      if ($.model.phase !== "Guessing" || $.model.lockDraft || $.model.result) return $.model
+      navigateMode($.model, "Observation", true)
       return $.evolve({ mode: "Observation", tour: 1, hintsOpen: false, inspector: null, cameraOpen: false })
         .run(stopMotion.make(), setLabels.make({ layers: noLayers }), HtmlCommand.focus(PipFocus, done))
     },
     TourStep: ($, { direction }) => {
       const m = $.model
-      if (m.phase !== "Guessing" || m.tour === 0) return m
+      if (m.phase !== "Guessing" || m.tour === 0 || m.lockRequest) return m
       if (direction === "next" && m.tour === tourLast) {
         return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
       }
@@ -850,6 +1204,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const tour = Tour.literals[m.tour + delta]
       if (!tour) return m
       const mode = tour === 1 && "Observation" || "Guess"
+      if (mode !== m.mode) navigateMode(m, mode, true)
       const focus = direction === "previous" && tour > 1 && GuidePrevious || GuideNext
       const update = $.evolve({ tour, mode, inspector: tourInspectors[tour] ?? null, hintsOpen: false, cameraOpen: false })
       const activate = HtmlCommand.focus(focus, done)
@@ -865,6 +1220,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Submit: $ => {
       const m = $.model, round = current(m)
       if (!canAttemptLock(m) || !round) return m
+      if (m.result) {
+        navigate(playRoute(m, "reveal"))
+        return $.evolve({ phase: "Reveal", mode: "Guess" }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
+          steer.make({ action: "reveal" }), HtmlCommand.focus(RevealFocus, done))
+      }
       const distanceRequired = requiresDistance(m.difficulty)
       const guess = distanceRequired && lockedGuess(m.pin, m.range)
       if (Option.isNone(m.pin) || distanceRequired && !guess) {
@@ -874,26 +1234,28 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         return update.run(HtmlCommand.focus(RangeFocus, done))
       }
       const pin = m.pin.value
-      const directional = scoreDirection(round, pin)
-      const range = guess && { points: score(round, pin, guess.lightYears).distance, guessLy: guess.lightYears } || null
-      const result = { ...directional, range }
       const telescope = decodeJournalTelescope(round.telescope)
-      const record = []
-      if (m.journalThumb && Option.isSome(telescope)) {
-        const common = { attemptId: m.attemptId, revealedAt: new Date().toISOString(), difficulty: m.difficulty,
-          telescope: telescope.value, observation: { id: round.id, name: round.name }, thumbnail: m.journalThumb }
-        if (range) record.push(writeJournal.make({ reveal: { ...common, mode: "sky-and-distance",
-          target: { point: round.center, distanceLy: round.distanceLy }, guess: { point: pin, distanceLy: range.guessLy },
-          score: { direction: result.direction, distance: range.points },
-        } }))
-        else record.push(writeJournal.make({ reveal: { ...common, mode: "sky-only",
-          target: { point: round.center }, guess: { point: pin }, score: { direction: result.direction },
-        } }))
+      if (!m.journalThumb || Option.isNone(telescope)) return $.evolve({ journalWriteFailed: true })
+      let lockDraft = m.lockDraft
+      if (!lockDraft) {
+        const directional = scoreDirection(round, pin)
+        const range = guess && { points: score(round, pin, guess.lightYears).distance, guessLy: guess.lightYears } || null
+        lockDraft = { result: { ...directional, range }, revealedAt: new Date().toISOString() }
       }
-      return $.evolve({ ...recordResult(m, round, m.index, result), phase: "Reveal", mode: "Guess", tour: 0,
-        hintsOpen: false, inspector: null, cameraOpen: false, resultOpen: false })
-        .run(stopMotion.make(), setLabels.make({ layers: noLayers }), steer.make({ action: "reveal" }), saveTour.make(),
-          HtmlCommand.focus(RevealFocus, done), ...record)
+      const { result, revealedAt } = lockDraft
+      const common = { attemptId: m.attemptId, revealedAt, difficulty: m.difficulty,
+        telescope: telescope.value, observation: { id: round.id, name: round.name }, thumbnail: m.journalThumb }
+      const request = crypto.randomUUID()
+      // Persist the exact lock before the asynchronous write so an explicit retry cannot re-score it.
+      saveRound({ ...m, lockDraft })
+      const update = $.evolve({ lockDraft, lockRequest: request, journalWriteFailed: false })
+      if (result.range) return update.run(stopMotion.make(), writeJournal.make({ request, reveal: { ...common, mode: "sky-and-distance",
+        target: { point: round.center, distanceLy: round.distanceLy }, guess: { point: pin, distanceLy: result.range.guessLy },
+        score: { direction: result.direction, distance: result.range.points },
+      } }))
+      return update.run(stopMotion.make(), writeJournal.make({ request, reveal: { ...common, mode: "sky-only",
+        target: { point: round.center }, guess: { point: pin }, score: { direction: result.direction },
+      } }))
     },
     Next: $ => {
       const m = $.model
@@ -904,20 +1266,41 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (Result.isFailure(selected)) return $.evolve({ phase: "Error", error: selected.failure.message })
       const entry = selected.success, round = entry.observation
       const request = m.photoRequest + 1
-      return $.evolve({ ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
+      const saved = checkpoints.load(m.flightId, roundSlot(index))
+      if (saved.status === "ready") {
+        navigate(playRoute({ ...m, index }, "observation"))
+        return $.run(readLocation.make())
+      }
+      const next = { ...resetRound, phase: "Guessing", mode: "Observation", index, round, romanCrop: entry.kind === "mosaic",
         attemptId: crypto.randomUUID(), journalThumb: journalThumbnail(entry),
-        tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 })
+        tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0 } satisfies Partial<Model>
+      const checkpoint = { ...m, ...next }
+      saveRound(checkpoint)
+      navigate(playRoute(checkpoint, "observation"))
+      return $.evolve(next)
         .run(stopMotion.make(), syncAtlas.make({ round, difficulty: m.difficulty, seed: m.seed }),
           decodePhoto.make(photoArgs(m, sources.value, request, index)), HtmlCommand.focus(OpticFocus, done))
     },
     Finish: $ => {
       const m = $.model
       if (m.phase !== "Reveal") return m
+      saveCheckpoint(m, { kind: "report" })
+      navigate({ kind: "report", flightId: m.flightId })
       return $.evolve({ phase: "Summary", mode: "Observation", tour: 0, science: false, round: null, inspector: null })
         .run(stopMotion.make(), discardPhoto.make(), HtmlCommand.focus(SummaryFocus, done))
     },
   },
   subscriptions: ({ model }) => [
+    Subscription.make("route", Stream.callback<Message>(queue =>
+      Effect.acquireRelease(Effect.sync(() => router.subscribe(() => Queue.offerUnsafe(queue, M.RouteChanged()))),
+        unsubscribe => Effect.sync(unsubscribe)))),
+    model.phase === "Explore" && Subscription.make("explore-center", Stream.fromEventListener(events, "explore-center").pipe(
+      Stream.filterMap(event => {
+        if (event instanceof CustomEvent) return Result.fromOption(decodePoint(event.detail), () => "Invalid Explore center")
+        return Result.fail("Expected an Explore center")
+      }),
+      Stream.map(point => M.ExploreCenter({ point })),
+    )),
     Subscription.make("sky-detail", Stream.fromEventListener(events, "sky-detail").pipe(
       Stream.filterMap(event => {
         if (!(event instanceof CustomEvent)) return Result.fail("Expected atlas detail status")
@@ -981,23 +1364,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== "range" || field.type !== "range") return
         Queue.offerUnsafe(queue, M.Range({ value: field.valueAsNumber }))
       }
-      const change = (event: Event) => {
-        const field = event.target
-        if (!event.isTrusted || !(field instanceof HTMLSelectElement) || field.id !== "range-landmark" || !field.value) return
-        Queue.offerUnsafe(queue, M.Range({ value: Number(field.value) }))
-      }
-      return Effect.acquireRelease(Effect.sync(() => {
-        app.addEventListener("input", input, true)
-        app.addEventListener("change", change, true)
-      }), () => Effect.sync(() => {
-        app.removeEventListener("input", input, true)
-        app.removeEventListener("change", change, true)
-      }))
+      return Effect.acquireRelease(Effect.sync(() => app.addEventListener("input", input, true)),
+        () => Effect.sync(() => app.removeEventListener("input", input, true)))
     })),
     Subscription.make("shortcuts", Stream.fromEventListener(window, "keydown").pipe(
       Stream.filter(event => event instanceof KeyboardEvent),
       Stream.filter(event => {
-        if (event.key === "Escape") return true
+        if (event.key === "Escape") return !event.defaultPrevented
         const target = event.target
         if (target instanceof HTMLElement && target.closest("input, select, textarea, [contenteditable]")) return false
         return !event.repeat && !event.altKey && !event.metaKey && !event.ctrlKey && event.key.toLowerCase() === "v"
@@ -1022,11 +1395,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     })
     const comparison = compared && Result.isSuccess(compared) && compared.success
     const flight = isFlight(m)
+    const exploring = m.phase === "Explore"
+    const skyPage = flight || exploring
+    const exploreCoordinates = sexagesimal(m.exploreCenter)
     const allSources = m.sources.length === m.availableSources.length
     const entries = m.journal?.entries ?? []
-    const discoveries = new Set(entries.map(entry => entry.observation.id)).size
-    const discoveryLabel = discoveries === 1 && " discovery" || " discoveries"
-    const attemptLabel = entries.length === 1 && " attempt" || " attempts"
+    const journalSummary = summarizeAstrodex(entries)
     const journalList = (rows: readonly JournalEntry[]) => h.ol.class("journal-list").children(
       ...rows.map(entry => journalCard(h, entry, lightYears, M.ReviewAttempt({ attemptId: entry.attemptId }))),
     )
@@ -1046,6 +1420,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const pipGuide = observation && guessing && m.tour === 1
     const pinSet = Option.isSome(m.pin), rangeSet = m.range.accepted
     const canLock = canAttemptLock(m)
+    const lockInputsDisabled = !!(m.lockDraft || m.result)
     const fieldStatus = (set: boolean, missing: boolean) => {
       if (set) return "provided"
       if (missing) return "missing"
@@ -1053,6 +1428,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     }
     const button = (label: string, message: Message, className = "", variant: "primary" | "secondary" = "secondary") =>
       actionButton(h, message, { className, variant }).children(label)
+    const sharing = (label: string) => h.div.class("share-link-box").children(
+      h.p.attr("role", "status").children(m.shareNotice),
+      m.shareLink && h.label.children(label, h.input.attrs({ type: "url", readonly: "" }).value(m.shareLink)),
+    )
+    const scoreSummary = (summary: typeof journalSummary) => h.div.class("journal-summary").children(
+      h.span.children(number.format(summary.totalScore), ` / ${number.format(summary.possibleScore)} total points`),
+      h.span.children(number.format(summary.discoveries), summary.discoveries === 1 && " discovery" || " discoveries"),
+      h.span.children(number.format(summary.attempts), summary.attempts === 1 && " attempt" || " attempts"),
+    )
     const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
     const inspectorButton = (label: string, inspector: NonNullable<typeof Inspector.Type>, controls: string) =>
@@ -1070,11 +1454,19 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     }
     const surveyOrder = completeSurveyOrder(m.overlays.surveys)
     const enabledSurveys = surveyOrder.filter(layer => layer.enabled)
+    const visibleSurveys = surveyOrder.filter(layer => surveyMatchesFilters(layer.id, m.surveyFilters))
+    const hiddenSelections = surveyOrder.filter(layer => (layer.enabled || layer.id === m.soloSurvey) &&
+      !surveyMatchesFilters(layer.id, m.surveyFilters)).length
+    const filtered = Object.values(m.surveyFilters).some(value => value !== "all")
+    const wavelengthLabel = { all: "All wavelengths", optical: "Optical", infrared: "Infrared",
+      ultraviolet: "Ultraviolet", "x-ray": "X-ray", "gamma-ray": "Gamma ray" }
+    const coverageLabel = { all: "Any coverage", "all-sky": "All sky", partial: "Partial sky" }
+    const detailLabelByValue = { all: "Any detail", fine: "Fine (≤1″/px)", medium: "Medium (>1–5″/px)", coarse: "Coarse (>5″/px)" }
     const surveyIndex = (id: typeof SurveyId.Type) => surveyOrder.findIndex(layer => layer.id === id)
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
     const identity = () => h.img.class("identity-lockup").attrs({
-      src: `${BASE}astraguessr-lockup.svg`, alt: "AstraGuessr", width: "1876", height: "280",
+      src: `${BASE}astroguessr-lockup.svg`, alt: "AstroGuessr", width: "1876", height: "280",
     })
     const badge = (label: string, status: ReturnType<typeof fieldStatus>) => {
       let variant = "amber"
@@ -1134,6 +1526,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     if (!distanceRequired && pinSet) lockCopy = "Sky pin ready."
     if (!m.atlas) lockCopy = "Waiting for the atlas."
     if (m.photo !== "Ready") lockCopy = "Waiting for the observation image."
+    if (m.lockDraft && !m.lockRequest) lockCopy = "Your guess is locked. Retry save to reveal the score."
+    if (m.journalWriteFailed) lockCopy = "Could not save this guess. Retry save, or return to Launch to start a new flight."
+    if (m.lockRequest) lockCopy = "Saving the locked guess…"
+    const lockLabel = m.result && "View saved reveal" || m.lockRequest && "Saving…" ||
+      (m.journalWriteFailed || m.lockDraft) && "Retry save" || "Lock Coordinates"
     const cameraOpen = m.cameraOpen || m.tour === 3
     const cameraLabel = cameraOpen && "Hide sky camera" || "Show sky camera"
     const detailLabel = m.resultOpen && "Hide details" || "Details"
@@ -1174,17 +1571,33 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       ),
       h.div.class("view survey").attr("data-primary", yes(!observation)).children(
         h.div.ref(SkyFocus).class("atlas").attrs({
-          id: "atlas", tabindex: !observation && flight && "0" || "-1", role: "region",
-          "aria-label": reviewing && "Saved sky atlas. Arrow keys steer, plus and minus zoom, Q and E roll, 0 resets north."
+          id: "atlas", tabindex: !observation && skyPage && "0" || "-1", role: "region",
+          "aria-label": exploring && "Explore sky atlas. Drag or use arrows to pan, scroll or pinch to zoom. Click or tap to mark a location."
+            || reviewing && "Saved sky atlas. Arrow keys steer, plus and minus zoom, Q and E roll, 0 resets north."
             || "Sky atlas. Arrow keys steer, plus and minus zoom, Q and E roll, 0 resets north, Enter pins the center.",
           "aria-hidden": yes(observation),
           "aria-describedby": m.tour === 3 && "guide-3" || undefined,
         }),
-        h.div.class("sky-labels").attrs({ id: "sky-labels", "aria-hidden": "true", hidden: present(observation || !(guessing || reviewing)) }),
-        flight && !m.atlas && h.div.class("atlas-signal").attr("role", "status").children(h.i, h.span.children(surveyLabel)),
+        h.div.class("sky-labels").attrs({ id: "sky-labels", "aria-hidden": "true", hidden: present(observation || !(guessing || reviewing || exploring)) }),
+        skyPage && !m.atlas && h.div.class("atlas-signal").attr("role", "status").children(h.i, h.span.children(surveyLabel)),
       ),
       h.div.class("edge-shade").attr("aria-hidden", "true"),
       flight && h.div.class("sight-frame").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
+      exploring && h.header.class("explore-head instrument").children(
+        h.button.class("identity cockpit-home eu-btn").attrs({ type: "button", "aria-label": "Home" })
+          .on("click", M.Home()).children(identity()),
+        h.h1.children("Explore"),
+        button("Share view", M.ShareExplore()).attr("disabled", present(!m.atlas)),
+        (m.shareLink || m.shareNotice) && sharing("Explore link"),
+      ),
+      exploring && h.form.class("explore-location instrument").attrs({ "aria-label": "Go to sky coordinates", novalidate: "" })
+        .on("submit", M.ExploreLocate(), { preventDefault: true }).children(
+          h.label.children("RA (°)", h.input.attrs({ id: "explore-ra", type: "number", step: "any", inputmode: "decimal", placeholder: "0–360" })),
+          h.label.children("Dec (°)", h.input.attrs({ id: "explore-dec", type: "number", step: "any", inputmode: "decimal", placeholder: "−90–90" })),
+          h.button.class("eu-btn").attrs({ type: "submit", disabled: present(!m.atlas) }).children("Go"),
+          m.exploreLocationError && h.p.attr("role", "status").children(m.exploreLocationError),
+          m.exploreMarker && button("Clear marker", M.ClearExploreMarker()),
+        ),
       flight && h.header.class("flight-head").children(
         h.button.class("identity instrument cockpit-home").attrs({
           type: "button", "aria-label": "Home", title: "Return to home",
@@ -1193,12 +1606,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         ),
         h.div.class("view-select instrument").children(
           controlGroup(h, "View mode").children(
-            pressedButton(h, M.Mode({ mode: "Observation" }), observation).children("Observation"),
-            pressedButton(h, M.Mode({ mode: "Guess" }), !observation).children("Guess"),
+            pressedButton(h, M.Mode({ mode: "Observation" }), observation).attr("disabled", present(!!m.lockRequest)).children("Observation"),
+            pressedButton(h, M.Mode({ mode: "Guess" }), !observation).attr("disabled", present(!!m.lockRequest)).children("Guess"),
           ),
           h.kbd.attr("title", "Swap view").children("V"),
         ),
-        reviewing && button("← ASTRADEX", M.BackToJournal(), "review-back"),
+        reviewing && button("← ASTRODEX", M.BackToJournal(), "review-back"),
         !reviewing && h.div.class("flight-data instrument").children(
           h.span.class("flight-stat difficulty-stat").children(h.span.children("DIFF"), h.strong.children(difficultyLabels[m.difficulty])),
           h.span.class("flight-stat").children(h.span.children("SCORE"), h.strong.children(total(m))),
@@ -1215,6 +1628,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       pipGuide && tip(1),
       flight && h.button.ref(PipFocus).class("pip-hit").attrs({
         type: "button", "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
+        disabled: present(!!m.lockRequest),
       }).on("click", M.Swap())
         .children(h.span.class("pip-corner").attr("aria-hidden", "true"), h.span.class("pip-legend").children(
           h.i.attr("aria-hidden", "true"), preview, h.b.attr("aria-hidden", "true").children("↗"),
@@ -1242,42 +1656,59 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         guessing && h.button.ref(HintFocus).class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.hintsOpen), "aria-describedby": m.tour === 2 && "guide-2" || undefined,
         }).on("click", M.ToggleHints()).children("Hints", h.span.children(`${m.hint}/2`)),
-        guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attr("type", "button").on("click", M.TourStart()).children("Tutorial"),
+        guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attrs({ type: "button", disabled: present(lockInputsDisabled) })
+          .on("click", M.TourStart()).children("Tutorial"),
         guessing && !observation && tip(2),
         m.hintsOpen && guessing && h.aside.class("drawer instrument hint-drawer").attr("aria-label", "Observation hints").children(
           h.div.class("drawer-title").children(h.strong.children("Observation hints"), tool("×", "Close hints", M.ToggleHints())),
           h.p.attr("aria-live", "polite").children(hintText),
-          m.hint < 2 && button(nextHint, M.Hint()),
+          m.hint < 2 && button(nextHint, M.Hint()).attr("disabled", present(lockInputsDisabled)),
         ),
       ),
-      flight && !observation && m.inspector && h.div.class("inspector-dismiss").attr("aria-hidden", "true").on("click", M.DismissInspector()),
-      flight && !observation && h.div.class("utility").children(
+      skyPage && !observation && m.inspector && h.div.class("inspector-dismiss").attr("aria-hidden", "true")
+        .on("click", M.DismissInspector({ outside: true })),
+      skyPage && !observation && h.div.class("utility").children(
         !observation && h.div.class("sky-tools").attrs({ role: "group", "aria-label": "Sky map settings" }).children(
           inspectorButton("Projection", "projection", "projection-drawer"),
           inspectorButton("Surveys", "surveys", "survey-drawer"),
           inspectorButton("Overlays", "overlays", "layer-drawer"),
         ),
-        m.tour !== 3 && h.button.class("eu-btn utility-button camera-toggle").attrs({
+        m.tour !== 3 && h.button.ref(CameraFocus).class("eu-btn utility-button camera-toggle").attrs({
           type: "button", "aria-label": cameraLabel, "aria-expanded": yes(cameraOpen), "aria-controls": "sky-camera-controls",
         }).on("click", M.ToggleCamera()).children("Camera"),
         guessing && !observation && m.inspector !== "projection" && tip(4, "tour-inspector-anchor"),
         guessing && !observation && m.inspector !== "overlays" && tip(5, "tour-inspector-anchor"),
         guessing && !observation && m.inspector !== "surveys" && tip(6, "tour-inspector-anchor"),
-        flight && !observation && m.inspector === "surveys" && h.aside.class("drawer instrument layer-drawer survey-drawer").attrs({
+        skyPage && !observation && m.inspector === "surveys" && h.aside.class("drawer instrument layer-drawer survey-drawer").attrs({
           id: "survey-drawer", "aria-label": "Sky surveys",
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Surveys"), tool("×", "Close surveys", M.DismissInspector())),
+          h.div.class("drawer-title").children(h.strong.children("Surveys"), tool("×", "Close surveys", M.DismissInspector({}))),
           tip(6, "tour-inspector-inline"),
           h.p.class("surveys-intro").children("Turn on imagery and blend it with opacity. Partial surveys can be blank in this field."),
           h.div.class("inspector-actions").children(
             button("Reset surveys", M.ResetSurveys()),
             m.soloSurvey && button("Show stack", M.CompareSurveys()),
           ),
-          enabledSurveys.length > lightStackLimit && h.p.class("stack-caution")
+          !exploring && enabledSurveys.length > lightStackLimit && h.p.class("stack-caution")
             .children("Large stacks use more graphics memory. On reload, only DSS2 will be on; your order and opacity are kept."),
+          h.div.class("survey-filters").attrs({ role: "group", "aria-label": "Filter surveys" }).children(
+            cockpitDropdown(h, { id: "survey-wavelength", label: "Wavelength", value: m.surveyFilters.wavelength,
+              options: SurveyWavelength.literals.map(value => ({ value, label: wavelengthLabel[value],
+                message: M.FilterSurveys({ filters: { ...m.surveyFilters, wavelength: value } }) })) }),
+            cockpitDropdown(h, { id: "survey-coverage", label: "Coverage", value: m.surveyFilters.coverage,
+              options: SurveyCoverage.literals.map(value => ({ value, label: coverageLabel[value],
+                message: M.FilterSurveys({ filters: { ...m.surveyFilters, coverage: value } }) })) }),
+            cockpitDropdown(h, { id: "survey-detail", label: "Native detail", value: m.surveyFilters.detail,
+              options: SurveyDetail.literals.map(value => ({ value, label: detailLabelByValue[value],
+                message: M.FilterSurveys({ filters: { ...m.surveyFilters, detail: value } }) })) }),
+            filtered && button("Clear filters", M.FilterSurveys({ filters: defaultSurveyFilters })),
+          ),
+          filtered && h.p.class("survey-filter-status").attr("role", "status").children(
+            `${visibleSurveys.length} of ${surveyOrder.length} surveys shown. ${hiddenSelections} selected hidden.`),
+          !visibleSurveys.length && h.p.class("survey-filter-status").children("No surveys match these filters. Clear filters to see the full stack."),
           h.div.class("inspector-heading").children(h.span.class("channel").children("IMAGERY LAYERS"), h.small.children("Base first · lower rows on top")),
           h.ol.class("survey-stack").attr("aria-label", "Survey stack").children(
-            ...surveyOrder.map(layer => {
+            ...visibleSurveys.map(layer => {
               const meta = skySurveys.find(item => item.id === layer.id)
               if (!meta) return null
               const active = m.soloSurvey === layer.id || !m.soloSurvey && layer.enabled
@@ -1288,7 +1719,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               const statusId = `survey-status-${layer.id}`
               const rank = enabledSurveys.findIndex(item => item.id === layer.id)
               const above = enabledSurveys[rank - 1], below = rank >= 0 && enabledSurveys[rank + 1]
-              const expanded = m.surveyDetails === layer.id, detailsId = `survey-details-${layer.id}`
+              const expanded = exploring && m.expandedSurveys.includes(layer.id) || m.surveyDetails === layer.id
+              const detailsId = `survey-details-${layer.id}`
               return h.li.class("survey-row").key(layer.id).attrs({
                 "data-survey-row": layer.id, "data-survey-index": layer.enabled && String(surveyIndex(layer.id)) || undefined,
                 "data-status": status, "data-enabled": yes(layer.enabled),
@@ -1338,10 +1770,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             }),
           ),
         ),
-        flight && !observation && m.inspector === "overlays" && h.aside.class("drawer instrument layer-drawer overlay-drawer").attrs({
+        skyPage && !observation && m.inspector === "overlays" && h.aside.class("drawer instrument layer-drawer overlay-drawer").attrs({
           id: "layer-drawer", "aria-label": "Sky map overlays",
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Overlays"), tool("×", "Close sky map overlays", M.DismissInspector())),
+          h.div.class("drawer-title").children(h.strong.children("Overlays"), tool("×", "Close sky map overlays", M.DismissInspector({}))),
           tip(5, "tour-inspector-inline"),
           h.p.children("Objects, labels and the coordinate grid drawn over the sky."),
           h.div.class("inspector-actions").children(button("Reset overlays", M.ResetOverlays())),
@@ -1361,10 +1793,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.a.attrs({ href: `${BASE}sky-credits.txt`, target: "_blank", rel: "noopener noreferrer" }).children("Map data credits ↗"),
           " · ", h.a.attrs({ href: "https://simbad.cds.unistra.fr/simbad/", target: "_blank", rel: "noopener noreferrer" }).children("SIMBAD · CDS ↗"),
         ),
-        flight && !observation && m.inspector === "projection" && h.aside.class("drawer instrument layer-drawer projection-drawer").attrs({
+        skyPage && !observation && m.inspector === "projection" && h.aside.class("drawer instrument layer-drawer projection-drawer").attrs({
           id: "projection-drawer", "aria-label": "Sky projection",
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Projection"), tool("×", "Close projection settings", M.DismissInspector())),
+          h.div.class("drawer-title").children(h.strong.children("Projection"), tool("×", "Close projection settings", M.DismissInspector({}))),
           tip(4, "tour-inspector-inline"),
           h.p.children("Change how the sphere is drawn. Your pin coordinates stay the same; wide fields may be limited by the projection."),
           h.div.class("projection-options").attrs({ role: "group", "aria-label": "Sky projections" }).children(
@@ -1375,15 +1807,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           button("Restore default (AIT)", M.ChooseProjection({ id: "AIT" })).attr("disabled", present(m.overlays.projection === "AIT")),
         ),
       ),
-      flight && h.div.class("coordinate-ribbon instrument").attrs({
-        hidden: present(observation), role: "group", "aria-label": "Live sky coordinates",
+      skyPage && h.div.class("coordinate-ribbon instrument").attrs({
+        hidden: present(observation), role: "group", "aria-label": exploring && "Sky center coordinates" || "Live sky coordinates",
       }).children(
-        button(frameLabel, M.Frame(), "frame-toggle"),
-        h.div.children(h.span.children(frameA), h.output.attr("id", "coord-a")),
-        h.div.children(h.span.children(frameB), h.output.attr("id", "coord-b")),
-        h.div.class("coordinate-region").children(h.span.children("IAU"), h.output.attr("id", "coord-region")),
+        exploring && h.span.children("ICRS") || button(frameLabel, M.Frame(), "frame-toggle"),
+        h.div.children(h.span.children(frameA), h.output.attr("id", !exploring && "coord-a" || undefined).children(exploring && exploreCoordinates[0])),
+        h.div.children(h.span.children(frameB), h.output.attr("id", !exploring && "coord-b" || undefined).children(exploring && exploreCoordinates[1])),
+        !exploring && h.div.class("coordinate-region").children(h.span.children("IAU"), h.output.attr("id", "coord-region")),
       ),
-      flight && h.div.class("pilot instrument").attrs({
+      skyPage && h.div.class("pilot instrument").attrs({
         id: "sky-camera-controls", hidden: present(observation), role: "group", "aria-label": "Atlas camera controls",
       }).children(
         h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true")),
@@ -1402,14 +1834,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.div.class("pilot-label").children(h.span.children("FOV WIDTH"), h.small.class("gesture-cue").children("Scroll"), h.output.attrs({ id: "fov-reading", "aria-label": "Horizontal field of view" })),
           h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Zoom and reset sky" }).children(
             hold("−", "Zoom atlas out", "zoom-out"), hold("+", "Zoom atlas in", "zoom-in"),
-            !reveal && button("Field", M.Camera({ action: "field" }), "field-control")
+            flight && !reveal && button("Field", M.Camera({ action: "field" }), "field-control")
               .attr("title", "Match the observation field scale"),
             tool("⌂", "Reset entire sky", M.Camera({ action: "reset" }))),
         ),
         !reveal && tip(3),
       ),
       guessing && !observation && h.div.class("aim").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
-      flight && !observation && m.atlasError && h.div.class("retry instrument").children(
+      skyPage && !observation && m.atlasError && h.div.class("retry instrument").children(
         h.p.children("Sky navigation could not start. WebGL 2 is required."),
         h.p.children("If the sky download failed, reload the page."), button("Retry atlas", M.Retry()),
       ),
@@ -1424,6 +1856,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.div.class("launch-kicker").children("DEEP SKY NAVIGATION"),
           h.h1.ref(SelectFocus).attrs({ id: "launch-title", tabindex: "-1" }).children(identity()),
           h.p.class("launch-intro").children("Find telescope observations in the sky. Choose how much to guess."),
+          m.routeNotice && h.p.class("journal-notice").attr("role", "status").children(m.routeNotice, " ",
+            h.a.attr("href", "#/").children("Open home")),
           controlGroup(h, "Search difficulty", "launch-options").children(
             h.span.class("channel").children("DIFFICULTY"),
             ...Difficulty.literals.map(difficulty => pressedButton(h, M.Difficulty({ difficulty }), m.difficulty === difficulty, "launch-option")
@@ -1443,16 +1877,24 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               `${m.sources.length} of ${m.availableSources.length} telescopes selected`),
           ),
           h.div.class("launch-play").children(button("Start", M.Start(), "launch-start", "primary")
-            .attrs({ disabled: present(!m.sources.length), "aria-describedby": "source-status" })),
-          h.button.ref(LaunchJournalFocus).class("eu-btn journal-launch").attrs({ type: "button", "aria-label": "ASTRADEX" })
-            .on("click", M.OpenJournal()).children(h.strong.children("ASTRADEX"), h.small.children("Observation journal ↗")),
+            .attrs({ disabled: present(!m.sources.length), "aria-describedby": "source-status" }),
+            button("Explore", M.OpenExplore(), "launch-explore")),
+          h.button.ref(LaunchJournalFocus).class("eu-btn journal-launch").attrs({ type: "button", "aria-label": "ASTRODEX" })
+            .on("click", M.OpenJournal()).children(h.strong.children("ASTRODEX"), h.small.children("Observation journal ↗")),
           h.div.class("launch-audio").children(musicControl(h, m.music, false),
             h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer",
               title: "Hymn To The Dawn by Scott Buckley · CC BY 4.0" }).children("Music credits ↗")),
         ),
       ),
       m.phase === "Loading" && h.div.class("system-message").attr("role", "status").children("Loading observation catalog…"),
-      m.phase === "Error" && h.div.class("system-message").attr("role", "alert").children(m.error),
+      m.phase === "Error" && h.div.class("system-message").attr("role", "alert").children(m.error, button("Home", M.Home())),
+      m.phase === "SharedScore" && m.sharedScore && h.section.class("flight-report instrument").children(
+        h.span.class("channel").children("SHARED ASTRODEX SCORE"),
+        h.h1.ref(SummaryFocus).attr("tabindex", "-1").children("ASTRODEX score"),
+        scoreSummary(m.sharedScore),
+        h.p.children("A shared, unverified snapshot. It doesn’t add or change any entries in this browser."),
+        button("Home", M.Home()),
+      ),
       guessing && !observation && h.section.class("lock-console instrument").attr("aria-labelledby", "lock-title").children(
         h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates"), h.span.children(`${zero(Number(pinSet) + Number(distanceRequired && rangeSet))} / ${distanceRequired && "02" || "01"}`)),
         h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": distanceRequired && "Pin and range controls" || "Sky pin controls" }).children(
@@ -1469,7 +1911,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                 !pinSet && h.span.children(m.missingGuess.pin && "Missing. Place a sky pin." || "Click or tap the sky to pin."),
               ),
               h.button.ref(PinCenterFocus).class("eu-btn pin-command").attrs({
-                type: "button", "data-variant": "secondary", "aria-describedby": "pin-status", disabled: present(!m.atlas),
+                type: "button", "data-variant": "secondary", "aria-describedby": "pin-status", disabled: present(!m.atlas || lockInputsDisabled),
               }).on("click", M.Camera({ action: "pinCenter" })).children("Pin center"),
             ),
           ),
@@ -1487,7 +1929,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                 h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(
                   rangeReading.slice(0, rangeUnitStart), h.span.class("range-unit").children(rangeReading.slice(rangeUnitStart)))),
               actionButton(h, M.SetRange(), { className: "range-set" }).attrs({
-                disabled: present(rangeSet), "data-satisfied": yes(rangeSet), "aria-describedby": "range-preview range-confirm",
+                disabled: present(rangeSet || lockInputsDisabled), "data-satisfied": yes(rangeSet), "aria-describedby": "range-preview range-confirm",
               }).children("Use preview")),
             h.p.class("range-confirm").attr("id", "range-confirm").children("Moving the slider sets your estimate."),
             h.div.class("eu-slider").children(h.div.class("eu-slider-ctrl").children(
@@ -1495,6 +1937,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
                 h.i.class("eu-slider-fill").attr("style", `width:${100 * (m.range.log - minLog) / (maxLog - minLog)}%`)),
               h.input.ref(RangeFocus).class("native-range").attrs({
               id: "range", type: "range", min: String(minLog), max: String(maxLog), step: "0.001",
+                disabled: present(lockInputsDisabled),
                 "aria-valuetext": rangeReading, "aria-describedby": "range-instruction range-confirm range-scale" + (m.tour === 7 && " guide-7" || ""),
               }).value(String(m.range.log)),
             )),
@@ -1503,11 +1946,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               h.span.attr("style", `left:${100 * -minLog / (maxLog - minLog)}%`).children("1 ly"),
               h.span.children("46.3B ly"),
               h.span.class("visually-hidden").children("Log scale. Equal steps multiply distance.")),
-            h.label.class("landmark-picker").children(h.span.children("Range landmarks"),
-              h.select.attrs({ id: "range-landmark", "aria-label": "Range landmarks" }).children(
-                h.option.attrs({ value: "", disabled: "", selected: "" }).children("Jump to landmark…"),
-                ...landmarks.map(([name, distance]) => h.option.attr("value", String(Math.log10(distance))).children(`${name} · ${formatDistance(distance)}`)),
-              )),
+            cockpitDropdown(h, { id: "range-landmark", className: "landmark-picker", label: "Range landmarks",
+              placeholder: "Jump to landmark…", disabled: lockInputsDisabled,
+              options: landmarks.map(([name, distance]) => ({ value: name, label: `${name} · ${formatDistance(distance)}`,
+                message: M.Range({ value: Math.log10(distance) }) })) }),
             h.details.class("range-help").children(h.summary.children("Scale & examples"),
               h.p.class("instrument").children("The slider multiplies distance as you move right. Each equal step is a bigger jump in light-years. ",
                 "Proxima Centauri is about 4.25 light-years away; the center of our galaxy is about 26,700, and Andromeda is about 2.54 million.")),
@@ -1516,13 +1958,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.div.class("lock-commit").children(h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
           h.button.ref(LockFocus).class("eu-btn commit").attrs({
             type: "button", "data-variant": "primary", disabled: present(!canLock), "aria-describedby": "lock-status",
-          }).on("click", M.Submit()).children("Lock Coordinates", h.span.attr("aria-hidden", "true").children("↳")),
+          }).on("click", M.Submit()).children(lockLabel, h.span.attr("aria-hidden", "true").children("↳")),
         ),
         distanceRequired && tip(7), tip(8),
       ),
       (reveal || reviewing) && round && result && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
+        reveal && m.sessionOnly && h.p.class("journal-notice").attr("role", "status")
+          .children("Journal storage was unavailable. This attempt was saved for the original browser session only."),
         h.div.class("result-header").children(
-          h.span.class("channel").children(reviewing && "ASTRADEX / SAVED ATTEMPT" || "TARGET VERIFIED"),
+          h.span.class("channel").children(reviewing && "ASTRODEX / SAVED ATTEMPT" || "TARGET VERIFIED"),
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
           h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
             comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
@@ -1590,7 +2034,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           ...m.history.map(entry => h.li.children(h.span.children(zero(entry.index + 1)), h.strong.children(entry.name),
             h.output.children(number.format(entry.score))))),
         h.div.class("report-actions").children(button("New flight", M.Home(), "reselect"),
-          h.button.ref(ReportJournalFocus).class("eu-btn").attr("type", "button").on("click", M.OpenJournal()).children("ASTRADEX")),
+          h.button.ref(ReportJournalFocus).class("eu-btn").attr("type", "button").on("click", M.OpenJournal()).children("ASTRODEX")),
       ),
       m.journalOpen && !reviewing && h.section.class("journal-page").attr("aria-labelledby", "journal-title").children(
         h.div.class("sight-frame journal-frame").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
@@ -1602,22 +2046,16 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           ),
           h.header.class("journal-banner instrument").children(
             h.div.children(h.span.class("channel").children("PERSONAL SKY ARCHIVE"),
-              h.h1.ref(JournalFocus).attrs({ id: "journal-title", tabindex: "-1" }).children("ASTRADEX"),
+              h.h1.ref(JournalFocus).attrs({ id: "journal-title", tabindex: "-1" }).children("ASTRODEX"),
               h.p.children("A field journal of the sky you’ve explored."),
-              h.div.class("journal-summary").attr("aria-live", "polite").children(
-                h.span.children(number.format(discoveries), discoveryLabel),
-                h.span.children(number.format(entries.length), attemptLabel),
-              ),
+              h.div.attr("aria-live", "polite").children(!m.journalLoading && scoreSummary(journalSummary)),
+              button("Share score", M.ShareScore()).attr("disabled", present(m.journalLoading)),
+              sharing("Score link"),
             ),
           ),
           h.div.class("journal-controls instrument").children(
-            h.label.children("Sort by",
-              h.select.attr("aria-label", "Sort journal").value(m.journalSort).on("change", ({ value }) => {
-                const sort = decodeJournalSort(value)
-                if (Option.isSome(sort)) return M.SortJournal({ sort: sort.value })
-                return M.Done()
-              }).children(...JournalSort.literals.map(sort => h.option.attr("value", sort).children(sortLabels[sort]))),
-            ),
+            cockpitDropdown(h, { id: "journal-sort", label: "Sort by", value: m.journalSort,
+              options: JournalSort.literals.map(sort => ({ value: sort, label: sortLabels[sort], message: M.SortJournal({ sort }) })) }),
             pressedButton(h, M.GroupJournal(), m.journalGrouped).children("Group by constellation"),
             h.span.class("journal-feed-context").children(`DSS2 · ${journalSkyPreviewWidthDeg}° · north up`),
           ),
@@ -1636,12 +2074,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             || journalList(entries)),
         ),
       ),
-      flight && !observation && h.div.class("atlas-refining")
+      skyPage && !observation && h.div.class("atlas-refining")
         .attrs({ role: "status", "aria-atomic": "true", "data-detail": m.detailStatus,
           "data-sky-loading": yes(pendingSky.length > 0), title: pendingSky.join(", ") || undefined }).children(
           skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
           skyStatus && h.span.children(skyStatus)),
-      flight && h.a.class("survey-credit").attrs({
+      skyPage && h.a.class("survey-credit").attrs({
         href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
       }).children("ALADIN LITE · MAP CREDITS"),
     )
@@ -1661,7 +2099,9 @@ return Effect.gen(function*() {
     stop => Effect.sync(stop),
   )
   yield* Effect.acquireRelease(Effect.sync(() => bindJournalPreviews(app, previews)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => bindCockpitDropdowns(app)), stop => Effect.sync(stop))
   yield* Effect.addFinalizer(() => Effect.sync(() => {
+    cancelExploreWrite()
     cancelAnimationFrame(labelFrame)
     cancelAnimationFrame(overlayFrame)
     if (preferenceTimer) {
@@ -1671,6 +2111,7 @@ return Effect.gen(function*() {
   }))
   const pageExit = Effect.callback<void>((resume, signal) => {
     function onHide(event: PageTransitionEvent) {
+      flushExplore()
       controls?.stop()
       clueView.stop()
       if (event.persisted) return
@@ -1690,9 +2131,10 @@ const dependencies = Layer.mergeAll(
   ClueView.live,
   AudioBinding.live.pipe(Layer.provideMerge(BrowserPreferences.live)),
   ObservationJournalLive,
+  BrowserRouter.live,
 )
 Effect.gen(function*() {
   if (!app) return yield* Effect.logError("The application root is missing.")
   yield* mountGame(app, yield* CatalogReader, yield* BrowserPreferences, yield* SkySession,
-    yield* ClueView, yield* AudioBinding, yield* ObservationJournal, yield* JournalSkyPreviews)
+    yield* ClueView, yield* AudioBinding, yield* ObservationJournal, yield* JournalSkyPreviews, yield* BrowserRouter)
 }).pipe(Effect.scoped, Effect.provide(dependencies), Effect.runFork)

@@ -10,6 +10,7 @@ import { fieldFraming, nativeSurveyFov, surveyOrder, type SurveyReader, type Sur
 import { simbadOverlay } from "./simbad.js"
 import { imageryLayers, layerOpacity, type SkyImageryLayer } from "./imagery-layers.js"
 import { coverageRadius } from "./xmm-coverage.js"
+import { normalizeExploreCamera, type ExploreCamera } from "./explore-view.js"
 
 export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
 export type { SkyMotion } from "./sky-motion.js"
@@ -62,6 +63,7 @@ export function startAtlas(
   const controls = new AbortController()
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
+  const exploreCameraListeners = new Set<(camera: ExploreCamera) => void>()
   const detailListeners = new Set<(status: SkyDetailStatus) => void>()
   const simbad = simbadOverlay(host, A, viewer, center, overlay.project, surveys?.fetch)
   const imagery = imageryLayers(A, viewer, host, undefined, surveys)
@@ -106,6 +108,7 @@ export function startAtlas(
   let gridEnabled = true
   let gridOpacity = 0.26
   let gridChanged = false
+  let lastExploreCamera: ExploreCamera | undefined
   const motion = cameraMotion((x, y, angle, logScale) => {
     if (x || y) pan(x, y)
     if (angle) roll(angle)
@@ -117,6 +120,24 @@ export function startAtlas(
     const pointing = center()
     return { width, height, horizontalFov: viewer.getFov()[0], ...(pointing && { center: pointing }),
       projectionId, project: overlay.project }
+  }
+
+  function readExploreCamera(): ExploreCamera | undefined {
+    const pointing = center()
+    const width = viewer.getFov()[0]
+    const roll = viewer.getRotation()
+    if (!pointing || Math.abs(pointing[1]) > 90 || !Number.isFinite(width) || width <= 0 || !Number.isFinite(roll)) return undefined
+    return normalizeExploreCamera({ center: pointing, horizontalFov: width, roll, projection: projectionId })
+  }
+
+  function publishExploreCamera() {
+    if (round || exploreCameraListeners.size === 0) return
+    const camera = readExploreCamera()
+    if (!camera || (lastExploreCamera && camera.projection === lastExploreCamera.projection &&
+      camera.horizontalFov === lastExploreCamera.horizontalFov && camera.roll === lastExploreCamera.roll &&
+      camera.center[0] === lastExploreCamera.center[0] && camera.center[1] === lastExploreCamera.center[1])) return
+    lastExploreCamera = camera
+    for (const listener of exploreCameraListeners) listener(camera)
   }
 
   function publishDetail(next: SkyDetailStatus) {
@@ -290,6 +311,7 @@ export function startAtlas(
           const view = projection()
           for (const listener of projections) listener(view)
         }
+        publishExploreCamera()
       }
       if (onRoll) {
         const angle = signedRoll(viewer.getRotation())
@@ -546,6 +568,7 @@ export function startAtlas(
     // Aladin only reports its inertial motion through the throttled callback.
     if (!dragging) settling = 3
     scheduleField()
+    if (!round && exploreCameraListeners.size) cameraChanged()
     scheduleFrame()
   })
   viewer.on("rotationChanged", cameraChanged)
@@ -615,6 +638,31 @@ export function startAtlas(
       listener(projection())
       return () => { projections.delete(listener) }
     },
+    readExploreCamera,
+    restoreExploreCamera(camera: ExploreCamera) {
+      if (signal.aborted || round) return
+      stopMotion()
+      setProjection(camera.projection)
+      viewer.gotoRaDec(...camera.center)
+      viewer.setRotation(camera.roll)
+      setFov(camera.horizontalFov)
+      readCenter()
+      cameraChanged()
+    },
+    subscribeExploreCamera(listener: (camera: ExploreCamera) => void) {
+      if (signal.aborted || round) return () => {}
+      const camera = readExploreCamera()
+      if (exploreCameraListeners.size === 0) lastExploreCamera = camera
+      exploreCameraListeners.add(listener)
+      if (camera) listener(camera)
+      return () => { exploreCameraListeners.delete(listener) }
+    },
+    setExploreMarker(marker: Point | null) {
+      if (signal.aborted || round) return
+      pin = marker ?? undefined
+      markersDirty = true
+      scheduleFrame()
+    },
     subscribeDetailStatus(listener: (status: SkyDetailStatus) => void) {
       if (signal.aborted) return () => {}
       detailListeners.add(listener)
@@ -650,6 +698,7 @@ export function startAtlas(
       controls.abort()
       if (frame) cancelAnimationFrame(frame)
       projections.clear()
+      exploreCameraListeners.clear()
       resetDetail()
       detailListeners.clear()
       simbad.dispose()

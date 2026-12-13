@@ -13,7 +13,7 @@ The app keeps the Modern shell attributes and ports the public markup for
 [Slider](https://www.ff.bio/ui/evangelion/components/slider), and
 [Tooltip](https://www.ff.bio/ui/evangelion/components/tooltip).
 Effect UI renders the native buttons, the slider track and native input,
-and the anchored guide callouts. AstraGuessr supplies the positional styles,
+and the anchored guide callouts. AstroGuessr supplies the positional styles,
 flight palette accents, focus behavior, and range confirmation semantics.
 The native input replaces the upstream React slider behavior; its thumb
 uses the documented Modern thumb styling.

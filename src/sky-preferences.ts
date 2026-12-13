@@ -38,7 +38,11 @@ export function editSurvey(layers: readonly Layer[], id: Survey, change: (layer:
 }
 
 export const defaults: typeof OverlayPreferences.Type = {
-  surveys: [{ id: "dss2", enabled: true, opacity: 1 }],
+  surveys: defaultSurveyOrder.map(id => {
+    if (id === "dss2") return { id, enabled: true, opacity: 1 }
+    if (id === "2mass") return { id, enabled: true, opacity: 0.2 }
+    return defaultSurvey(id)
+  }),
   layers: { stars: true, constellations: true, galaxies: false, simbad: false, grid: true },
   gridOpacity: 0.26,
   projection: "AIT",

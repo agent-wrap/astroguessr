@@ -77,7 +77,7 @@ export function surveyReader(transport: typeof fetch = fetch, lifetime?: AbortSi
   }
 }
 
-export class SurveyReader extends Context.Service<SurveyReader, ReturnType<typeof surveyReader>>()("astraguessr/SurveyReader") {
+export class SurveyReader extends Context.Service<SurveyReader, ReturnType<typeof surveyReader>>()("astroguessr/SurveyReader") {
   static layer(transport: typeof fetch = fetch) {
     return Layer.effect(SurveyReader, Effect.gen(function*() {
       const session = yield* Effect.acquireRelease(

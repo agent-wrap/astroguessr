@@ -52,6 +52,7 @@ const atlas: Atlas = {
   subscribeProjection: () => noop, subscribeDetailStatus: () => noop, subscribeSimbadStatus: () => noop,
   subscribeImageryLayersStatus: () => noop, subscribeImageryBackdropStatus: () => noop, subscribeSurveyHints: () => noop,
   retryImageryLayer: noop, setImageryLayers: noop, setGrid: noop, setSimbadVisible: noop,
+  readExploreCamera: () => undefined, restoreExploreCamera: noop, subscribeExploreCamera: () => noop, setExploreMarker: noop,
   dispose: noop, refreshReadings: noop, round: noop, place: noop, reveal: noop, guess: noop, field: noop,
 }
 

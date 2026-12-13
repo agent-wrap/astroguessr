@@ -1,4 +1,4 @@
-AstraGuessr sky-label data credits
+AstroGuessr sky-label data credits
 =================================
 
 The three source assets in src/sky-label-data/ have been adapted and are
