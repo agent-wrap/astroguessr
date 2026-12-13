@@ -98,7 +98,7 @@ const Model = Schema.Struct({
   surveyFilters: SurveyFilters, expandedSurveys: Schema.Array(SurveyId), exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
-  blendStatus: BlendStatus, blendOpacity: Schema.Number,
+  blendStatus: BlendStatus, blendOpacity: Schema.Number, comparisonFocus: Schema.Boolean,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
@@ -113,6 +113,7 @@ const M = UiSchema.TaggedEnum({
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   BlendReady: { request: Schema.Number, status: BlendStatus },
   BlendChanged: { request: Schema.Number, value: Schema.Number },
+  ToggleComparisonFocus: {},
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) },
   DismissInspector: { outside: Schema.optionalKey(Schema.Boolean) }, ChooseProjection: { id: ProjectionId },
   ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
@@ -251,7 +252,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   return Result.flatMap(flightCache.flight, flight => flight.round(index))
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  blendStatus: "loading", blendOpacity: 0,
+  blendStatus: "loading", blendOpacity: 0, comparisonFocus: false,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
   missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
@@ -1091,9 +1092,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ResultDetails: $ => {
       const m = $.model
       if (m.phase !== "Reveal" && m.phase !== "Review") return m
-      const update = $.evolve({ resultOpen: !m.resultOpen, cameraOpen: false, science: false })
-      if (m.resultOpen && m.mode === "Guess" && !m.reviewing) return update.run(steer.make({ action: "reveal" }))
-      return update
+      return $.evolve({ resultOpen: !m.resultOpen, cameraOpen: false, science: false })
+    },
+    ToggleComparisonFocus: $ => {
+      const m = $.model
+      if ((m.phase !== "Reveal" && m.phase !== "Review") || m.mode !== "Guess") return m
+      return $.evolve({ comparisonFocus: !m.comparisonFocus, cameraOpen: false, science: false, inspector: null })
     },
     Mode: ($, { mode }) => {
       if (!isFlight($.model) || mode === $.model.mode || $.model.lockRequest) return $.model
@@ -1510,6 +1514,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const observation = m.mode === "Observation", preview = opposite(m.mode)
     const blendAvailable = m.blendStatus === "image" || m.blendStatus === "preview"
     const blendUnavailable = m.blendStatus === "unavailable" || m.photo === "Error" || m.atlasError
+    const comparisonFocus = !observation && m.comparisonFocus
     const selectedImagery = activeSurveys(m.overlays.surveys, m.soloSurvey)
     const noVisibleImagery = !selectedImagery.some(({ opacity }) => opacity > 0)
     const pendingSky = skySurveys.filter(({ id }) => m.imageryStatuses[id] === "loading"
@@ -2077,10 +2082,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         ),
         distanceRequired && tip(7), tip(8),
       ),
-      (reveal || reviewing) && round && result && h.section.class("result-console instrument").attr("aria-labelledby", "target-title").children(
+      (reveal || reviewing) && round && result && h.section.class("result-console instrument")
+        .attrs({ "aria-labelledby": "target-title", "data-comparison-focus": present(comparisonFocus) }).children(
         reveal && m.sessionOnly && h.p.class("journal-notice").attr("role", "status")
           .children("Journal storage was unavailable. This attempt was saved for the original browser session only."),
-        h.div.class("result-header").children(
+        h.div.class("result-header").attr("id", "comparison-result-header").children(
           h.span.class("channel").children(reviewing && "ASTRODEX / SAVED ATTEMPT" || "TARGET VERIFIED"),
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
           h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
@@ -2131,12 +2137,16 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           result && button("Science & credits", M.Science(), "science-action-mobile"),
         ),
         h.div.class("result-actions").children(
+          !observation && (blendAvailable || comparisonFocus) && h.button.class("eu-btn comparison-focus-toggle").attrs({
+            type: "button", "aria-controls": "comparison-result-header round-result-details", "aria-expanded": yes(!comparisonFocus),
+          }).on("click", M.ToggleComparisonFocus()).children(comparisonFocus && "Show result" || "Focus sky"),
           h.button.class("eu-btn result-toggle").attrs({
             type: "button", "aria-controls": "round-result-details", "aria-expanded": yes(m.resultOpen),
           }).on("click", M.ResultDetails()).children(detailLabel),
           result && button("Science & credits", M.Science(), "science-action"),
           reveal && button("Finish flight", M.Finish(), "finish-action"),
-          reveal && button("Next observation", M.Next(), "next-action", "primary")),
+          reveal && button(comparisonFocus && "Next" || "Next observation", M.Next(), "next-action", "primary")
+            .attr("aria-label", comparisonFocus && "Next observation" || undefined)),
       ),
       (reveal || reviewing) && round && result && m.science && h.aside.class("drawer science-drawer instrument").attr("aria-label", "Science and credits").children(
         h.div.class("drawer-title").children(h.strong.children("Science & credits"), tool("×", "Close science and credits", M.Science())),
