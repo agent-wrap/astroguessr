@@ -47,6 +47,7 @@ const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) s
 const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north", "pinCenter"])
+const BlendStatus = Schema.Literals(["loading", "image", "preview", "unavailable"])
 const RoundResult = Schema.Struct({
   angle: Schema.Number, within: Schema.Boolean, direction: Schema.Number,
   range: Schema.NullOr(Schema.Struct({ points: Schema.Number, guessLy: Schema.Number })),
@@ -97,6 +98,7 @@ const Model = Schema.Struct({
   surveyFilters: SurveyFilters, expandedSurveys: Schema.Array(SurveyId), exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
+  blendStatus: BlendStatus, blendOpacity: Schema.Number,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
@@ -109,6 +111,8 @@ const M = UiSchema.TaggedEnum({
   TourStep: { direction: Schema.Literals(["previous", "next"]) },
   Difficulty: { difficulty: Difficulty }, Start: {}, Home: {}, Expand: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
+  BlendReady: { request: Schema.Number, status: BlendStatus },
+  BlendChanged: { request: Schema.Number, value: Schema.Number },
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) },
   DismissInspector: { outside: Schema.optionalKey(Schema.Boolean) }, ChooseProjection: { id: ProjectionId },
   ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
@@ -247,8 +251,9 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
   return Result.flatMap(flightCache.flight, flight => flight.round(index))
 }
 const resetRound = { pin: Option.none<Point>(), range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
+  blendStatus: "loading", blendOpacity: 0,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
-  missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 }
+  missingGuess: { pin: false, range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
@@ -558,6 +563,86 @@ const stopMotion = Command.make("StopMotion", {}, () => Effect.sync(() => {
   clueView.stop()
   return M.Done()
 }))
+function registeredComparison(request: number, phase: "Reveal" | "Review") {
+  return Stream.callback<Message>(queue => Effect.gen(function*() {
+    const atlas = sky.current()
+    const clue = clueView.decodedClue(request)
+    const current = () => {
+      const view = app.querySelector("main")
+      return atlas === sky.current() && view?.dataset["phase"] === phase &&
+        view.dataset["photoRequest"] === String(request) && clue === clueView.decodedClue(request)
+    }
+    const publish = (status: typeof BlendStatus.Type) => {
+      if (current()) Queue.offerUnsafe(queue, M.BlendReady({ request, status }))
+    }
+    if (!atlas || !clue) {
+      publish("unavailable")
+      return
+    }
+    const registration = yield* Effect.tryPromise(() => import("./observation-registration.js"))
+    if (!current()) return
+    const result = registration.revealObservationRegistration(clue.round)
+    if (result.status !== "verified") {
+      publish("unavailable")
+      return
+    }
+    const renderer = yield* Effect.tryPromise(() => import("./sky-comparison.js"))
+    if (!current()) return
+    let detailed = clue.detailedCrop?.()
+    const source = detailed || clue.round.kind === "mosaic" && renderer.comparisonCrop(clue.image, clue.round.crop.bounds) || clue.image
+    if (clue.round.kind === "mosaic" && source === clue.image) {
+      publish("unavailable")
+      return
+    }
+    const mounted = atlas.mountRegistered(renderer.mountSkyComparison)
+    if (!mounted) {
+      publish("unavailable")
+      return
+    }
+    yield* Effect.addFinalizer(() => Effect.sync(mounted.dispose))
+    mounted.layer.setPlacement((u, v) => registration.projectObservationUv(result.transform, u, v))
+    if (!mounted.layer.setSource(source)) {
+      mounted.dispose()
+      publish("unavailable")
+      return
+    }
+    const unavailable = () => {
+      mounted.dispose()
+      publish("unavailable")
+    }
+    let opacity = 0
+    const input = (event: Event) => {
+      const field = event.target
+      if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== "observation-blend" || !current()) return
+      const value = field.valueAsNumber
+      if (!Number.isFinite(value)) return
+      if (value > 0 && opacity === 0 && !detailed) {
+        detailed = clue.detailedCrop?.()
+        if (detailed && mounted.layer.setSource(detailed)) publish("image")
+      }
+      if (!mounted.layer.setOpacity(value / 100)) {
+        unavailable()
+        return
+      }
+      opacity = value
+      Queue.offerUnsafe(queue, M.BlendChanged({ request, value }))
+    }
+    const listener = new AbortController()
+    yield* Effect.addFinalizer(() => Effect.sync(() => listener.abort()))
+    app.addEventListener("input", input, { capture: true, signal: listener.signal })
+    if (clue.round.kind === "catalog") clue.image.addEventListener("load", () => {
+      const uri = clue.image.currentSrc
+      clue.image.decode().then(() => {
+        if (!listener.signal.aborted && current() && clue.image.currentSrc === uri && !mounted.layer.setSource(clue.image)) unavailable()
+      }).catch(() => {
+        if (!listener.signal.aborted && current() && clue.image.currentSrc === uri) unavailable()
+      })
+    }, { signal: listener.signal })
+    publish(clue.round.kind === "mosaic" && !detailed && "preview" || "image")
+  }).pipe(Effect.catch(() => Effect.sync(() => {
+    Queue.offerUnsafe(queue, M.BlendReady({ request, status: "unavailable" }))
+  }))))
+}
 const warmCamera = Command.make("WarmCamera", {}, () => sky.warm.pipe(Effect.ignore, Effect.as(M.Done())))
 const syncAtlas = Command.make("SyncAtlas", { args: {
   round: Schema.optionalKey(Round), point: Schema.optionalKey(Coordinate), difficulty: Schema.optionalKey(Difficulty), seed: Schema.optionalKey(Schema.String),
@@ -950,18 +1035,28 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       saveRound({ ...m, started: start })
       return $.evolve({ photo: "Ready", started: start, now: start })
     },
+    BlendReady: ($, { request, status }) => {
+      const m = $.model
+      if (m.photoRequest !== request || (m.phase !== "Reveal" && m.phase !== "Review")) return m
+      return $.evolve({ blendStatus: status })
+    },
+    BlendChanged: ($, { request, value }) => {
+      const m = $.model
+      if (m.photoRequest !== request || (m.phase !== "Reveal" && m.phase !== "Review")) return m
+      return $.evolve({ blendOpacity: value })
+    },
     RetryPhoto: $ => {
       const m = $.model
       const retry = m.photoAttempt + 1
       if (m.reviewing && m.photo === "Error") {
         const request = m.photoRequest + 1
-        return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry })
+        return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading", blendOpacity: 0 })
           .run(decodeReviewPhoto.make({ request, entry: m.reviewing, catalog: m.catalog, retry }))
       }
       const sources = selectedSources(m)
       if (m.photo !== "Error" || Option.isNone(sources)) return m
       const request = m.photoRequest + 1
-      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry })
+      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading", blendOpacity: 0 })
         .run(decodePhoto.make(photoArgs(m, sources.value, request, m.index, retry)))
     },
     Failed: ($, { error }) => $.evolve({ phase: "Error", error }),
@@ -1296,6 +1391,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
   },
   subscriptions: ({ model }) => [
+    (model.phase === "Reveal" || model.phase === "Review") && model.atlas && model.photo === "Ready" &&
+      Subscription.make(`registered-comparison:${model.phase}:${model.photoRequest}`, registeredComparison(model.photoRequest, model.phase)),
     Subscription.make("route", Stream.callback<Message>(queue =>
       Effect.acquireRelease(Effect.sync(() => router.subscribe(() => Queue.offerUnsafe(queue, M.RouteChanged()))),
         unsubscribe => Effect.sync(unsubscribe)))),
@@ -1411,6 +1508,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     )
     const sourceNames = m.sources.join(" · ")
     const observation = m.mode === "Observation", preview = opposite(m.mode)
+    const blendAvailable = m.blendStatus === "image" || m.blendStatus === "preview"
+    const blendUnavailable = m.blendStatus === "unavailable" || m.photo === "Error" || m.atlasError
     const selectedImagery = activeSurveys(m.overlays.surveys, m.soloSurvey)
     const noVisibleImagery = !selectedImagery.some(({ opacity }) => opacity > 0)
     const pendingSky = skySurveys.filter(({ id }) => m.imageryStatuses[id] === "loading"
@@ -1562,6 +1661,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       "data-pip-guide": yes(pipGuide), "data-camera-open": yes(cameraOpen),
       "data-result-open": yes(m.resultOpen), "data-journal-open": yes(m.journalOpen && !reviewing),
       "data-attempt-id": m.reviewing?.attemptId,
+      "data-photo-request": (reveal || reviewing) && String(m.photoRequest) || undefined,
     }).children(
       h.div.class("view optical").attr("data-primary", yes(observation)).children(
         h.div.ref(OpticFocus).class("optic-port").attrs({
@@ -1985,6 +2085,17 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
           h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
             comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
+        ),
+        !observation && h.div.class("observation-blend").children(
+          blendAvailable && h.div.class("observation-blend-head").children(
+            h.label.attr("for", "observation-blend").children("Sky ↔ Observation"),
+            h.output.attr("for", "observation-blend").children(`${m.blendOpacity}%`)),
+          blendAvailable && h.input.attrs({ id: "observation-blend", type: "range", min: "0", max: "100", step: "1",
+            value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation`,
+            "aria-describedby": m.blendStatus === "preview" && "observation-blend-note" || undefined }),
+          m.blendStatus === "preview" && h.p.attr("id", "observation-blend-note").children("Roman crop preview"),
+          !blendAvailable && h.p.attr("role", "status").children(
+            blendUnavailable && "Aligned comparison unavailable. The observation remains separate." || "Preparing aligned comparison…"),
         ),
         reviewing && !observation && h.div.class("comparison-controls review-viewpoints").attr("aria-label", "Saved viewpoints").children(
           button("Pair", M.Camera({ action: "reveal" }), "pair-action"),

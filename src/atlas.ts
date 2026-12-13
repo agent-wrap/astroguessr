@@ -67,6 +67,16 @@ export function startAtlas(
   const detailListeners = new Set<(status: SkyDetailStatus) => void>()
   const simbad = simbadOverlay(host, A, viewer, center, overlay.project, surveys?.fetch)
   const imagery = imageryLayers(A, viewer, host, undefined, surveys)
+  let registered: ReturnType<typeof import("./sky-comparison.js").mountSkyComparison> | undefined
+  const paintRing = ringLayer.draw.bind(ringLayer)
+  ringLayer.draw = context => {
+    if (revealed && registered && host.parentElement?.dataset["primary"] !== "false") registered.draw(projection())
+    else paintRing(context)
+  }
+  function clearRegistered() {
+    registered?.dispose()
+    registered = undefined
+  }
   let round: Observation | undefined
   let region: SkyCap | undefined
   let pin: Point | undefined
@@ -640,6 +650,21 @@ export function startAtlas(
 
   return {
     zoom, reset, target, pan, roll, resetOrientation, pinCenter, setProjection,
+    mountRegistered(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
+      if (signal.aborted || !round) return
+      clearRegistered()
+      const layer = mount(host)
+      registered = layer
+      viewer.view.requestRedraw()
+      return {
+        layer,
+        dispose() {
+          if (registered !== layer) return
+          clearRegistered()
+          viewer.view.requestRedraw()
+        },
+      }
+    },
     beginMotion, stopMotion,
     endMotion: motion.end,
     stepMotion(direction: SkyMotion, fine = false) {
@@ -720,17 +745,21 @@ export function startAtlas(
       viewer.on("positionChanged", undefined)
       viewer.on("rotationChanged", undefined)
       clearField()
+      clearRegistered()
       boxLayer.draw = paintField
+      ringLayer.draw = paintRing
       overlay.dispose()
     },
     refreshReadings() {
       lastRoll = undefined
       lastFov = undefined
       cameraChanged()
+      if (registered) viewer.view.requestRedraw()
     },
     round(value: Observation, difficulty?: SkyDifficulty) {
       const first = round === undefined
       stopMotion()
+      clearRegistered()
       round = value
       revealed = false
       exploringSaved = false

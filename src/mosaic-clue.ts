@@ -94,6 +94,30 @@ export function mountMosaicClue(canvas: HTMLCanvasElement, board: MosaicBoard, r
   return Result.succeed({
     width: () => round.crop.width,
     height: () => round.crop.height,
+    decodedCrop() {
+      for (const level of [...board.levels].reverse()) {
+        const width = Math.round(b.width * level.width), height = Math.round(b.height * level.height)
+        if (width < 1 || height < 1 || width * height > 4_000_000) continue
+        const tiles = mosaicTiles(board, b, level.width)
+        const first = tiles[0]
+        if (!first || Math.abs(first.width / first.bounds.width - level.width) > .5 ||
+          tiles.some(tile => !decoded.has(tile.id))) continue
+        const crop = canvas.ownerDocument.createElement("canvas")
+        const target = crop.getContext("2d")
+        if (!target) return
+        crop.width = width
+        crop.height = height
+        for (const tile of tiles) {
+          const bitmap = decoded.get(tile.id)
+          if (!bitmap) return
+          const { x, y, width: w, height: h } = tile.bounds
+          target.drawImage(bitmap, (x - b.x) * width / b.width, (y - b.y) * height / b.height,
+            w * width / b.width, h * height / b.height)
+        }
+        return crop
+      }
+      return undefined
+    },
     draw(next: OpticalView) {
       view = next
       schedule()

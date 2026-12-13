@@ -136,6 +136,7 @@ function makeClue() {
   let mounted: ReturnType<typeof mountOptics> | undefined
   let disposeClue: (() => void) | undefined
   let active: HTMLElement | undefined
+  let decoded: { request: number; round: FlightRound; image: HTMLImageElement; detailedCrop?: () => HTMLCanvasElement | undefined } | undefined
   let current = new AbortController()
   let latest = 0
   function dispose() {
@@ -144,6 +145,7 @@ function makeClue() {
     mounted = undefined
     disposeClue = undefined
     active = undefined
+    decoded = undefined
   }
   function discard() {
     current.abort()
@@ -158,6 +160,7 @@ function makeClue() {
     fit: (fill?: boolean) => mounted?.fit(fill),
     magnify: (amount: number) => mounted?.magnify(amount),
     stop: () => mounted?.stop(),
+    decodedClue: (request: number) => decoded?.request === request && decoded || undefined,
     show: (request: number, round: () => Result.Result<FlightRound, unknown>, retry: number) => Effect.tryPromise({
       try: async caller => {
         if (request < latest || session.signal.aborted) return Result.succeed(false)
@@ -187,6 +190,7 @@ function makeClue() {
             if (Result.isFailure(clue)) return fail(clue.failure)
             disposeClue = clue.success.destroy
             mounted = mountOptics(port, clue.success)
+            decoded = { request, round: entry, image: image.success, detailedCrop: clue.success.decodedCrop }
           } else if (entry.kind === "catalog" && surface instanceof HTMLImageElement) {
             if (active !== surface) dispose()
             await surface.decode()
@@ -194,6 +198,7 @@ function makeClue() {
             if (backdrop instanceof HTMLCanvasElement) drawOpticBackdrop(backdrop, surface)
             if (active !== surface) mounted = mountOptics(port, imageOpticalSource(surface))
             else mounted?.fit()
+            decoded = { request, round: entry, image: surface }
           } else return fail(new Error("Observation clue and mount do not match."))
           active = surface
           return Result.succeed(true)

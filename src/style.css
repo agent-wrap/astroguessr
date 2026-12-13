@@ -604,6 +604,18 @@ kbd {
 .result-header { padding: 10px var(--result-inset) 6px; flex: none; }
 .result-copy { padding: 2px var(--result-inset) 8px; overflow: auto; overscroll-behavior: contain; }
 .result-copy:focus-visible { outline-offset: -2px; }
+.observation-blend {
+  display: grid;
+  gap: 3px;
+  padding: 5px var(--result-inset);
+  border-top: 1px solid var(--edge);
+  font: 12px/16px var(--eva-telop);
+}
+.observation-blend-head { display: flex; justify-content: space-between; gap: 4px; }
+.observation-blend output { color: var(--mint); font: 11px/16px var(--mono); }
+.observation-blend input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
+.observation-blend p { color: var(--dim); }
+.view[data-primary="false"] [data-sky-comparison] { display: none; }
 .result-header h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
 .result-comparison { display: grid; gap: 5px; }
 .sighting-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
