@@ -48,10 +48,9 @@ See the [README](README.md) for setup and credits.
   **Lock Coordinates** uses the live center of the sky frame, with no separate pin.
 - In Guess, the frame follows the camera as you pan, zoom or roll.
   **Field** zooms toward the observation's angular scale, up to the survey's
-  useful detail limit. **Add observation** places the clue in the frame;
-  **Sky ↔ Observation** adjusts the blend without changing the survey mix.
-  **Remove observation** is the same button in the same spot. It leaves the
-  outline and sky intact. This is your guess, not the true footprint, which
+  useful detail limit. Open **Camera** and raise **Observation** from 0% to
+  blend the clue into the frame without changing the survey mix. Return to
+  0% to see just the sky and frame outline. This is your guess, not the true footprint, which
   appears only after you lock. DSS is an optical survey;
   colors and fine detail can differ from the observation.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
@@ -84,8 +83,10 @@ See the [README](README.md) for setup and credits.
   first visit and points to the **Guess** preview. Use **Previous** and
   **Next** to move between steps, **Finish** to end the guide, or **Skip tour**
   or `Escape` to leave it at any point. Select **Tutorial** to replay it. The guide walks
-  through Projection, Overlays, and Surveys with optional actions on the live
-  controls. Easy and Medium skip the distance step.
+  through Projection, Surveys, and Overlays. Only the active pane and guide
+  controls stay bright and interactive. During Aim, you can also drag and zoom
+  in the highlighted sky around the center of the frame. Easy and Medium skip
+  the distance step.
 - **Ambient music** is optional and off by default. The player remembers
   your choice and starts only after a click or tap. The flight HUD's music
   button can mute it, and the selector links to the music credit.

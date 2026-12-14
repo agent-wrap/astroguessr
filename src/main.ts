@@ -41,6 +41,7 @@ import { activeSurveys, bindSurveyReorder, completeSurveyOrder, decodePreference
 import { SurveyReader } from "./survey.js"
 import { actionButton, controlGroup, pressedButton } from "./ui-controls.js"
 import { bindCockpitDropdowns, cockpitDropdown } from "./cockpit-dropdown.js"
+import { bindTourSpotlight } from "./tour-spotlight.js"
 import "../vendor/eva-modern/primitives.css"
 import "./style.css"
 import "./cockpit-dropdown.css"
@@ -120,7 +121,7 @@ const Model = Schema.Struct({
   surveyFilters: SurveyFilters, expandedSurveys: Schema.Array(SurveyId), exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
-  blendStatus: BlendStatus, blendOpacity: Schema.Number, blendAdded: Schema.Boolean,
+  blendStatus: BlendStatus, blendOpacity: Schema.Number,
   galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean,
@@ -136,7 +137,6 @@ const M = UiSchema.TaggedEnum({
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   BlendReady: { request: Schema.Number, phase: BlendPhase, status: BlendStatus },
   BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number },
-  ToggleGuessBlend: {},
   OpenGallery: {}, GallerySelect: { id: Schema.String }, GalleryTarget: {}, GalleryPeek: {}, GalleryShelf: {},
   GalleryOriginalOpen: {}, GalleryOriginalClose: {},
   GalleryReady: { request: Schema.Number, status: BlendStatus },
@@ -304,7 +304,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
 }
 const resetRound = { pin: Option.none<Point>(), aim: null, legacyAimCenter: null, legacyAimRoll: null,
   range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  blendStatus: "loading", blendOpacity: 0, blendAdded: false,
+  blendStatus: "loading", blendOpacity: 0,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
   missingGuess: { range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
@@ -743,9 +743,6 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
     const listener = new AbortController()
     yield* Effect.addFinalizer(() => Effect.sync(() => listener.abort()))
     app.addEventListener("input", input, { capture: true, signal: listener.signal })
-    if (phase === "Guessing") events.addEventListener("guess-blend", event => {
-      if (event instanceof CustomEvent && typeof event.detail === "number") applyOpacity(event.detail)
-    }, { signal: listener.signal })
     if (clue.round.kind === "catalog") clue.image.addEventListener("load", () => {
       const uri = clue.image.currentSrc
       clue.image.decode().then(() => {
@@ -762,10 +759,6 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
     Queue.offerUnsafe(queue, M.BlendReady({ request, phase, status: "unavailable" }))
   }))))
 }
-const setGuessBlend = Command.make("SetGuessBlend", { args: { value: Schema.Finite } }, ({ value }) => Effect.sync(() => {
-  events.dispatchEvent(new CustomEvent("guess-blend", { detail: value }))
-  return M.Done()
-}))
 const setGalleryBlend = Command.make("SetGalleryBlend", { args: { value: Schema.Finite } }, ({ value }) => Effect.sync(() => {
   events.dispatchEvent(new CustomEvent("gallery-blend", { detail: value }))
   return M.Done()
@@ -902,15 +895,15 @@ const saveTour = Command.make("SaveTour", {}, () => Effect.sync(() => {
 const tourCopy = {
   1: ["Tap Guess to aim at the sky", "Open the sky map using this preview."],
   2: ["Read the clues", "Open Hints for up to two clues, including the constellation."],
-  3: ["Aim the sky frame", "Drag to steer, pinch or scroll to zoom, and roll to align the field. The center of the frame is your aim."],
+  3: ["Aim the sky frame", "Drag the sky to steer, pinch or scroll to zoom, and use Roll to align. Raise Observation to blend the clue into your guessed frame. Aim with its center."],
   4: ["Explore projection", "Try another projection to see the sky drawn differently without changing where you aim."],
-  5: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
-  6: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
+  5: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
+  6: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
   7: ["Estimate distance from Earth", "Move the slider to set your estimate, or select Use preview to keep the starting distance."],
   8: ["Lock your guess", "Lock Coordinates uses the center of the sky frame and your distance estimate."],
 }
 const tourLast = 8
-const tourInspectors: Partial<Record<Step, typeof Inspector.Type>> = { 4: "projection", 5: "overlays", 6: "surveys" }
+const tourInspectors: Partial<Record<Step, typeof Inspector.Type>> = { 4: "projection", 5: "surveys", 6: "overlays" }
 const opposite = (mode: Model["mode"]) => {
   if (mode === "Guess") return "Observation"
   return "Guess"
@@ -1333,7 +1326,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (outcome === "invalid") return $.evolve({ lockRequest: "", journalWriteFailed: true }).run(HtmlCommand.focus(LockFocus, done))
       const revealed = { ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
         lockRequest: "", lockDraft: null, sessionOnly: outcome === "memory", hintsOpen: false, inspector: null,
-        cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: 0, blendAdded: false } satisfies Partial<Model>
+        cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: 0 } satisfies Partial<Model>
       saveRound({ ...m, ...revealed })
       navigate(playRoute(m, "reveal"))
       return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
@@ -1353,7 +1346,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     BlendReady: ($, { request, phase, status }) => {
       const m = $.model
       if (m.photoRequest !== request || m.phase !== phase) return m
-      if (status === "unavailable") return $.evolve({ blendStatus: status, blendAdded: false, blendOpacity: 0 })
+      if (status === "unavailable") return $.evolve({ blendStatus: status, blendOpacity: 0 })
       return $.evolve({ blendStatus: status })
     },
     BlendChanged: ($, { request, phase, value }) => {
@@ -1372,7 +1365,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const sources = selectedSources(m)
       if (m.photo !== "Error" || Option.isNone(sources)) return m
       const request = m.photoRequest + 1
-      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading", blendOpacity: 0, blendAdded: false })
+      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading", blendOpacity: 0 })
         .run(decodePhoto.make(photoArgs(m, sources.value, request, m.index, retry)))
     },
     Failed: ($, { error }) => {
@@ -1419,13 +1412,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.phase !== "Reveal" && m.phase !== "Review") return m
       return $.evolve({ resultOpen: !m.resultOpen, cameraOpen: false, science: false })
     },
-    ToggleGuessBlend: $ => {
-      const m = $.model
-      if (m.phase !== "Guessing" || m.mode !== "Guess" || m.lockDraft ||
-        !blendReady(m.blendStatus)) return m
-      const blendAdded = !m.blendAdded
-      return $.evolve({ blendAdded }).run(setGuessBlend.make({ value: blendAdded && 60 || 0 }))
-    },
     Mode: ($, { mode }) => {
       if (!isFlight($.model) || mode === $.model.mode || $.model.lockRequest) return $.model
       navigateMode($.model, mode)
@@ -1456,7 +1442,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     DismissInspector: ($, { outside }) => {
       const m = $.model
-      if (!m.inspector) return m
+      if (!m.inspector || m.tour !== 0) return m
       updateExplore({ inspector: null })
       const closed = $.evolve({ inspector: null, surveyDetails: null })
       if (outside) return closed
@@ -1533,8 +1519,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     BackdropChanged: ($, { status }) => $.evolve({ backdropStatus: status }),
     Escape: $ => {
       const m = $.model
-      if (m.tour !== 0) return $.evolve({ tour: 0, inspector: null })
-        .run(saveTour.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(GuideFocus, done))
+      if (m.tour !== 0) return $.evolve({ tour: 0, inspector: null, hintsOpen: false, surveyDetails: null })
+        .run(saveTour.make(), stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(GuideFocus, done))
       if (m.inspector) {
         updateExplore({ inspector: null })
         return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
@@ -1618,7 +1604,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const m = $.model
       if (m.phase !== "Guessing" || m.tour === 0 || m.lockRequest) return m
       if (direction === "next" && m.tour === tourLast) {
-        return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+        return $.evolve({ tour: 0, inspector: null, hintsOpen: false, surveyDetails: null })
+          .run(saveTour.make(), stopMotion.make(), HtmlCommand.focus(GuideFocus, done))
       }
       let delta = direction === "previous" && -1 || 1
       if (!requiresDistance(m.difficulty) && m.tour + delta === 7) delta *= 2
@@ -1627,16 +1614,17 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const mode = tour === 1 && "Observation" || "Guess"
       if (mode !== m.mode) navigateMode(m, mode, true)
       const focus = direction === "previous" && tour > 1 && GuidePrevious || GuideNext
-      const update = $.evolve({ tour, mode, inspector: tourInspectors[tour] ?? null, hintsOpen: false, cameraOpen: false })
+      const update = $.evolve({ tour, mode, inspector: tourInspectors[tour] ?? null, hintsOpen: false, cameraOpen: false, surveyDetails: null })
       const activate = HtmlCommand.focus(focus, done)
-      if (mode === m.mode) return update.run(activate)
+      if (mode === m.mode) return update.run(stopMotion.make(), activate)
       const labels = setLabels.make({ layers: visibleLayers({ ...m, mode }) })
       if (mode === "Guess") return update.run(stopMotion.make(), labels, refreshReadings.make(), activate)
       return update.run(stopMotion.make(), labels, activate)
     },
     TourEnd: $ => {
       if ($.model.tour === 0) return $.model
-      return $.evolve({ tour: 0, inspector: null }).run(saveTour.make(), HtmlCommand.focus(GuideFocus, done))
+      return $.evolve({ tour: 0, inspector: null, hintsOpen: false, surveyDetails: null })
+        .run(saveTour.make(), stopMotion.make(), HtmlCommand.focus(GuideFocus, done))
     },
     Submit: $ => {
       const m = $.model, round = current(m)
@@ -1800,7 +1788,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       Stream.filter(event => event instanceof KeyboardEvent),
       Stream.filter(event => {
         if (app.querySelector("dialog[data-gallery-original]")) return false
-        if (event.key === "Escape") return !event.defaultPrevented
+        const guided = !!app.querySelector(".tour-mask")
+        if (event.key === "Escape") return guided || !event.defaultPrevented
+        if (guided) return false
         const target = event.target
         if (target instanceof HTMLElement && target.closest("input, select, textarea, [contenteditable]")) return false
         return !event.repeat && !event.altKey && !event.metaKey && !event.ctrlKey && event.key.toLowerCase() === "v"
@@ -1923,8 +1913,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       h.div.children(h.span.children("Dec"), h.strong.children(entry.dec)),
       entry.rangeLy !== undefined && h.div.class("sighting-range").children(h.span.children("From Earth"), h.strong.children(lightYears(entry.rangeLy))),
     )
-    const tip = (step: Step, placement = "") => {
-      if (m.tour !== step || !guessing) return null
+    const tip = () => {
+      const step = m.tour
+      if (!step || !guessing) return null
       let [title, copy] = tourCopy[step]
       let visibleStep: number = step, steps = tourLast
       if (!distanceRequired) {
@@ -1937,14 +1928,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }
       let next = "Next"
       if (step === tourLast) next = "Finish"
-      return h.aside.key(`guide-${step}`).class(`eu-tooltip tour-tip tour-${step} ${placement}`).attrs({
+      return h.aside.key(`guide-${step}`).class("eu-tooltip tour-tip").attrs({
         id: `guide-${step}`, "aria-label": `Flight guide, step ${visibleStep} of ${steps}`, role: "region", "aria-live": "polite",
       }).children(
         h.span.class("tip-index").children(`FLIGHT GUIDE / ${visibleStep} OF ${steps}`), h.strong.children(title), h.p.children(copy),
         h.div.class("tip-actions").children(
           actionButton(h, M.TourStep({ direction: "previous" })).ref(GuidePrevious)
             .attr("disabled", present(step === 1)).children("Previous"),
-          actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).children(next),
+          actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).attr("data-tour-next", "").children(next),
           h.button.class("tip-skip").attr("type", "button").on("click", M.TourEnd()).children("Skip tour"),
         ),
       )
@@ -1996,6 +1987,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       "data-atlas-ready": present(m.atlas),
       "data-photo-request": (m.phase === "Guessing" || reveal || reviewing || inGallery) && String(m.photoRequest) || undefined,
       "data-gallery-shelf-open": inGallery && yes(m.galleryShelfOpen) || undefined,
+      "data-tour": guessing && m.tour > 0 && String(m.tour) || undefined,
     }).children(
       h.div.class("view optical").attr("data-primary", yes(observation)).children(
         h.div.ref(OpticFocus).class("optic-port").attrs({
@@ -2013,6 +2005,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       h.div.class("view survey").attr("data-primary", yes(!observation)).children(
         h.div.ref(SkyFocus).class("atlas").attrs({
           id: "atlas", tabindex: !observation && skyPage && "0" || "-1", role: "region",
+          "data-tour-atlas": present(m.tour === 3),
           "aria-label": exploring && "Explore sky atlas. Drag or use arrows to pan, scroll or pinch to zoom. Click or tap to mark a location."
             || inGallery && "Gallery sky atlas. Drag or use arrows to pan, scroll or pinch to zoom."
             || reviewing && "Saved sky atlas. Arrow keys steer, plus and minus zoom, Q and E roll, 0 resets north."
@@ -2138,9 +2131,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.div.class("field-index").attrs({ "data-round-id": round.id, "data-source": round.telescope })
           .children(h.span.children("OBSERVATION"), h.strong.children(zero(m.index + 1))),
       ),
-      pipGuide && tip(1),
       flight && h.button.ref(PipFocus).class("pip-hit").attrs({
         type: "button", "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
+        "data-tour-target": present(pipGuide),
         disabled: present(!!m.lockRequest),
       }).on("click", M.Swap())
         .children(h.span.class("pip-corner").attr("aria-hidden", "true"), h.span.class("pip-legend").children(
@@ -2168,11 +2161,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         musicControl(h, m.music, true),
         guessing && h.button.ref(HintFocus).class("eu-btn utility-button").attrs({
           type: "button", "aria-expanded": yes(m.hintsOpen), "aria-describedby": m.tour === 2 && "guide-2" || undefined,
+          "data-tour-target": present(m.tour === 2 && !m.hintsOpen),
         }).on("click", M.ToggleHints()).children("Hints", h.span.children(`${m.hint}/2`)),
-        guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attrs({ type: "button", disabled: present(lockInputsDisabled) })
+        guessing && h.button.ref(GuideFocus).class("eu-btn utility-button").attrs({
+          type: "button", disabled: present(lockInputsDisabled), "data-tour-launcher": "",
+        })
           .on("click", M.TourStart()).children("Tutorial"),
-        guessing && !observation && tip(2),
-        m.hintsOpen && guessing && h.aside.class("drawer instrument hint-drawer").attr("aria-label", "Observation hints").children(
+        m.hintsOpen && guessing && h.aside.class("drawer instrument hint-drawer").attrs({
+          "aria-label": "Observation hints", "data-tour-target": present(m.tour === 2),
+        }).children(
           h.div.class("drawer-title").children(h.strong.children("Observation hints"), tool("×", "Close hints", M.ToggleHints())),
           h.p.attr("aria-live", "polite").children(hintText),
           m.hint < 2 && button(nextHint, M.Hint()).attr("disabled", present(lockInputsDisabled)),
@@ -2189,14 +2186,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         m.tour !== 3 && h.button.ref(CameraFocus).class("eu-btn utility-button camera-toggle").attrs({
           type: "button", "aria-label": cameraLabel, "aria-expanded": yes(cameraOpen), "aria-controls": "sky-camera-controls",
         }).on("click", M.ToggleCamera()).children("Camera"),
-        guessing && !observation && m.inspector !== "projection" && tip(4, "tour-inspector-anchor"),
-        guessing && !observation && m.inspector !== "overlays" && tip(5, "tour-inspector-anchor"),
-        guessing && !observation && m.inspector !== "surveys" && tip(6, "tour-inspector-anchor"),
         skyPage && !observation && m.inspector === "surveys" && h.aside.class("drawer instrument layer-drawer survey-drawer").attrs({
-          id: "survey-drawer", "aria-label": "Sky surveys",
+          id: "survey-drawer", "aria-label": "Sky surveys", "data-tour-target": present(m.tour === 5),
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Surveys"), tool("×", "Close surveys", M.DismissInspector({}))),
-          tip(6, "tour-inspector-inline"),
+          h.div.class("drawer-title").children(h.strong.children("Surveys"), m.tour === 0 && tool("×", "Close surveys", M.DismissInspector({}))),
           h.p.class("surveys-intro").children("Blend enabled surveys with their opacity. Solo uses the selected survey’s opacity. Partial surveys can be blank here."),
           h.div.class("inspector-actions").children(
             button("Reset surveys", M.ResetSurveys()),
@@ -2284,10 +2277,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           ),
         ),
         skyPage && !observation && m.inspector === "overlays" && h.aside.class("drawer instrument layer-drawer overlay-drawer").attrs({
-          id: "layer-drawer", "aria-label": "Sky map overlays",
+          id: "layer-drawer", "aria-label": "Sky map overlays", "data-tour-target": present(m.tour === 6),
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Overlays"), tool("×", "Close sky map overlays", M.DismissInspector({}))),
-          tip(5, "tour-inspector-inline"),
+          h.div.class("drawer-title").children(h.strong.children("Overlays"), m.tour === 0 && tool("×", "Close sky map overlays", M.DismissInspector({}))),
           h.p.children("Objects, labels and the coordinate grid drawn over the sky."),
           h.div.class("inspector-actions").children(button("Reset overlays", M.ResetOverlays())),
           h.div.class("inspector-heading").children(h.span.class("channel").children("MAP MARKINGS")),
@@ -2307,10 +2299,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           " · ", h.a.attrs({ href: "https://simbad.cds.unistra.fr/simbad/", target: "_blank", rel: "noopener noreferrer" }).children("SIMBAD · CDS ↗"),
         ),
         skyPage && !observation && m.inspector === "projection" && h.aside.class("drawer instrument layer-drawer projection-drawer").attrs({
-          id: "projection-drawer", "aria-label": "Sky projection",
+          id: "projection-drawer", "aria-label": "Sky projection", "data-tour-target": present(m.tour === 4),
         }).children(
-          h.div.class("drawer-title").children(h.strong.children("Projection"), tool("×", "Close projection settings", M.DismissInspector({}))),
-          tip(4, "tour-inspector-inline"),
+          h.div.class("drawer-title").children(h.strong.children("Projection"), m.tour === 0 && tool("×", "Close projection settings", M.DismissInspector({}))),
           h.p.children("Change how the sphere is drawn. Wide fields may be limited by the projection."),
           h.div.class("projection-options").attrs({ role: "group", "aria-label": "Sky projections" }).children(
             ...skyProjections.map(({ id, label }) => h.button.class("eu-toggle projection-option").attrs({
@@ -2330,18 +2321,30 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       ),
       skyPage && h.div.class("pilot instrument").attrs({
         id: "sky-camera-controls", hidden: present(observation), role: "group", "aria-label": "Atlas camera controls",
+        "data-tour-target": present(m.tour === 3),
       }).children(
         h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true"),
           guessing && m.cameraOpen && m.tour !== 3 && h.button.class("eu-btn pilot-close").attrs({
             type: "button", "aria-label": "Close sky camera",
           }).on("click", M.ToggleCamera()).children("Close")),
+        guessing && h.div.class("pilot-group pilot-observation").children(
+          h.div.class("pilot-label").children(
+            h.label.attr("for", "guess-observation-blend").children("Observation"),
+            h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
+          h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
+            disabled: present(!blendAvailable || lockInputsDisabled), "aria-valuetext": `${m.blendOpacity}% observation`,
+            "aria-describedby": "guess-blend-note" }).value(String(m.blendOpacity)),
+          h.p.attr("id", "guess-blend-note").children("Guessed placement", m.blendStatus === "preview" && " · crop preview"),
+          !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
+        ),
         h.div.class("pilot-group").children(
           h.div.class("pilot-label").children(h.span.children("ROLL"), h.small.class("gesture-cue").children("Shift + drag"), h.output.attrs({ id: "roll-reading", "aria-label": "Camera roll" })),
           h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Roll orientation" }).children(
             hold("↶", "Roll left (Q)", "roll-left"), tool("N", "Reset north (0)", M.Camera({ action: "north" })),
             hold("↷", "Roll right (E)", "roll-right")),
         ),
-        !reveal && h.div.class("pilot-group pilot-pan").children(h.span.class("pilot-label").children("STEER"),
+        !reveal && h.div.class("pilot-group pilot-pan").children(
+          h.div.class("pilot-label").children(h.span.children("STEER"), h.small.class("gesture-cue steer-cue").children("Drag")),
           h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Pan and tilt" }).children(
             hold("←", "Pan left", "pan-left"), hold("↑", "Tilt up", "pan-up"),
             hold("↓", "Tilt down", "pan-down"), hold("→", "Pan right", "pan-right")),
@@ -2354,9 +2357,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               .attr("title", "Match the observation field scale"),
             tool("⌂", "Reset entire sky", M.Camera({ action: "reset" }))),
         ),
-        !reveal && tip(3),
       ),
-      guessing && !observation && h.div.class("aim").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
+      guessing && !observation && h.div.class("aim").attrs({
+        "aria-hidden": "true", "data-tour-aim": present(m.tour === 3),
+      }).children(h.i, h.i, h.i, h.i),
       skyPage && !observation && m.atlasError && h.div.class("retry instrument").children(
         h.p.children("Sky navigation could not start. WebGL 2 is required."),
         h.p.children("If the sky download failed, reload the page."), button("Retry atlas", M.Retry()),
@@ -2413,24 +2417,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.p.children("A shared, unverified snapshot. It doesn’t add or change any entries in this browser."),
         button("Home", M.Home()),
       ),
-      guessing && !observation && h.section.class("lock-console instrument").attr("aria-labelledby", "lock-title").children(
+      guessing && !observation && h.section.class("lock-console instrument").attrs({
+        "aria-labelledby": "lock-title", "data-tour-target": present(m.tour === 7 || m.tour === 8),
+      }).children(
         h.div.class("lock-heading").children(h.h1.attr("id", "lock-title").children("Lock Coordinates")),
-        h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Guess controls" }).children(
-        m.tour === 0 && h.div.class("observation-blend guess-frame-blend").children(
-          h.button.class("eu-btn guess-blend-toggle").attrs({ type: "button", "aria-controls": "guess-blend-settings",
-            disabled: present(!blendAvailable || lockInputsDisabled), "aria-expanded": yes(m.blendAdded),
-          }).on("click", M.ToggleGuessBlend()).children(m.blendAdded && "Remove observation" || "Add observation"),
-          h.div.attrs({ id: "guess-blend-settings", inert: present(!m.blendAdded) }).children(
-            h.p.attr("id", "guess-blend-note").children("Guessed placement", m.blendStatus === "preview" && " · crop preview"),
-            h.div.class("observation-blend-head").children(
-            h.label.attr("for", "guess-observation-blend").children("Sky ↔ Observation"),
-            h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
-            h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
-              disabled: present(lockInputsDisabled), "aria-valuetext": `${m.blendOpacity}% observation`,
-              "aria-describedby": "guess-blend-note" }).value(String(m.blendOpacity))),
-          !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
-        ),
-        distanceRequired && h.div.class("lock-stage range-stage").attrs({ "data-guess-field": "range", "data-status": rangeState }).children(
+        distanceRequired && h.div.class("lock-body").attrs({ tabindex: "0", role: "region", "aria-label": "Guess controls" }).children(
+        h.div.class("lock-stage range-stage").attrs({ "data-guess-field": "range", "data-status": rangeState }).children(
           h.div.class("stage-content").children(
             h.div.class("stage-head").children(h.label.attr("for", "range").children("Range estimate"),
               badge(rangeSet && "Set" || m.missingGuess.range && "Missing" || "Not set", rangeState)),
@@ -2473,7 +2465,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             type: "button", "data-variant": "primary", disabled: present(!canLock), "aria-describedby": "lock-status",
           }).on("click", M.Submit()).children(lockLabel, h.span.attr("aria-hidden", "true").children("↳")),
         ),
-        distanceRequired && tip(7), tip(8),
       ),
       (reveal || reviewing) && round && result && h.section.class("result-console instrument")
         .attr("aria-labelledby", "target-title").children(
@@ -2617,6 +2608,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         }).children("Aladin Lite"), h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
           href: `${BASE}#/credits`, target: skyPage && "_blank" || undefined, rel: skyPage && "noopener" || undefined,
         }).children("Credits")),
+      guessing && m.tour > 0 && h.div.class("tour-mask").attr("aria-hidden", "true"),
+      tip(),
     )
     return skyGame
   },
@@ -2635,6 +2628,7 @@ return Effect.gen(function*() {
   )
   yield* Effect.acquireRelease(Effect.sync(() => bindJournalPreviews(app, previews)), stop => Effect.sync(stop))
   yield* Effect.acquireRelease(Effect.sync(() => bindCockpitDropdowns(app)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => bindTourSpotlight(app)), stop => Effect.sync(stop))
   yield* Effect.acquireRelease(Effect.sync(() => bindGalleryOriginal(app, BASE, id => gallery.select(id))), stop => Effect.sync(stop))
   yield* Effect.addFinalizer(() => Effect.sync(() => {
     cancelExploreWrite()

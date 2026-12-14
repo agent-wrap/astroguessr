@@ -329,17 +329,16 @@ kbd {
   gap: 5px;
 }
 .help-tools { left: var(--gutter); }
-.help-tools:has(.hint-drawer, .tour-2) { z-index: 8; }
+.help-tools:has(.hint-drawer) { z-index: 8; }
 .utility { right: var(--gutter); align-items: center; }
 :is(.help-tools, .sky-tools) { padding: 3px; border: 1px solid var(--edge-strong); background: var(--plate); }
 .sky-tools { display: flex; flex: none; justify-content: flex-end; gap: inherit; }
 .inspector-dismiss { position: absolute; inset: 0; z-index: 9; touch-action: none; }
 .inspector-dismiss + .utility { z-index: 10; pointer-events: none; }
-.inspector-dismiss + .utility > :is(.sky-tools, .layer-drawer, .tour-inspector-anchor) { pointer-events: auto; }
+.inspector-dismiss + .utility > :is(.sky-tools, .layer-drawer) { pointer-events: auto; }
 .flight[data-fui] .sky-tools .eu-btn[aria-expanded="true"] { color: var(--mint); border-color: var(--mint); }
 .drawer { padding: 11px 13px; color: var(--dim); width: min(320px, calc(100vw - 2 * var(--gutter))); }
 .hint-drawer { position: absolute; inset: calc(100% + 7px) auto auto 0; }
-.help-tools:has(.hint-drawer) .tour-2 { top: calc(100% + 175px); }
 .drawer-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--eu-ink); }
 .drawer p { margin: 8px 0; font-size: 13px; line-height: 1.45; }
 .science-drawer { position: absolute; top: calc(var(--top) + 68px); left: var(--gutter); z-index: 8; max-height: calc(100% - 290px); overflow: auto; }
@@ -620,10 +619,6 @@ kbd {
 .observation-blend output { color: var(--mint); font: 11px/16px var(--mono); }
 .observation-blend input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
 .observation-blend p { color: var(--dim); }
-.guess-frame-blend { padding-inline: 7px; grid-template-columns: minmax(0, 1fr); }
-#guess-blend-settings[inert] { visibility: hidden; }
-.guess-frame-blend .observation-blend-head { flex-wrap: wrap; }
-.flight[data-fui] .guess-blend-toggle { min-height: 44px; }
 .view[data-primary="false"] [data-sky-comparison] { display: none; }
 .result-header h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
 .result-comparison { display: grid; gap: 5px; }
@@ -781,16 +776,26 @@ kbd {
   .gallery-detail { bottom: var(--bottom); width: min(270px, 38vw); max-height: calc(100dvh - 124px); }
 }
 
+.tour-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #010409cf;
+  touch-action: none;
+}
 .eu-shell[data-fui] .tour-tip {
-  position: absolute;
-  z-index: 9;
-  width: min(265px, calc(100vw - 2 * var(--gutter)));
+  position: fixed;
+  z-index: 31;
+  width: min(265px, calc(100vw - 16px));
   padding: 12px;
   border: 1px solid transparent;
   border-left-width: 3px;
   color: var(--eu-ink);
   background: var(--guide-surface);
   box-shadow: 0 10px 36px #0009;
+}
+@media (max-width: 660px) and (max-height: 400px) and (orientation: landscape) {
+  .eu-shell[data-fui][data-tour="3"] .tour-tip { width: min(265px, max(210px, calc(50vw - 56px))); padding: 8px; }
 }
 .tour-tip::before {
   content: "";
@@ -800,7 +805,7 @@ kbd {
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tour-tip::before, .tour-1::after { animation: tour-attention 1.45s ease-in-out 2; }
+  .tour-tip::before { animation: tour-attention 1.45s ease-in-out 2; }
 }
 @keyframes tour-attention {
   0%, 100% { border-color: var(--guide-attention); }
@@ -824,23 +829,6 @@ kbd {
 .tip-skip:hover { color: var(--guide-accent); text-decoration: underline; }
 .tip-skip:focus-visible { outline-color: var(--guide-accent); outline-offset: 0; text-decoration: underline; }
 .flight[data-fui] .tour-tip .tip-actions .eu-btn { min-height: 44px; padding: 0 5px; letter-spacing: .025em; }
-.eu-shell[data-fui] .tour-1 {
-  bottom: calc(var(--bottom) + var(--pip-height) + 10px);
-  right: var(--gutter);
-}
-.tour-1::after {
-  content: "";
-  position: absolute;
-  bottom: -7px;
-  right: calc(var(--pip) / 2 - 7px);
-  width: 10px;
-  height: 10px;
-  transform: rotate(45deg);
-  border-right: 4px solid var(--guide-attention);
-  border-bottom: 4px solid var(--guide-attention);
-  background: var(--guide-surface);
-  pointer-events: none;
-}
 .flight[data-pip-guide="true"] .pip-hit {
   border-color: var(--guide-accent);
   box-shadow: inset 0 0 0 1px var(--guide-accent), inset 0 0 16px #e5caff47;
@@ -848,12 +836,7 @@ kbd {
 .flight[data-pip-guide="true"] .pip-legend {
   color: var(--guide-accent);
 }
-.tour-2 { top: calc(100% + 7px); left: 0; }
-.tour-3 { right: calc(100% + 7px); top: 0; }
 .range-stage { position: relative; }
-.tour-7, .tour-8 { left: calc(100% + 7px); bottom: 0; }
-.eu-shell[data-fui] .tour-inspector-inline { position: relative; width: auto; margin: 8px 4px 10px; padding: 7px 9px; }
-.eu-shell[data-fui] .tour-inspector-anchor { right: 0; top: calc(100% + 7px); }
 
 .system-message, .retry {
   position: absolute;
@@ -927,8 +910,6 @@ kbd {
   .lock-commit { padding: 6px 7px; }
   .flight[data-fui] .eu-btn.range-set { min-height: 35px; padding-inline: 5px; }
   .flight[data-fui][data-fui] .eu-btn.range-set { font: var(--compact-action-font); }
-  .tour-3 { top: calc(100% + 7px); right: 0; }
-  .tour-7, .tour-8 { position: fixed !important; bottom: auto; left: var(--gutter); top: max(65px, min(34dvh, calc(100% - 450px))); }
   .result-console { --result-inset: 8px; }
   .sighting { padding: 4px; }
   .sighting h2, .sighting div { font-size: 10px; }
@@ -968,7 +949,6 @@ kbd {
   .flight { --top: 7px; --bottom: 16px; --gutter: 10px; --pip: 100px; }
   .field-label { display: none; }
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 89px); }
-  .tour-7, .tour-8 { position: absolute !important; left: calc(100% + 5px); top: auto; bottom: 0; }
 }
 @media (max-width: 780px) and (orientation: portrait) {
   .flight[data-mode="Guess"] .pilot { top: calc(var(--top) + 136px); }
@@ -1005,6 +985,11 @@ kbd {
 }
 .source-warning { color: var(--dim); font: 9px var(--mono); }
 .gesture-cue { flex: 1; text-align: center; font: 8px var(--mono); letter-spacing: 0; color: var(--dim); }
+.pilot-label .steer-cue { display: inline; visibility: visible; flex: none; }
+.pilot-observation input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
+.pilot-observation p { margin: 0; color: var(--dim); font: 10px/14px var(--eva-telop); }
+.flight[data-fui][data-phase="Guessing"] .camera-toggle { display: inline-flex !important; pointer-events: auto; }
+.flight[data-phase="Guessing"][data-camera-open="false"] .pilot { display: none; }
 .flight[data-fui] .pilot button[data-sky-motion] { touch-action: none; }
 .flight[data-fui] .pilot button[data-held] { background: #a9ffdf2e; border-color: var(--mint); }
 .layer-drawer {
@@ -1574,11 +1559,6 @@ kbd {
     min-width: 44px;
     min-height: 44px;
   }
-  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot .tour-3 {
-    position: static;
-    width: auto;
-    margin: 4px;
-  }
 }
 @media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) {
   .flight[data-phase="Review"][data-mode="Guess"] .result-console {
@@ -1702,6 +1682,31 @@ kbd {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+}
+@media (max-width: 450px) and (orientation: portrait) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot {
+    top: max(calc(var(--top) + 130px), calc(50dvh + 40px));
+    max-height: calc(100dvh - max(calc(var(--top) + 130px), calc(50dvh + 40px)) - var(--bottom) - var(--pip-height) - 6px);
+  }
+}
+@media (max-width: 550px) and (orientation: portrait) {
+  .flight[data-tour] .layer-drawer {
+    top: calc(100% + 23px);
+    max-height: min(56dvh, calc(100dvh - var(--top) - 190px - var(--bottom)));
+  }
+}
+@media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) {
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot {
+    right: var(--gutter);
+    width: min(204px, 42vw);
+    top: calc(var(--top) + 82px);
+    max-height: calc(100dvh - var(--top) - 82px - var(--bottom) - var(--pip-height) - 6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .flight[data-mode="Guess"][data-phase="Guessing"] .pilot-head { display: flex; }
+  .flight[data-tour] .layer-drawer { right: 0; width: clamp(140px, calc(100dvw - 300px), 360px); }
+  .flight[data-tour] .hint-drawer { width: clamp(140px, calc(100dvw - 300px), 320px); }
 }
 .flight[data-phase="Explore"] .utility {
   display: flex; align-items: stretch; gap: 4px; top: var(--top); min-height: var(--explore-toolbar);
