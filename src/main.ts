@@ -1889,7 +1889,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return Effect.acquireRelease(Effect.sync(() => app.addEventListener("input", input, true)),
         () => Effect.sync(() => app.removeEventListener("input", input, true)))
     })),
-    !model.phone && isFlight(model) && model.inspector && !model.tour && Subscription.make("flight-inspector-outside", Stream.fromEventListener<Event>(app, "pointerdown", true).pipe(
+    !model.phone && (isFlight(model) || model.phase === "Gallery") && model.inspector && !model.tour &&
+      Subscription.make("inspector-outside", Stream.fromEventListener<Event>(app, "pointerdown", true).pipe(
       Stream.filter(event => event.target instanceof Element && !event.target.closest(".utility")),
       Stream.map(() => M.DismissInspector({ outside: true })),
     )),
@@ -2387,7 +2388,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           m.hint < 2 && button(nextHint, M.Hint()).attr("disabled", present(lockInputsDisabled)),
         ),
       ),
-      !phone && skyPage && !observation && m.inspector && (!flight || !!m.tour) && h.div.class("inspector-dismiss").attr("aria-hidden", "true")
+      !phone && skyPage && !observation && m.inspector && (exploring || !!m.tour) && h.div.class("inspector-dismiss").attr("aria-hidden", "true")
         .on("click", M.DismissInspector({ outside: true })),
       !phone && skyPage && !observation && h.div.class("utility").children(
         !observation && h.div.class("sky-tools").attrs({ role: "group", "aria-label": "Sky map settings" }).children(

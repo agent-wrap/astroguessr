@@ -238,8 +238,34 @@
   .flight[data-fui] .eu-btn.frame-toggle { min-width: 44px; min-height: 44px; }
 }
 @media (551px <= width <= 780px) and (height > 480px) and (pointer: coarse) {
+  .flight .launch {
+    bottom: calc(44px + max(6px, env(safe-area-inset-bottom) - 16px));
+    padding-block: max(16px, env(safe-area-inset-top)) 16px;
+  }
+  .flight .launch-options { margin-top: 16px; }
   .flight:is([data-phase="Guessing"], [data-phase="Reveal"], [data-phase="Review"]) {
     --bottom: calc(env(safe-area-inset-bottom) + 48px);
+  }
+  .flight[data-phase="Guessing"][data-mode="Guess"] {
+    --tablet-readout-top: calc(var(--top) + 101px);
+    --tablet-inspector-top: calc(var(--tablet-readout-top) + 50px);
+  }
+  .flight[data-phase="Guessing"][data-mode="Guess"] .coordinate-ribbon { top: var(--tablet-readout-top); }
+  .flight[data-phase="Guessing"][data-mode="Guess"] :is(.layer-drawer, .pilot) {
+    position: fixed;
+    top: var(--tablet-inspector-top);
+    right: var(--gutter);
+    max-height: min(68dvh, calc(100dvh - var(--tablet-inspector-top) - var(--bottom) - var(--pip-height) - 6px));
+    overflow: auto;
+  }
+  @media (max-width: 660px) {
+    .flight[data-phase="Guessing"][data-mode="Guess"] { --tablet-readout-top: calc(var(--top) + 149px); }
+    .flight[data-phase="Guessing"][data-mode="Guess"] .help-tools { top: calc(var(--top) + 101px); }
+  }
+  @media (width > 760px) {
+    .flight[data-phase="Gallery"] .coordinate-ribbon { top: calc(var(--top) + 101px); }
+    .flight[data-phase="Gallery"] .layer-drawer { top: calc(100% + 54px); }
+    .flight[data-phase="Explore"] .coordinate-ribbon { top: calc(var(--explore-top) + 4px); }
   }
   .flight[data-phase="Gallery"] { --bottom: max(48px, calc(env(safe-area-inset-bottom) + 45px)); }
   .flight[data-phase="Explore"] {
