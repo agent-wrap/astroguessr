@@ -88,11 +88,13 @@ const JournalListing = Schema.Struct({
   skipped: Schema.Int, sessionOnly: Schema.Int,
 })
 const noStats = { count: 0, sum: 0, best: 0 }
-const PhonePane = Schema.Literals(["camera", "projection", "surveys", "overlays", "image", "help", "hints", "range", "details",
+const PhonePane = Schema.Literals(["tools", "camera", "projection", "surveys", "overlays", "image", "help", "hints", "range", "details",
   "coordinates", "browse", "selection", "share"])
 type PhonePane = typeof PhonePane.Type
-const phoneMedia = window.matchMedia("(max-width: 550px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse)")
-const phoneReset: { phonePane: null; clearView: boolean; phoneGalleryTools: boolean } = { phonePane: null, clearView: false, phoneGalleryTools: false }
+const phoneMedia = window.matchMedia("(max-width: 780px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse)")
+const phoneReset: { phonePane: null; clearView: boolean } = { phonePane: null, clearView: false }
+const isToolPane = (pane: PhonePane | null) => pane === "tools" || pane === "camera" || pane === "projection" ||
+  pane === "surveys" || pane === "overlays" || pane === "help" || pane === "image"
 const Model = Schema.Struct({
   phase: Schema.Literals(["Loading", "Select", "Guessing", "Reveal", "Review", "Summary", "SharedScore", "Explore", "Gallery", "Credits", "Error"]),
   mode: Mode, error: Schema.String, atlas: Schema.Boolean, atlasError: Schema.Boolean,
@@ -118,8 +120,7 @@ const Model = Schema.Struct({
   difficulty: Difficulty, seed: Schema.String,
   overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, surveyHints: SurveyHints, backdropStatus: BackdropStatus,
-  surveyDetails: Schema.NullOr(SurveyId),
-  surveyFilters: SurveyFilters, expandedSurveys: Schema.Array(SurveyId), exploreMarker: Schema.NullOr(Coordinate),
+  surveyFilters: SurveyFilters, exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   blendStatus: BlendStatus, blendOpacity: Schema.Number,
@@ -127,7 +128,7 @@ const Model = Schema.Struct({
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
-  phone: Schema.Boolean, phonePane: Schema.NullOr(PhonePane), clearView: Schema.Boolean, phoneGalleryTools: Schema.Boolean,
+  phone: Schema.Boolean, phonePane: Schema.NullOr(PhonePane), clearView: Schema.Boolean,
 })
 export type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
@@ -146,7 +147,6 @@ export const M = UiSchema.TaggedEnum({
   ToggleInspector: { inspector: Schema.Literals(["surveys", "overlays", "projection"]) },
   DismissInspector: { outside: Schema.optionalKey(Schema.Boolean) }, ChooseProjection: { id: ProjectionId },
   ToggleSurvey: { id: SurveyId }, RetrySurvey: { id: SurveyId }, SoloSurvey: { id: SurveyId },
-  ToggleSurveyDetails: { id: SurveyId },
   CompareSurveys: {}, MoveSurvey: { id: SurveyId, index: Schema.Int }, ResetOverlays: {}, ResetSurveys: {},
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
   ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
@@ -166,7 +166,7 @@ export const M = UiSchema.TaggedEnum({
   JournalRead: { id: Schema.Int, listing: JournalListing },
   JournalWrite: { request: Schema.String, outcome: Schema.Literals(["indexeddb", "memory", "invalid"]) },
   PhoneViewport: { phone: Schema.Boolean }, PhoneOpen: { pane: PhonePane },
-  PhoneClose: { outside: Schema.optionalKey(Schema.Boolean) }, ClearView: {}, GallerySkyTools: {},
+  PhoneClose: { outside: Schema.optionalKey(Schema.Boolean) }, PhoneToolsBack: {}, ClearView: {},
 })
 export type Message = typeof M.Type
 const BASE = import.meta.env.BASE_URL
@@ -332,7 +332,7 @@ const resetRound = { ...phoneReset, pin: Option.none<Point>(), aim: null, legacy
   range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
   blendStatus: "loading", blendOpacity: 0,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
-  missingGuess: { range: false }, cameraOpen: false, resultOpen: false, inspector: null, surveyDetails: null, started: 0, now: 0 } satisfies Partial<Model>
+  missingGuess: { range: false }, cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
 const events = new EventTarget()
 const decodePoint = Schema.decodeUnknownOption(Coordinate)
@@ -361,12 +361,15 @@ const InspectorFocus = {
 }
 const RevealFocus = Html.ref("reveal", "h1")
 const ClearViewFocus = Html.ref("clear-view", "button")
+const PhoneSheetFocus = Html.ref("phone-sheet-close", "button")
 const PhoneFocus = {
+  tools: Html.ref("phone-tools", "button"),
   camera: CameraFocus, ...InspectorFocus, image: Html.ref("image-tools", "button"), help: GuideFocus, hints: HintFocus,
   range: Html.ref("estimate", "button"), details: Html.ref("result-details", "button"),
   coordinates: Html.ref("go-coordinates", "button"), browse: Html.ref("browse-gallery", "button"),
   selection: Html.ref("gallery-selection", "button"), share: ShareViewFocus,
 } satisfies Record<PhonePane, typeof CameraFocus>
+const focusResult = (phone: boolean) => phone && HtmlCommand.focus(PhoneFocus.details, done) || HtmlCommand.focus(RevealFocus, done)
 const SummaryFocus = Html.ref("summary", "h1")
 const SelectFocus = Html.ref("select", "h1")
 const GalleryFocus = Html.ref("gallery", "h1")
@@ -956,8 +959,9 @@ function activePhonePane(m: Model): PhonePane | null {
   if (m.tour === 7) return "range"
   return m.phonePane ?? (m.mode === "Guess" && (m.inspector || m.cameraOpen && "camera") || null)
 }
+const phoneLauncher = (pane: PhonePane) => isToolPane(pane) && PhoneFocus.tools || PhoneFocus[pane]
 const closePhonePane = { phonePane: null, inspector: null, cameraOpen: false, hintsOpen: false, science: false,
-  resultOpen: false, surveyDetails: null, shareLink: "", shareNotice: "" } satisfies Partial<Model>
+  resultOpen: false, shareLink: "", shareNotice: "" } satisfies Partial<Model>
 const visibleLayers = (m: Model) => {
   if (m.phase === "Explore" || m.phase === "Gallery") return m.overlays.layers
   if ((m.phase === "Guessing" || m.phase === "Review") && m.mode === "Guess") return m.overlays.layers
@@ -1002,7 +1006,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     journalLoading: false, journal: null, failedThumbnails: [],
     reviewing: null, reviewOrigin: "Select", journalReviewFailed: false,
     flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
-    surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0],
+    surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0],
     galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false,
     music: "Off", skyPanelsReady: false, phone: phoneMedia.matches,
     }).run(load.make())
@@ -1018,8 +1022,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (inspector || cameraOpen || m.inspector || m.cameraOpen) updateExplore({ inspector, cameraOpen })
       const update = $.evolve({ ...closePhonePane, phonePane: open && pane || null, cameraOpen, inspector, hintsOpen: open && pane === "hints" })
         .run(stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }))
-      if (!open) return update.run(HtmlCommand.focus(PhoneFocus[pane], done))
-      return update
+      if (!open) return update.run(HtmlCommand.focus(phoneLauncher(pane), done))
+      if (cameraOpen) return update.run(refreshReadings.make(), HtmlCommand.focus(PhoneSheetFocus, done))
+      return m.tour && update || update.run(HtmlCommand.focus(PhoneSheetFocus, done))
     },
     PhoneClose: ($, { outside }) => {
       const m = $.model, pane = activePhonePane(m)
@@ -1027,19 +1032,20 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
       const update = $.evolve(closePhonePane).run(stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }))
       if (outside) return update
-      return update.run(HtmlCommand.focus(PhoneFocus[pane], done))
+      return update.run(HtmlCommand.focus(phoneLauncher(pane), done))
+    },
+    PhoneToolsBack: $ => {
+      const m = $.model, pane = activePhonePane(m)
+      if (!pane || pane === "tools" || !isToolPane(pane)) return m
+      if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
+      return $.evolve({ ...closePhonePane, phonePane: "tools" }).run(stopMotion.make(), HtmlCommand.focus(PhoneFocus[pane], done))
     },
     ClearView: $ => {
       const m = $.model
       if (!m.phone || m.tour) return m
+      if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
       return $.evolve({ ...closePhonePane, clearView: !m.clearView }).run(stopMotion.make(),
         setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(ClearViewFocus, done))
-    },
-    GallerySkyTools: $ => {
-      const m = $.model
-      if (!m.phone || m.phase !== "Gallery" || m.clearView) return m
-      if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
-      return $.evolve({ ...closePhonePane, phoneGalleryTools: !m.phoneGalleryTools }).run(stopMotion.make())
     },
     Loaded: ($, { rounds, seed }) => {
       const sources = listSources(rounds, boards)
@@ -1072,7 +1078,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         journalReviewFailed: false, sharedScore: null, shareLink: "", shareNotice: "", flightId: "",
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources), seed: newSeed(),
         atlas: !!sky.current(), atlasError: false, overlays: wantedOverlays, soloSurvey,
-        surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "",
+        surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "",
         galactic: false, galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false } satisfies Partial<Model>
       const cleanup = [stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers })]
       const unavailable = "This flight page isn’t available in this browser."
@@ -1095,7 +1101,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           phonePane: m.phone && !item && "browse" || null,
           routeNotice: route.itemId && !item && "This observation is not in the Gallery." || "",
           overlays: { ...baseView.overlays, projection: camera.projection }, soloSurvey: baseView.solo,
-          surveyFilters: baseView.filters, expandedSurveys: baseView.expandedSurveys, exploreCenter: camera.center,
+          surveyFilters: baseView.filters, exploreCenter: camera.center,
           imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", detailStatus: "idle", catalogStatus: "off",
         }).run(...cleanup, loadSkyPanels.make(), setLabels.make({ layers: baseView.overlays.layers }), bootExplore.make(), HtmlCommand.focus(GalleryFocus, done))
       }
@@ -1107,7 +1113,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         exploreHash = window.location.hash
         return $.evolve({ ...leaving, phase: "Explore", mode: "Guess", atlas: false,
           overlays: route.view.overlays, soloSurvey: route.view.solo, inspector: route.view.inspector,
-          expandedSurveys: route.view.expandedSurveys, cameraOpen: route.view.cameraOpen,
+          cameraOpen: route.view.cameraOpen,
           exploreMarker: route.view.marker, surveyFilters: route.view.filters, exploreCenter: route.view.camera.center,
           imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", detailStatus: "idle", catalogStatus: "off" })
           .run(loadSkyPanels.make(), stopMotion.make(), discardPhoto.make(), updateFrame.make({ galactic: false }), setLabels.make({ layers: route.view.overlays.layers }),
@@ -1154,14 +1160,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
         hint: state.hint, started: state.started, now: Date.now(),
         attemptId: state.attemptId, journalThumb: journalThumbnail(entry), romanCrop: entry.kind === "mosaic", photoRequest: request })
-      const focus = route.view === "reveal" && RevealFocus || (mode === "Guess" && SkyFocus || OpticFocus)
+      const focus = route.view === "reveal" && focusResult(m.phone) || HtmlCommand.focus(mode === "Guess" && SkyFocus || OpticFocus, done)
       const labels = setLabels.make({ layers: visibleLayers({ ...m, phase, mode }) })
       if (!leaving.atlas) return update.run(loadSkyPanels.make(), stopMotion.make(), labels, boot.make(bound),
-        decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), HtmlCommand.focus(focus, done))
+        decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), focus)
       return update.run(stopMotion.make(), labels, syncAtlas.make({ ...bound, ...(phase === "Guessing" && aimArgs(savedAim)) }),
         ...(phase === "Reveal" && Option.isSome(pin) && [syncAtlas.make({ point: pin.value })] || []),
         ...(phase === "Reveal" && [steer.make({ action: "reveal" })] || []),
-        decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), HtmlCommand.focus(focus, done))
+        decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), focus)
     },
     Difficulty: ($, { difficulty }) => {
       if ($.model.phase !== "Select") return $.model
@@ -1262,7 +1268,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         expanded: false, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false, pendingAttempt: "" })
       return update.run(loadSkyPanels.make(), stopMotion.make(), setLabels.make({ layers: m.overlays.layers }),
         m.atlas && syncAtlas.make({ ...bound, point: entry.guess.point }) || boot.make(bound),
-        decodeReviewPhoto.make({ request, entry, catalog: m.catalog, retry: 0 }), HtmlCommand.focus(RevealFocus, done),
+        decodeReviewPhoto.make({ request, entry, catalog: m.catalog, retry: 0 }), focusResult(m.phone),
         ...(m.atlas && [steer.make({ action: "reveal", savedAttempt: entry.attemptId })] || []))
     },
     BackToJournal: $ => {
@@ -1362,9 +1368,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if ($.model.phase !== "Gallery" || !gallerySelection) return $.model
       flushExplore()
       const url = absoluteLink(window.location.hash)
-      const phone: Partial<Model> = { ...($.model.phone && { ...closePhonePane, phonePane: "share" }) }
-      if ($.model.phone && ($.model.inspector || $.model.cameraOpen)) updateExplore({ inspector: null, cameraOpen: false })
-      return $.evolve({ ...phone, shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
+      return $.evolve({ shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
     },
     ShareExplore: $ => {
       flushExplore()
@@ -1372,7 +1376,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const url = absoluteLink(`#/explore?${encodeExploreView(exploreView)}`)
       const phone: Partial<Model> = { ...($.model.phone && { ...closePhonePane, phonePane: "share" }) }
       if ($.model.phone && ($.model.inspector || $.model.cameraOpen)) updateExplore({ inspector: null, cameraOpen: false })
-      return $.evolve({ ...phone, shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
+      const update = $.evolve({ ...phone, shareLink: url, shareNotice: "" }).run(copyLink.make({ url }))
+      return $.model.phone && update.run(HtmlCommand.focus(PhoneSheetFocus, done)) || update
     },
     DismissExploreShare: $ => $.evolve({ shareLink: "", shareNotice: "" }).run(HtmlCommand.focus(ShareViewFocus, done)),
     ExploreLocate: $ => {
@@ -1420,7 +1425,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       navigate(playRoute(m, "reveal"))
       return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
         syncAtlas.make({ point: m.pin.value }), steer.make({ action: "reveal" }),
-        saveTour.make(), HtmlCommand.focus(RevealFocus, done))
+        saveTour.make(), focusResult(m.phone))
     },
     Photo: ($, { request, ready }) => {
       const m = $.model
@@ -1528,14 +1533,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ToggleInspector: ($, { inspector }) => {
       const next = $.model.inspector !== inspector && inspector || null
       updateExplore({ inspector: next, cameraOpen: false })
-      return $.evolve({ inspector: next, cameraOpen: false, hintsOpen: false, surveyDetails: null })
+      return $.evolve({ inspector: next, cameraOpen: false, hintsOpen: false })
         .run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) }))
     },
     DismissInspector: ($, { outside }) => {
       const m = $.model
       if (!m.inspector || m.tour !== 0) return m
       updateExplore({ inspector: null })
-      const closed = $.evolve({ inspector: null, surveyDetails: null, phonePane: null })
+      const closed = $.evolve({ inspector: null, phonePane: null })
       if (outside) return closed
       return closed.run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
     },
@@ -1549,14 +1554,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const surveys = editSurvey(completeSurveyOrder(m.overlays.surveys), id, layer => ({ ...layer, enabled: !layer.enabled }))
       const overlays = { ...m.overlays, surveys }
       return $.evolve({ overlays, soloSurvey: null }).run(setOverlays.make({ preferences: overlays, solo: null }))
-    },
-    ToggleSurveyDetails: ($, { id }) => {
-      const m = $.model
-      if (m.phase !== "Explore") return $.evolve({ surveyDetails: m.surveyDetails !== id && id || null })
-      const expandedSurveys = m.expandedSurveys.includes(id) && m.expandedSurveys.filter(item => item !== id) ||
-        [...m.expandedSurveys, id]
-      updateExplore({ expandedSurveys })
-      return $.evolve({ expandedSurveys })
     },
     RetrySurvey: ($, { id }) => {
       const m = $.model
@@ -1611,18 +1608,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Escape: $ => {
       const m = $.model
       if (m.tour !== 0) return $.evolve({ tour: 0, ...closePhonePane })
-        .run(saveTour.make(), stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(GuideFocus, done))
+        .run(saveTour.make(), stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }), HtmlCommand.focus(m.phone && PhoneFocus.tools || GuideFocus, done))
       if (m.phone) {
         const pane = activePhonePane(m)
         if (pane) {
           if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
-          return $.evolve(closePhonePane).run(stopMotion.make(), HtmlCommand.focus(PhoneFocus[pane], done))
+          return $.evolve(closePhonePane).run(stopMotion.make(), HtmlCommand.focus(phoneLauncher(pane), done))
         }
         if (m.clearView) return $.evolve({ clearView: false }).run(HtmlCommand.focus(ClearViewFocus, done))
       }
       if (m.inspector) {
         updateExplore({ inspector: null })
-        return $.evolve({ inspector: null, surveyDetails: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
+        return $.evolve({ inspector: null }).run(HtmlCommand.focus(InspectorFocus[m.inspector], done))
       }
       if (m.science) return $.evolve({ science: false }).run(restoreScienceFocus.make())
       if (m.hintsOpen) return $.evolve({ hintsOpen: false }).run(HtmlCommand.focus(HintFocus, done))
@@ -1704,7 +1701,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.phase !== "Guessing" || m.tour === 0 || m.lockRequest) return m
       if (direction === "next" && m.tour === tourLast) {
         return $.evolve({ tour: 0, ...closePhonePane })
-          .run(saveTour.make(), stopMotion.make(), HtmlCommand.focus(GuideFocus, done))
+          .run(saveTour.make(), stopMotion.make(), HtmlCommand.focus(m.phone && PhoneFocus.tools || GuideFocus, done))
       }
       let delta = direction === "previous" && -1 || 1
       if (!requiresDistance(m.difficulty) && m.tour + delta === 7) delta *= 2
@@ -1713,17 +1710,19 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const mode = tour === 1 && "Observation" || "Guess"
       if (mode !== m.mode) navigateMode(m, mode, true)
       const focus = direction === "previous" && tour > 1 && GuidePrevious || GuideNext
-      const update = $.evolve({ tour, mode, phonePane: null, inspector: tourInspectors[tour] ?? null, hintsOpen: false, cameraOpen: false, surveyDetails: null })
+      const update = $.evolve({ tour, mode, phonePane: null, inspector: tourInspectors[tour] ?? null, hintsOpen: false, cameraOpen: false })
       const activate = HtmlCommand.focus(focus, done)
+      if (m.phone && tour === 3) return update.run(stopMotion.make(), refreshReadings.make(), activate)
       if (mode === m.mode) return update.run(stopMotion.make(), activate)
       const labels = setLabels.make({ layers: visibleLayers({ ...m, mode }) })
       if (mode === "Guess") return update.run(stopMotion.make(), labels, refreshReadings.make(), activate)
       return update.run(stopMotion.make(), labels, activate)
     },
     TourEnd: $ => {
+      const m = $.model
       if ($.model.tour === 0) return $.model
       return $.evolve({ tour: 0, ...closePhonePane })
-        .run(saveTour.make(), stopMotion.make(), HtmlCommand.focus(GuideFocus, done))
+        .run(saveTour.make(), stopMotion.make(), HtmlCommand.focus(m.phone && PhoneFocus.tools || GuideFocus, done))
     },
     Submit: $ => {
       const m = $.model, round = current(m)
@@ -1732,7 +1731,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         navigate(playRoute(m, "reveal"))
         return $.evolve({ ...phoneReset, phase: "Reveal", mode: "Guess" }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
           ...(Option.isSome(m.pin) && [syncAtlas.make({ point: m.pin.value })] || []),
-          steer.make({ action: "reveal" }), HtmlCommand.focus(RevealFocus, done))
+          steer.make({ action: "reveal" }), focusResult(m.phone))
       }
       const distanceRequired = requiresDistance(m.difficulty)
       if (!m.lockDraft && distanceRequired && !m.range.accepted) {
@@ -1805,10 +1804,16 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
   subscriptions: ({ model }) => [
     Subscription.make("phone-viewport", Stream.fromEventListener(phoneMedia, "change").pipe(
       Stream.map(() => M.PhoneViewport({ phone: phoneMedia.matches })))),
-    model.phone && !model.tour && activePhonePane(model) && Subscription.make("phone-pane-outside",
-      Stream.fromEventListener<Event>(app, "pointerdown", true).pipe(
-        Stream.filter(event => event.target instanceof Element && !event.target.closest(".phone-sheet, .phone-top, .phone-bottom, [popover], dialog")),
-        Stream.map(() => M.PhoneClose({ outside: true })))),
+    model.phone && !model.tour && activePhonePane(model) && Subscription.make("phone-pane-outside", Stream.callback<Message>(queue => {
+      const press = (event: PointerEvent) => {
+        // A tool entry can leave the DOM before the subscription consumes the event.
+        if (event.target instanceof Element && !event.target.closest(".phone-sheet, .phone-top, .phone-bottom, [popover], dialog")) {
+          Queue.offerUnsafe(queue, M.PhoneClose({ outside: true }))
+        }
+      }
+      return Effect.acquireRelease(Effect.sync(() => app.addEventListener("pointerdown", press, true)),
+        () => Effect.sync(() => app.removeEventListener("pointerdown", press, true)))
+    })),
     model.phase === "Gallery" && model.atlas && !!model.galleryId &&
       Subscription.make(`gallery-comparison:${model.photoRequest}`, galleryComparison(model.galleryId, model.photoRequest, model.blendOpacity)),
     (model.phase === "Guessing" || model.phase === "Reveal" || model.phase === "Review") && model.atlas && model.photo === "Ready" &&
@@ -1931,6 +1936,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const skyPage = flight || exploring || inGallery
     const phone = m.phone && skyPage
     const pane = activePhonePane(m)
+    const toolPane = isToolPane(pane) && pane || "tools"
     const clear = phone && m.clearView
     const selectedItem = inGallery && gallery?.select(m.galleryId)
     const exploreCoordinates = sexagesimal(m.exploreCenter)
@@ -2026,11 +2032,14 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         id: `guide-${step}`, "aria-label": `Flight guide, step ${visibleStep} of ${steps}`, role: "region", "aria-live": "polite",
       }).children(
         h.span.class("tip-index").children(`FLIGHT GUIDE / ${visibleStep} OF ${steps}`), h.strong.children(title), h.p.children(copy),
-        h.div.class("tip-actions").children(
+        h.div.class("tip-actions").attr("data-guide-target", present(phone && (step === 8 || step === 2 && !m.hintsOpen))).children(
           actionButton(h, M.TourStep({ direction: "previous" })).ref(GuidePrevious)
             .attr("disabled", present(step === 1)).children("Previous"),
           actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).attr("data-tour-next", "").children(next),
           actionButton(h, M.TourEnd(), { className: "tip-skip", variant: "nominal" }).children("Skip tour"),
+          phone && step === 2 && !m.hintsOpen && phoneControl("hints", "Hints")
+            .attrs({ "data-tour-target": "", "aria-describedby": "guide-2" }),
+          phone && step === 8 && h.div.attr("data-tour-target", "").children(lockCommit()),
         ),
       )
     }
@@ -2071,17 +2080,21 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     let nextHint = "Read first hint"
     if (m.hint > 0) nextHint = "Read second hint"
     const phonePaneIds: Record<PhonePane, string> = {
-      camera: "sky-camera-controls", projection: "projection-drawer", surveys: "survey-drawer", overlays: "layer-drawer",
-      image: "phone-image", help: "phone-help", hints: "phone-hints", range: "phone-range", details: "phone-details",
+      tools: "phone-tools", camera: "phone-tools", projection: "phone-tools", surveys: "phone-tools", overlays: "phone-tools",
+      image: "phone-tools", help: "phone-tools", hints: "phone-hints", range: "phone-range", details: "phone-details",
       coordinates: "phone-coordinates", browse: "gallery-shelf", selection: "phone-selection", share: "phone-share",
     }
-    const phoneControl = (id: PhonePane, label: string, message: Message = M.PhoneOpen({ pane: id })) =>
+    const phoneControl = (id: PhonePane, label: string, message: Message = M.PhoneOpen({ pane: id }), status?: string) =>
       actionButton(h, message, { className: "phone-disclosure" }).ref(PhoneFocus[id]).attrs({
-        "aria-controls": phonePaneIds[id], "aria-expanded": yes(pane === id),
-      }).children(label)
+        "aria-controls": phonePaneIds[id], "aria-expanded": yes(id === "tools" && isToolPane(pane) || pane === id),
+      }).children(label, status && h.small.children(status))
     const sheetHeading = (id: PhonePane, title: string) => h.div.class("phone-sheet-heading").children(
       h.h2.attr("id", `${phonePaneIds[id]}-title`).children(title),
-      !m.tour && actionButton(h, M.PhoneClose({}), { variant: "nominal" }).attr("aria-label", `Close ${title}`).children("Close"),
+      !m.tour && h.div.class("phone-sheet-navigation").children(
+        id !== "tools" && isToolPane(id) && button("Back", M.PhoneToolsBack()),
+        pane === id && actionButton(h, M.PhoneClose({}), { variant: "nominal" }).ref(PhoneSheetFocus)
+          .attr("aria-label", `Close ${title}`).children("Close"),
+      ),
     )
     const sheetAttrs = (id: PhonePane) => ({ id: phonePaneIds[id], "aria-labelledby": `${phonePaneIds[id]}-title`, "data-phone-pane": id })
     const galleryOriginal = () => selectedItem && button("Original", M.GalleryOriginalOpen()).key("gallery-original").attrs({
@@ -2092,10 +2105,40 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       h.p.class("gallery-source-credit").children(selectedItem.round.observation.credit, " · ",
         h.a.attrs({ href: selectedItem.round.observation.source, target: "_blank", rel: "noreferrer" }).children("Original source")),
     ]
+    const galleryDetails = () => [
+      m.routeNotice && h.p.attr("role", "status").children(m.routeNotice),
+      !selectedItem && !m.routeNotice && h.p.children("Choose an observation to open it in the sky."),
+      selectedItem && h.div.class("gallery-detail-copy").children(
+        !phone && galleryCredit(),
+        blendAvailable && h.div.class("observation-blend").children(
+          h.div.class("observation-blend-head").children(h.label.attr("for", "gallery-observation-blend").children("Sky ↔ Observation"),
+            h.output.attr("for", "gallery-observation-blend").children(`${m.blendOpacity}%`)),
+          h.input.attrs({ id: "gallery-observation-blend", type: "range", min: "0", max: "100", step: "1",
+            value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation` }),
+          comparisonCopy && h.p.children(comparisonCopy),
+        ),
+        !blendAvailable && h.p.attr("role", "status").children(
+          blendUnavailable && "Aligned comparison unavailable. You can still browse the original image." || "Preparing aligned comparison…"),
+        phone && galleryCredit(),
+        !phone && m.shareLink && sharing("Gallery link"),
+      ),
+      selectedItem && h.div.key("gallery-actions").class("gallery-actions").children(
+        button("Return to target", M.GalleryTarget()).key("gallery-target").attr("disabled", present(!m.atlas)),
+        blendAvailable && pressedButton(h, M.GalleryPeek(), m.galleryPeek, "gallery-peek")
+          .key("gallery-peek").children("Peek at sky"),
+        !phone && galleryOriginal(),
+        phone && actionButton(h, M.ShareGallery()).ref(ShareViewFocus).children("Share view"),
+      ),
+      phone && m.shareLink && h.div.class("phone-gallery-share").children(
+        sharing("Gallery link"), button("Close share link", M.DismissExploreShare())),
+    ]
     const lockCommit = () => h.div.class("lock-commit").children(
-      h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
+      h.span.class(phone && "visually-hidden").attrs({ id: "lock-status", role: "status" }).children(lockCopy),
       actionButton(h, M.Submit(), { className: "commit", variant: m.tour === 8 && "secondary" || "primary" }).ref(LockFocus)
-        .attrs({ disabled: present(!canLock), "aria-describedby": "lock-status" }).children(lockLabel, h.span.attr("aria-hidden", "true").children("↳")),
+        .attrs({ disabled: present(!canLock), "aria-describedby": "lock-status" }).children(lockLabel, phone && !m.lockRequest && (m.journalWriteFailed || m.lockDraft || !canLock) &&
+          h.small.children(m.journalWriteFailed && "Save failed" || m.lockDraft && "Guess locked" ||
+            (!m.atlas && "Waiting for atlas" || m.photo !== "Ready" && "Waiting for image" || lockCopy)),
+        !phone && h.span.attr("aria-hidden", "true").children("↳")),
     )
     const imageTools = () => h.div.class("optic-tools instrument").children(
       tool("−", "Zoom observation out", M.Zoom({ scale: 1 / opticZoomStep })),
@@ -2110,66 +2153,73 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const phonePreview = () => actionButton(h, M.Swap(), { className: "phone-preview" }).ref(PipFocus).attrs({
       "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
       "data-tour-target": present(pipGuide), disabled: present(!!m.lockRequest),
-    }).children(
-      round && !observation && !m.romanCrop && h.img.attrs({ src: frameSource(round, m.photoAttempt), alt: "", width: "32", height: "24" }),
-      h.span.attr("aria-hidden", "true").children(observation && "Guess ↗" || "↗"),
-    )
+    }).children(observation && "Guess" || "Obs")
+    const cameraControls = () => [
+      guessing && h.div.class("pilot-group pilot-observation").children(
+        h.div.class("pilot-label").children(
+          h.label.attr("for", "guess-observation-blend").children("Observation"),
+          h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
+        h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
+          disabled: present(!blendAvailable || lockInputsDisabled), "aria-valuetext": `${m.blendOpacity}% observation`,
+          "aria-describedby": "guess-blend-note" }).value(String(m.blendOpacity)),
+        h.p.attr("id", "guess-blend-note").children("Guessed placement", m.blendStatus === "preview" && " · crop preview"),
+        !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
+      ),
+      h.div.class("pilot-group").children(
+        h.div.class("pilot-label").children(h.span.children("ROLL"), h.small.class("gesture-cue").children("Shift + drag"), h.output.attrs({ id: "roll-reading", "aria-label": "Camera roll" })),
+        h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Roll orientation" }).children(
+          hold("↶", "Roll left (Q)", "roll-left"), tool("N", "Reset north (0)", M.Camera({ action: "north" })),
+          hold("↷", "Roll right (E)", "roll-right")),
+      ),
+      !reveal && h.div.class("pilot-group pilot-pan").children(
+        h.div.class("pilot-label").children(h.span.children("STEER"), h.small.class("gesture-cue steer-cue").children("Drag")),
+        h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Pan and tilt" }).children(
+          hold("←", "Pan left", "pan-left"), hold("↑", "Tilt up", "pan-up"),
+          hold("↓", "Tilt down", "pan-down"), hold("→", "Pan right", "pan-right")),
+      ),
+      h.div.class("pilot-group").children(
+        h.div.class("pilot-label").children(h.span.children("FOV WIDTH"), h.small.class("gesture-cue").children("Scroll"), h.output.attrs({ id: "fov-reading", "aria-label": "Horizontal field of view" })),
+        h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Zoom and reset sky" }).children(
+          hold("−", "Zoom atlas out", "zoom-out"), hold("+", "Zoom atlas in", "zoom-in"),
+          flight && !reveal && button("Field", M.Camera({ action: "field" }), "field-control")
+            .attr("title", "Match the observation field scale"),
+          tool("⌂", "Reset entire sky", M.Camera({ action: "reset" }))),
+      ),
+    ]
+    const phoneToolTitle = {
+      tools: "Tools", camera: "Sky Camera", projection: "Projection", surveys: "Surveys", overlays: "Overlays",
+      image: "Image tools", help: "Help",
+    }
     const phoneBars = () => [
-      h.header.class("phone-top").attr("data-gallery-tools", inGallery && yes(m.phoneGalleryTools) || undefined).children(
-        h.div.class("phone-identity").children(
-          !clear && actionButton(h, M.Home(), { className: "phone-home", variant: "nominal" }).attr("aria-label", "Home")
-            .children(h.img.attrs({ src: `${BASE}astroguessr-mark.svg`, alt: "", width: "24", height: "24" })),
-          !clear && inGallery && h.h1.ref(GalleryFocus).attr("tabindex", "-1").children("Gallery"),
-          !clear && exploring && h.h1.children("Explore"),
-          !clear && flight && h.span.class("phone-telemetry").children(reviewing && "Saved attempt" || `Obs ${zero(m.index + 1)} · ${difficultyLabels[m.difficulty]} · ${total(m)} pts`),
-          actionButton(h, M.ClearView(), { className: "phone-clear", variant: "nominal" }).ref(ClearViewFocus)
-            .children(clear && "Restore controls" || "Clear view"),
-          inGallery && !clear && pressedButton(h, M.GallerySkyTools(), m.phoneGalleryTools, "phone-gallery-tools-toggle")
-            .attr("aria-controls", "phone-gallery-tools").children("Sky tools"),
-        ),
-        !clear && h.nav.class("phone-tools").attr("aria-label", "Sky tools").children(
-          observation && phoneControl("image", "Image tools"),
-          !observation && inGallery && phoneControl("browse", "Browse").class("phone-gallery-browse"),
-          !observation && controlGroup(h, "Atlas controls", "phone-atlas-tools").attr("id", "phone-gallery-tools").children(
-            phoneControl("camera", "Camera"), phoneControl("projection", "Projection"),
-            phoneControl("surveys", "Surveys"), phoneControl("overlays", "Overlays")),
-        ),
+      h.header.class("phone-top").children(
+        !clear && actionButton(h, M.Home(), { className: "phone-home", variant: "nominal" }).attr("aria-label", "Home")
+          .children(h.img.attrs({ src: `${BASE}astroguessr-mark.svg`, alt: "", width: "24", height: "24" })),
+        !clear && inGallery && h.h1.ref(GalleryFocus).attr("tabindex", "-1").children("Gallery"),
+        !clear && exploring && h.h1.children("Explore"),
+        !clear && flight && h.span.class("phone-telemetry").children(reviewing && "Saved attempt" || `Obs ${zero(m.index + 1)} · ${total(m)} pts`),
+        !clear && phoneControl("tools", "Tools").attr("data-tour-launcher", present(guessing)),
+        !clear && flight && phonePreview(),
+        !m.tour && actionButton(h, M.ClearView(), { className: "phone-clear", variant: "nominal" }).ref(ClearViewFocus)
+          .children(clear && "Restore controls" || "Clear view"),
       ),
       h.div.class("phone-bottom").children(
-        flight && !clear && (m.tour === 0 || m.tour <= 2) && h.div.class("phone-actions phone-view-actions").children(
-          !m.tour && viewControls(), (m.tour === 0 || m.tour === 1) && phonePreview(),
-          guessing && h.div.attr("data-tour-target", present(m.tour === 2 && !m.hintsOpen))
-            .children(phoneControl("hints", "Hints")),
-          guessing && !m.tour && actionButton(h, M.PhoneOpen({ pane: "help" }), { className: "phone-disclosure" }).ref(GuideFocus)
-            .attrs({ "aria-controls": "phone-help", "aria-expanded": yes(pane === "help"), "data-tour-launcher": "" }).children("Help"),
-        ),
-        guessing && !observation && (!m.tour || m.tour === 7 || m.tour === 8) &&
-          h.div.class("phone-lock").attr("data-tour-target", present(m.tour === 8)).children(
-            distanceRequired && h.div.class("phone-range-state").children(
-              h.span.children(rangeSet && "Range set" || "Range required"), phoneControl("range", "Estimate")),
+        m.tour > 0 && tip(),
+        !m.tour && guessing && !observation && h.div.class("phone-actions phone-lock").children(
+            distanceRequired && phoneControl("range", "Estimate", M.PhoneOpen({ pane: "range" }), rangeSet && "Range set" || "Range required"),
             lockCommit(),
           ),
-        (reveal || reviewing) && round && result && h.div.class("phone-result").children(
-          h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
-          !clear && h.p.class("result-points").children(comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
-          reveal && m.sessionOnly && h.p.attr("role", "status").children("This browser saved the attempt for this session only."),
-          h.div.class("phone-actions").children(!clear && phoneControl("details", "Details"),
-            reveal && !clear && button("Finish flight", M.Finish(), "finish-action"),
-            reveal && button("Next observation", M.Next(), "phone-next", "primary"),
-            reviewing && button("Back to ASTRODEX", M.BackToJournal())),
-        ),
+        guessing && observation && !m.tour && h.div.class("phone-actions").children(phoneControl("hints", "Hints")),
+        (reveal || reviewing) && h.div.class("phone-actions").children(
+          !clear && phoneControl("details", "Details"),
+          reveal && button("Next observation", M.Next(), "phone-next", "primary"),
+          reviewing && button("Back to ASTRODEX", M.BackToJournal())),
         exploring && !clear && h.div.class("phone-actions").children(
-          h.span.class("phone-telemetry").children(`RA ${exploreCoordinates[0]} · Dec ${exploreCoordinates[1]}`),
           phoneControl("coordinates", "Go to coordinates"),
           phoneControl("share", "Share view", M.ShareExplore()).attr("disabled", present(!m.atlas)),
         ),
         inGallery && !clear && h.div.class("phone-actions").children(
-          selectedItem && h.span.class("phone-selection-title").children(selectedItem.title),
-          !selectedItem && h.p.attr("role", "status").children(m.routeNotice || "Choose an observation in Browse."),
-          selectedItem && phoneControl("selection", "Selection"),
-          selectedItem && phoneControl("share", "Share view", M.ShareGallery()), galleryOriginal(),
+          phoneControl("browse", "Browse"), selectedItem && phoneControl("selection", "Selection"), galleryOriginal(),
         ),
-        m.tour > 0 && tip(),
       ),
     ]
 
@@ -2215,6 +2265,34 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       ),
       h.div.class("edge-shade").attr("aria-hidden", "true"),
       phone && phoneBars(),
+      phone && h.section.class("phone-sheet phone-sheet-top phone-tool-sheet instrument")
+        .attrs({ ...sheetAttrs(toolPane), hidden: present(!isToolPane(pane)), "data-tour-target": present(m.tour === 3) }).children(
+        sheetHeading(toolPane, phoneToolTitle[toolPane]),
+        isToolPane(pane) && h.div.key(pane).class("phone-sheet-body").children(
+          pane === "tools" && h.nav.class("phone-tool-list").attr("aria-label", "Sky tools").children(
+            observation && phoneControl("image", "Image tools"),
+            !observation && [
+              phoneControl("camera", "Camera"), phoneControl("projection", "Projection"),
+              phoneControl("surveys", "Surveys"), phoneControl("overlays", "Overlays"),
+            ],
+            phoneControl("help", "Help"),
+          ),
+          pane === "camera" && h.div.class("pilot phone-camera").attr("id", "sky-camera-controls").children(...cameraControls()),
+          pane === "image" && [
+            round && h.p.children(`${round.telescope} · ${round.instrument} · ${fieldScale}`),
+            imageTools(),
+            round && h.p.children(h.a.attrs({ href: round.source, target: "_blank", rel: "noopener noreferrer", "aria-label": sourceLabel })
+              .children("Source ↗"), guessing && " · May reveal target"),
+          ],
+          pane === "help" && h.div.class("phone-help").children(
+            guessing && actionButton(h, M.TourStart()).attr("disabled", present(lockInputsDisabled)).children("Tutorial"),
+            musicControl(h, m.music, true),
+            h.a.attrs({ href: `${BASE}#/credits`, target: "_blank", rel: "noopener" }).children("About & credits"),
+            h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer" }).children("Music credits"),
+          ),
+          m.inspector && m.skyPanelsReady && skyPanels?.skyInspector(h, m, M),
+        ),
+      ),
       !phone && inGallery && h.header.class("gallery-head instrument").children(
         h.button.class("eu-btn gallery-home").attrs({ type: "button", "aria-label": "Home" })
           .on("click", M.Home()).children(h.img.attrs({ src: `${BASE}astroguessr-mark.svg`, alt: "", width: "24", height: "24" })),
@@ -2224,7 +2302,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         }).on("click", M.GalleryShelf()).children("Browse"),
         selectedItem && h.button.ref(ShareViewFocus).class("eu-btn").attr("type", "button").on("click", M.ShareGallery()).children("Share view"),
       ),
-      inGallery && gallery && h.section.class("gallery-shelf instrument", phone && "phone-sheet phone-sheet-top")
+      inGallery && gallery && h.section.class("gallery-shelf instrument", phone && "phone-sheet phone-sheet-bottom")
         .attrs({ id: "gallery-shelf", "aria-labelledby": phone && "gallery-shelf-title" || "gallery-collection-title",
           "data-phone-pane": phone && "browse" || undefined, hidden: present(phone && pane !== "browse") }).children(
         phone && sheetHeading("browse", "Browse Gallery"),
@@ -2238,28 +2316,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       inGallery && h.section.class("gallery-detail instrument", phone && "phone-sheet phone-sheet-bottom")
         .attrs({ "aria-label": !phone && "Selected observation" || undefined, ...(phone && sheetAttrs("selection")), hidden: present(phone && pane !== "selection") }).children(
         phone && sheetHeading("selection", "Selected observation"),
-        m.routeNotice && h.p.attr("role", "status").children(m.routeNotice),
-        !selectedItem && !m.routeNotice && h.p.children("Choose an observation to open it in the sky."),
-        selectedItem && h.div.class("gallery-detail-copy").children(
-          !phone && galleryCredit(),
-          blendAvailable && h.div.class("observation-blend").children(
-            h.div.class("observation-blend-head").children(h.label.attr("for", "gallery-observation-blend").children("Sky ↔ Observation"),
-              h.output.attr("for", "gallery-observation-blend").children(`${m.blendOpacity}%`)),
-            h.input.attrs({ id: "gallery-observation-blend", type: "range", min: "0", max: "100", step: "1",
-              value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation` }),
-            comparisonCopy && h.p.children(comparisonCopy),
-          ),
-          !blendAvailable && h.p.attr("role", "status").children(
-            blendUnavailable && "Aligned comparison unavailable. You can still browse the original image." || "Preparing aligned comparison…"),
-          phone && galleryCredit(),
-          !phone && m.shareLink && sharing("Gallery link"),
-        ),
-        selectedItem && h.div.key("gallery-actions").class("gallery-actions").children(
-          button("Return to target", M.GalleryTarget()).key("gallery-target").attr("disabled", present(!m.atlas)),
-          blendAvailable && pressedButton(h, M.GalleryPeek(), m.galleryPeek, "gallery-peek")
-            .key("gallery-peek").children("Peek at sky"),
-          !phone && galleryOriginal(),
-        ),
+        phone && h.div.class("phone-sheet-body").children(...galleryDetails()),
+        !phone && galleryDetails(),
       ),
       selectedItem && m.galleryOriginalOpen && galleryUi?.galleryOriginal(h, { item: selectedItem, close: M.GalleryOriginalClose() }),
       m.phase === "Credits" && h.section.class("credits-page instrument").attr("aria-labelledby", "credits-title").children(
@@ -2295,12 +2353,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       phone && exploring && h.section.class("phone-sheet phone-sheet-bottom instrument")
         .attrs({ ...sheetAttrs("coordinates"), hidden: present(pane !== "coordinates") }).children(
         sheetHeading("coordinates", "Go to coordinates"),
-        h.div.class("phone-sheet-body").children(m.skyPanelsReady && skyPanels?.exploreLocation(h, m, M)),
+        h.div.class("phone-sheet-body").children(
+          h.p.class("phone-telemetry").children(`RA ${exploreCoordinates[0]} · Dec ${exploreCoordinates[1]} · ICRS`),
+          m.skyPanelsReady && skyPanels?.exploreLocation(h, m, M),
+        ),
       ),
-      phone && (exploring || inGallery) && h.section.class("phone-sheet phone-sheet-bottom instrument")
+      phone && exploring && h.section.class("phone-sheet phone-sheet-bottom instrument")
         .attrs({ ...sheetAttrs("share"), hidden: present(pane !== "share") }).children(
         sheetHeading("share", "Share view"),
-        h.div.class("phone-sheet-body").children(sharing(exploring && "Explore link" || "Gallery link")),
+        h.div.class("phone-sheet-body").children(sharing("Explore link")),
       ),
       !phone && flight && h.header.class("flight-head").children(
         h.button.class("identity instrument cockpit-home").attrs({
@@ -2346,22 +2407,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.span.class("optic-spec").children(`${round.instrument}  /  ${fieldScale}`)),
       ),
       !phone && flight && observation && imageTools(),
-      phone && flight && observation && h.section.class("phone-sheet phone-sheet-top instrument")
-        .attrs({ ...sheetAttrs("image"), hidden: present(pane !== "image") }).children(
-        sheetHeading("image", "Image tools"),
-        h.div.class("phone-sheet-body").children(
-          round && h.p.children(`${round.telescope} · ${round.instrument} · ${fieldScale}`),
-          imageTools(),
-          round && h.p.children(h.a.attrs({ href: round.source, target: "_blank", rel: "noopener noreferrer", "aria-label": sourceLabel })
-            .children("Source ↗"), guessing && " · May reveal target"),
-        ),
-      ),
-      phone && guessing && h.section.class("phone-sheet phone-sheet-bottom instrument")
-        .attrs({ ...sheetAttrs("help"), hidden: present(pane !== "help") }).children(
-        sheetHeading("help", "Flight help"),
-        h.div.class("phone-sheet-body phone-actions").children(musicControl(h, m.music, true),
-          button("Tutorial", M.TourStart()).attr("disabled", present(lockInputsDisabled))),
-      ),
       !phone && flight && h.div.class("help-tools").attrs({ role: "group", "aria-label": "Flight help" }).children(
         musicControl(h, m.music, true),
         guessing && h.button.ref(HintFocus).class("eu-btn utility-button").attrs({
@@ -2401,8 +2446,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         }).on("click", M.ToggleCamera()).children("Camera"),
         m.inspector && m.skyPanelsReady && skyPanels?.skyInspector(h, m, M),
       ),
-      phone && !observation && m.inspector && h.div.class("phone-sheet phone-sheet-top phone-inspector").attr("data-phone-pane", m.inspector)
-        .children(m.skyPanelsReady && skyPanels?.skyInspector(h, m, M)),
       skyPage && h.div.class("coordinate-ribbon instrument").attrs({
         hidden: present(observation || phone), role: "group", "aria-label": exploring && "Sky center coordinates" || "Live sky coordinates",
       }).children(
@@ -2411,45 +2454,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.div.children(h.span.children(frameB), h.output.attr("id", !exploring && "coord-b" || undefined).children(exploring && exploreCoordinates[1])),
         !exploring && h.div.class("coordinate-region").children(h.span.children("IAU"), h.output.attr("id", "coord-region")),
       ),
-      skyPage && h.div.class("pilot instrument", phone && "phone-sheet phone-sheet-top").attrs({
-        id: "sky-camera-controls", hidden: present(observation || phone && pane !== "camera"), role: phone && "region" || "group",
-        "aria-label": phone && "Sky Camera" || "Atlas camera controls", "data-phone-pane": phone && "camera" || undefined,
+      !phone && skyPage && h.div.class("pilot instrument").attrs({
+        id: "sky-camera-controls", hidden: present(observation), role: "group", "aria-label": "Atlas camera controls",
         "data-tour-target": present(m.tour === 3),
       }).children(
-        phone && sheetHeading("camera", "Sky Camera"), !phone && h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true"),
+        h.div.class("pilot-head").children(h.span.children("SKY CAMERA"), h.b.attr("aria-hidden", "true"),
           guessing && m.cameraOpen && m.tour !== 3 && h.button.class("eu-btn pilot-close").attrs({
             type: "button", "aria-label": "Close sky camera",
           }).on("click", M.ToggleCamera()).children("Close")),
-        guessing && h.div.class("pilot-group pilot-observation").children(
-          h.div.class("pilot-label").children(
-            h.label.attr("for", "guess-observation-blend").children("Observation"),
-            h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
-          h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
-            disabled: present(!blendAvailable || lockInputsDisabled), "aria-valuetext": `${m.blendOpacity}% observation`,
-            "aria-describedby": "guess-blend-note" }).value(String(m.blendOpacity)),
-          h.p.attr("id", "guess-blend-note").children("Guessed placement", m.blendStatus === "preview" && " · crop preview"),
-          !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
-        ),
-        h.div.class("pilot-group").children(
-          h.div.class("pilot-label").children(h.span.children("ROLL"), h.small.class("gesture-cue").children("Shift + drag"), h.output.attrs({ id: "roll-reading", "aria-label": "Camera roll" })),
-          h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Roll orientation" }).children(
-            hold("↶", "Roll left (Q)", "roll-left"), tool("N", "Reset north (0)", M.Camera({ action: "north" })),
-            hold("↷", "Roll right (E)", "roll-right")),
-        ),
-        !reveal && h.div.class("pilot-group pilot-pan").children(
-          h.div.class("pilot-label").children(h.span.children("STEER"), h.small.class("gesture-cue steer-cue").children("Drag")),
-          h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Pan and tilt" }).children(
-            hold("←", "Pan left", "pan-left"), hold("↑", "Tilt up", "pan-up"),
-            hold("↓", "Tilt down", "pan-down"), hold("→", "Pan right", "pan-right")),
-        ),
-        h.div.class("pilot-group").children(
-          h.div.class("pilot-label").children(h.span.children("FOV WIDTH"), h.small.class("gesture-cue").children("Scroll"), h.output.attrs({ id: "fov-reading", "aria-label": "Horizontal field of view" })),
-          h.div.class("pilot-row").attrs({ role: "group", "aria-label": "Zoom and reset sky" }).children(
-            hold("−", "Zoom atlas out", "zoom-out"), hold("+", "Zoom atlas in", "zoom-in"),
-            flight && !reveal && button("Field", M.Camera({ action: "field" }), "field-control")
-              .attr("title", "Match the observation field scale"),
-            tool("⌂", "Reset entire sky", M.Camera({ action: "reset" }))),
-        ),
+        ...cameraControls(),
       ),
       guessing && !observation && h.div.class("aim").attrs({
         "aria-hidden": "true", "data-tour-aim": present(m.tour === 3),
@@ -2529,9 +2542,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           h.div.class("stage-content").children(
             h.div.class("stage-head").children(h.label.attr("for", "range").children("Range estimate"),
               badge(rangeSet && "Set" || m.missingGuess.range && "Missing" || "Not set", rangeState)),
-            h.p.class("range-instruction").attr("id", "range-instruction").children(m.romanCrop
-              && "Distance from Earth to the parent system, not the crop itself."
-              || "Distance from Earth to the target."),
+            h.p.class("range-instruction").attr("id", "range-instruction").children(
+              phone && m.missingGuess.range && "Set a distance before you lock. ",
+              m.romanCrop && "Distance from Earth to the parent system, not the crop itself."
+                || "Distance from Earth to the target."),
             h.div.class("range-entry").children(
               h.output.attrs({ id: "range-preview", for: "range", "aria-live": "off" }).children(
                 h.small.children(rangeSet && "Confirmed" || "Preview"), h.strong.children(
@@ -2570,9 +2584,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         phone && sheetHeading("details", "Result details"),
         !phone && h.span.class("result-layout-reserve").attr("aria-hidden", "true"),
         h.div.class("result-body", phone && "phone-sheet-body").children(
-          !phone && reveal && m.sessionOnly && h.p.class("journal-notice").attr("role", "status")
+          reveal && m.sessionOnly && h.p.class("journal-notice").attr("role", "status")
             .children("Journal storage was unavailable. This attempt was saved for the original browser session only."),
-          !phone && h.div.class("result-header").attr("id", "comparison-result-header").children(
+          h.div.class("result-header").attr("id", "comparison-result-header").children(
             h.span.class("channel").children(reviewing && "ASTRODEX / SAVED ATTEMPT" || "TARGET VERIFIED"),
             h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
             h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
@@ -2629,6 +2643,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               h.p.children(`Pointing: ${round.astrometry}`),
               h.p.children(h.a.attrs({ href: round.distanceSource, target: "_blank", rel: "noreferrer" }).children("Distance citation"), ` · ${round.distanceCitation}`),
               h.p.children(h.a.attrs({ href: round.source, target: "_blank", rel: "noreferrer" }).children("Image source"), ` · ${round.credit} · ${round.license}`)),
+            phone && reveal && button("Finish flight", M.Finish(), "finish-action"),
           ),
         ),
         !phone && h.div.class("result-actions").children(
@@ -2714,7 +2729,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           title: !noVisibleImagery && pendingSky.join(", ") || undefined }).children(
           !noVisibleImagery && skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
           skyStatus && h.span.children(skyStatus)),
-      (!m.journalOpen || reviewing) && h.footer.class("survey-credit").attr("aria-label", "Site and map credits").children(
+      !phone && (!m.journalOpen || reviewing) && h.footer.class("survey-credit").attr("aria-label", "Site and map credits").children(
         h.a.attrs({ href: "https://factory.com", target: "_blank", rel: "noopener noreferrer" }).children("Made with Droid"),
         h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
           href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",

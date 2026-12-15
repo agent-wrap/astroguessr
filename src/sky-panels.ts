@@ -85,7 +85,7 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
     m.inspector === "surveys" && h.aside.class("drawer instrument layer-drawer survey-drawer").attrs({
       id: "survey-drawer", "aria-label": "Sky surveys", "data-tour-target": present(m.tour === 5),
     }).children(
-      h.div.class("drawer-title").children(h.strong.children("Surveys"), m.tour === 0 && tool("×", "Close surveys", M.DismissInspector({}))),
+      !m.phone && h.div.class("drawer-title").children(h.strong.children("Surveys"), m.tour === 0 && tool("×", "Close surveys", M.DismissInspector({}))),
       h.p.class("surveys-intro").children("Blend enabled surveys with their opacity. Solo uses the selected survey’s opacity. Partial surveys can be blank here."),
       h.div.class("inspector-actions").children(
         button("Reset surveys", M.ResetSurveys()),
@@ -121,23 +121,23 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
           const statusId = `survey-status-${layer.id}`
           const rank = enabledSurveys.findIndex(item => item.id === layer.id)
           const above = enabledSurveys[rank - 1], below = rank >= 0 && enabledSurveys[rank + 1]
-          const expanded = exploring && m.expandedSurveys.includes(layer.id) || m.surveyDetails === layer.id
-          const detailsId = `survey-details-${layer.id}`
           return h.li.class("survey-row").key(layer.id).attrs({
             "data-survey-row": layer.id, "data-survey-index": layer.enabled && String(surveyIndex(layer.id)) || undefined,
             "data-status": status, "data-enabled": yes(layer.enabled),
           }).children(
             h.div.class("survey-row-main").children(
+              h.span.class("survey-grip").attrs({ "aria-hidden": "true", "data-survey-grip": layer.enabled && layer.id || undefined,
+                title: layer.enabled && "Drag to reorder" || "Enable to reorder" }).children(
+                h.i, h.i, h.i, h.i, h.i, h.i),
               pressedButton(h, M.ToggleSurvey({ id: layer.id }), layer.enabled, "layer-toggle survey-toggle").attrs({
                 "aria-describedby": statusId + (hintCopy && ` ${statusId}-hint` || ""),
                 "aria-label": `Show ${meta.label}`,
               }).children(
-                h.i.attr("aria-hidden", "true"), h.strong.children(meta.label),
+                h.i.attr("aria-hidden", "true"), h.span.class("survey-name").children(h.strong.children(meta.label), h.small.children(meta.band)),
                 h.span.attr("aria-hidden", "true").children(layer.enabled && "On" || "Off"),
               ),
-              actionButton(h, M.ToggleSurveyDetails({ id: layer.id }), { className: "survey-expand" }).attrs({ "aria-controls": detailsId,
-                "aria-expanded": yes(expanded), "aria-label": `${meta.label} details`,
-              }).children(expanded && "−" || "+"),
+              pressedButton(h, M.SoloSurvey({ id: layer.id }), m.soloSurvey === layer.id, "survey-solo")
+                .attr("aria-label", `Solo ${meta.label}`).children("SOLO"),
             ),
             h.div.class("survey-blend").children(
               opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
@@ -151,20 +151,17 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
                   .attrs({ "aria-label": "Retry DSS2 background", title: "DSS2 backdrop unavailable" }),
               ),
             ),
-            h.div.class("survey-details").attrs({ id: detailsId, hidden: present(!expanded) }).children(
-              h.p.class("survey-meta").children(meta.band, " · ", meta.coverage, " · ",
+            h.div.class("survey-row-foot").children(
+              h.p.class("survey-meta").children(meta.coverage, " · ",
                 h.a.attrs({ href: meta.creditUrl, target: "_blank", rel: "noreferrer", "aria-label": `${meta.label} credit: ${meta.credit}` }).children("Credit ↗")),
               h.div.class("survey-row-controls").children(
-              layer.enabled && h.span.children(
-              h.span.class("survey-grip").attrs({ "aria-hidden": "true", "data-survey-grip": layer.id, title: "Drag to reorder" }).children("⠿"),
-              tool("↑", `Move ${meta.label} up`, M.MoveSurvey({ id: layer.id, index: above && surveyIndex(above.id) || 0 }))
-                .attr("disabled", present(!above)),
-              tool("↓", `Move ${meta.label} down`, M.MoveSurvey({ id: layer.id, index: below && surveyIndex(below.id) || 0 }))
-                .attr("disabled", present(!below)),
-              ),
-              pressedButton(h, M.SoloSurvey({ id: layer.id }), m.soloSurvey === layer.id, "survey-solo")
-                .attr("aria-label", `Solo ${meta.label}`).children("Solo"),
-              status === "unavailable" && !retryBackdrop && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
+                layer.enabled && [
+                  tool("↑", `Move ${meta.label} up`, M.MoveSurvey({ id: layer.id, index: above && surveyIndex(above.id) || 0 }))
+                    .attr("disabled", present(!above)),
+                  tool("↓", `Move ${meta.label} down`, M.MoveSurvey({ id: layer.id, index: below && surveyIndex(below.id) || 0 }))
+                    .attr("disabled", present(!below)),
+                ],
+                status === "unavailable" && !retryBackdrop && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
               ),
             ),
           )
@@ -174,7 +171,7 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
     m.inspector === "overlays" && h.aside.class("drawer instrument layer-drawer overlay-drawer").attrs({
       id: "layer-drawer", "aria-label": "Sky map overlays", "data-tour-target": present(m.tour === 6),
     }).children(
-      h.div.class("drawer-title").children(h.strong.children("Overlays"), m.tour === 0 && tool("×", "Close sky map overlays", M.DismissInspector({}))),
+      !m.phone && h.div.class("drawer-title").children(h.strong.children("Overlays"), m.tour === 0 && tool("×", "Close sky map overlays", M.DismissInspector({}))),
       h.p.children("Objects, labels and the coordinate grid drawn over the sky."),
       h.div.class("inspector-actions").children(button("Reset overlays", M.ResetOverlays())),
       h.div.class("inspector-heading").children(h.span.class("channel").children("MAP MARKINGS")),
@@ -196,7 +193,7 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
     m.inspector === "projection" && h.aside.class("drawer instrument layer-drawer projection-drawer").attrs({
       id: "projection-drawer", "aria-label": "Sky projection", "data-tour-target": present(m.tour === 4),
     }).children(
-      h.div.class("drawer-title").children(h.strong.children("Projection"), m.tour === 0 && tool("×", "Close projection settings", M.DismissInspector({}))),
+      !m.phone && h.div.class("drawer-title").children(h.strong.children("Projection"), m.tour === 0 && tool("×", "Close projection settings", M.DismissInspector({}))),
       h.p.children("Change how the sphere is drawn. Wide fields may be limited by the projection."),
       controlGroup(h, "Sky projections", "projection-options").children(
         ...skyProjections.map(({ id, label }) => pressedButton(h, M.ChooseProjection({ id }), m.overlays.projection === id, "projection-option")

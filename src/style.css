@@ -1035,8 +1035,20 @@ kbd {
 .survey-row[data-status="unavailable"] { border-left-color: var(--fx-yellow); }
 .survey-row[data-dragging] { opacity: .55; }
 .survey-row[data-drop] { outline: 1px solid var(--mint); }
-.survey-row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
-.survey-grip { display: grid; width: 25px; place-items: center; height: 36px; font-size: 22px; cursor: grab; touch-action: none; }
+.survey-row-main { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
+.survey-grip {
+  display: grid;
+  grid-template: repeat(3, 3px) / repeat(2, 3px);
+  gap: 3px;
+  place-content: center;
+  min-height: 44px;
+  color: var(--dim);
+  opacity: .45;
+}
+.survey-grip[data-survey-grip] { cursor: grab; touch-action: none; opacity: 1; }
+.survey-grip i { border-radius: 50%; background: currentColor; }
+.survey-name small { margin-inline-start: 6px; color: var(--dim); font: 11px/15px var(--mono); }
+.survey-toggle > span:last-child { font: 11px/15px var(--mono); }
 .opacity-control input { accent-color: var(--mint); }
 .survey-blend { display: grid; grid-template-columns: minmax(0, 1fr) 78px; align-items: center; gap: 7px; padding-inline: 5px; }
 .survey-blend .survey-status { text-align: right; }
@@ -1044,9 +1056,11 @@ kbd {
 .survey-hint { color: var(--fx-yellow); font: 9px/1.1 var(--mono); text-align: right; }
 .survey-row[data-survey-row="dss2"] .survey-state-slot { min-height: 44px; }
 .flight[data-fui] .layer-drawer .survey-state-slot .survey-backdrop-retry { min-height: 44px; min-width: 44px; }
-.survey-details { border-top: 1px solid var(--edge); margin-top: 3px; padding: 6px 5px 2px; }
+.survey-row-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-inline: 5px; }
+.survey-row-foot .survey-meta { flex: 1 1 110px; }
 .layer-drawer .survey-meta { margin: 0; font-size: 11px; }
-.survey-row-controls, .survey-row-controls > span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; justify-content: end; }
+.survey-row-controls { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.flight[data-fui] .layer-drawer .survey-row-controls .eu-btn { min-width: 44px; min-height: 44px; }
 .flight[data-fui] .layer-drawer .survey-solo { min-height: 44px; min-width: 44px; padding-inline: 7px; }
 .survey-row[data-status="ready"] .survey-status { color: var(--mint); }
 .survey-row[data-status="unavailable"] .survey-status { color: var(--fx-yellow); }
@@ -1072,14 +1086,14 @@ kbd {
   text-transform: none;
   font: var(--action-font);
 }
-.flight[data-fui] .survey-row-main .layer-toggle { min-height: 35px; white-space: normal; text-align: left; }
-.flight[data-fui] .survey-expand { min-width: 36px; font: 19px var(--mono); }
-@media (max-width: 550px) {
-  .flight[data-fui] .survey-row-main .layer-toggle, .flight[data-fui] .survey-expand { min-height: 44px; }
-  .flight[data-fui] .survey-expand { min-width: 44px; }
-  .survey-blend .opacity-control { min-height: 42px; }
-  .survey-blend .opacity-control input { height: 29px; touch-action: pan-y; }
+.flight[data-fui] .survey-row-main .layer-toggle {
+  min-height: 44px;
+  white-space: normal;
+  text-align: left;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  column-gap: 5px;
 }
+.flight[data-phone] .survey-blend .opacity-control input { height: 44px; touch-action: pan-y; }
 .layer-toggle i { width: 7px; height: 7px; color: #effff8; background: currentColor; border-radius: 50%; }
 .layer-toggle[data-layer="constellations"] i { width: 11px; height: 1px; color: var(--mint); border-radius: 0; }
 .layer-toggle[data-layer="galaxies"] i { color: #c5ffe8; background: transparent; border: 1px solid currentColor; border-radius: 0; rotate: 45deg; }

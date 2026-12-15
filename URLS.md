@@ -54,7 +54,7 @@ Version `1` uses `v=1&s=<URL-encoded JSON object>`, not Base64. `s` is a single 
 | `solo` | One survey ID or `null` (default). Solo uses the selected survey's stored opacity (or its default if not in the stack) and does not discard the underlying stack. Zero opacity leaves the imagery blank. |
 | `marker` | Optional ICRS pin `[rightAscension, declination]` or `null` (default). |
 | `inspector` | Open section: `surveys`, `overlays`, `projection`, or `null` (closed, default). |
-| `expandedSurveys` | Expanded survey rows by ID, default `[]`. |
+| `expandedSurveys` | Legacy field, default `[]`. Older links still decode. Survey controls are always visible within each row. |
 | `cameraOpen` | Camera controls open, default `false`. |
 | `filters` | Survey list filters. `wavelength`: `all`, `optical`, `infrared`, `ultraviolet`, `x-ray`, `gamma-ray`; `coverage`: `all`, `all-sky`, `partial`; `detail`: `all`, `fine`, `medium`, `coarse`. Canonical V1 URLs omit the object when all three are `all`; a missing object restores those defaults. Filtering the list does not change the active stack. |
 

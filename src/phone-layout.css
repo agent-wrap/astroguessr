@@ -3,9 +3,8 @@
   --phone-pad-end: max(8px, env(safe-area-inset-right));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
-
 .phone-top, .phone-bottom {
   min-width: 0;
   padding-inline: var(--phone-pad-start) var(--phone-pad-end);
@@ -13,52 +12,43 @@
 }
 .phone-top {
   grid-area: 1 / 1;
-  z-index: 7;
-  display: grid;
+  position: relative;
+  display: flex;
+  align-items: center;
   gap: 4px;
   padding-top: max(4px, env(safe-area-inset-top));
   padding-bottom: 4px;
   border-bottom: 1px solid var(--edge-strong);
 }
+.phone-top > button { flex: none; }
+.phone-top h1 { font: var(--action-font); letter-spacing: var(--action-tracking); text-transform: uppercase; }
+.phone-top > :is(h1, .phone-telemetry) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) {
+  .phone-top > .phone-telemetry { display: none; }
+}
+.phone-clear { margin-inline-start: auto; }
+.phone-telemetry { color: var(--mint); font: 11px/16px var(--mono); }
+.phone-home img { display: block; }
 .phone-bottom {
   grid-area: 3 / 1;
   position: relative;
-  display: grid;
-  gap: 4px;
-  align-self: end;
+  padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--edge-strong);
 }
-.phone-bottom:empty { display: none; }
-.phone-identity, .phone-tools, .phone-actions {
+.phone-bottom:empty { min-height: env(safe-area-inset-bottom); border: 0; }
+.phone-actions {
   display: flex;
-  align-items: center;
+  align-items: stretch;
+  justify-content: flex-end;
   gap: 4px;
   min-width: 0;
+  padding-block: 4px;
 }
-.phone-identity h1 { font: var(--action-font); letter-spacing: var(--action-tracking); text-transform: uppercase; }
-.phone-clear { margin-inline-start: auto; }
-.phone-telemetry { color: var(--mint); font: 11px/16px var(--mono); }
-.phone-tools, .phone-actions { flex-wrap: wrap; }
-.phone-tools > :is(button, .eu-toggle-group) { flex: 1 0 auto; }
-.phone-atlas-tools { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 4px; }
-.phone-atlas-tools > button { flex: 1 0 auto; }
-.phone-top .phone-gallery-tools-toggle { display: none; }
-@media (max-width: 550px) {
-  .phone-top .phone-gallery-tools-toggle { display: inline-flex; }
-  .phone-top[data-gallery-tools="false"] .phone-atlas-tools,
-  .phone-top[data-gallery-tools="true"] .phone-gallery-browse { display: none; }
-}
-.phone-actions { padding-block: 4px; }
-.phone-actions > :is(p, .phone-telemetry, .phone-selection-title) { flex: 1 0 100%; }
-.phone-selection-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phone-view-actions { justify-content: space-between; }
-.phone-view-actions .eu-toggle-group { flex-wrap: nowrap; gap: 3px; }
-.phone-view-actions .phone-preview img { object-fit: contain; }
-.phone-home img { display: block; }
+.phone-actions > button { flex: 1; }
 .flight[data-fui][data-phone] :is(.phone-top, .phone-bottom, .phone-sheet) :is(.eu-btn, .eu-toggle) {
   min-height: 44px;
   min-width: 44px;
-  padding-inline: 6px;
+  padding-inline: 8px;
   font: var(--compact-action-font);
   letter-spacing: var(--compact-action-tracking);
 }
@@ -66,26 +56,23 @@
   border-color: var(--mint);
   color: var(--mint);
 }
-.flight[data-phone] .phone-next { flex: 1 0 100%; }
-.phone-lock, .phone-result { padding-top: 4px; }
-.phone-result h1 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 17px;
-}
-.phone-result > p { font-size: 13px; }
-.phone-range-state, .flight[data-phone] .lock-commit {
+.flight[data-phone] .phone-lock > .phone-disclosure { flex: 0 1 auto; }
+.flight[data-phone] .lock-commit {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  flex: 1 1 auto;
+  padding: 0;
+  position: relative;
 }
-.phone-range-state { color: var(--mint); font: 11px/16px var(--mono); }
-.flight[data-phone] .lock-commit { padding: 4px 0; }
-.flight[data-phone] .lock-commit :is(span, button) { min-width: 0; }
-.flight[data-phone] .lock-commit button { flex: none; }
-.flight[data-phone] .lock-commit > span { font: 13px/18px var(--eva-telop); }
+.flight[data-phone] .lock-commit button { flex: 1; }
+.flight[data-phone] .phone-lock :is(.phone-disclosure, .commit) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  white-space: nowrap;
+}
+.phone-lock small { color: inherit; font: 11px/13px var(--mono); text-transform: none; }
+.phone-lock .commit small { white-space: normal; }
 
 .flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet {
   grid-area: 2 / 1;
@@ -99,26 +86,24 @@
   width: 100%;
   min-width: 0;
   max-width: none;
-  max-height: min(42dvh, max(0px, calc(100% - 144px)));
+  max-height: min(42dvh, 100%);
   padding-inline: var(--phone-pad-start) var(--phone-pad-end);
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   background: var(--plate);
   border: 1px solid var(--edge-strong);
 }
 .phone-sheet-top { align-self: start; transform-origin: top; }
 .phone-sheet-bottom { align-self: end; transform-origin: bottom; }
-.phone-sheet-heading {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+.phone-sheet-heading, .phone-sheet-navigation {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
+}
+.phone-sheet-heading {
   flex: none;
   gap: 8px;
   padding-block: 3px;
-  background: var(--plate);
   border-bottom: 1px solid var(--edge);
 }
 .phone-sheet-heading h2 { margin: 0; font: 600 18px/1.15 var(--eva-telop); }
@@ -130,15 +115,13 @@
   padding-block: 6px;
   font: 13px/18px var(--eva-telop);
 }
+.phone-tool-list, .phone-help { display: grid; gap: 4px; }
+.phone-help a { display: flex; align-items: center; min-height: 44px; }
 .phone-sheet-body p { margin-block: 4px; }
-.flight[data-phone] :is(.pilot-group, .phone-sheet > .gallery-actions) { flex: none; }
-.flight[data-phone] .phone-sheet .optic-tools {
+.flight[data-fui][data-phone][data-phase][data-mode] .phone-tool-sheet :is(.layer-drawer, .phone-camera) {
   position: static;
-  width: fit-content;
-  margin-block: 7px;
-}
-.flight[data-phone] .phone-inspector > .layer-drawer {
-  position: static;
+  display: block;
+  translate: none;
   max-height: none;
   max-width: none;
   width: 100%;
@@ -147,15 +130,12 @@
   border: 0;
   background: none;
 }
-.phone-inspector .drawer-title {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--plate);
-  border-bottom: 1px solid var(--edge);
-  padding-block: 3px;
+.flight[data-fui][data-phone] .phone-camera .pilot-group + .pilot-group { margin-top: 6px; }
+.flight[data-phone] .phone-sheet .optic-tools {
+  position: static;
+  width: fit-content;
+  margin-block: 7px;
 }
-.phone-inspector .drawer-title strong { font-size: 18px; }
 .flight[data-phone] .phone-sheet .explore-location {
   position: static;
   width: auto;
@@ -169,42 +149,32 @@
 .flight[data-phone] .phone-sheet .result-copy { display: block; overflow: visible; }
 .flight[data-phone] .phone-sheet .observation-blend { grid-template-columns: minmax(0, 1fr); }
 .flight[data-phone] .phone-sheet .observation-blend-head { display: flex; }
+.flight[data-phone] .phone-sheet :is(.observation-blend, .pilot-observation) input[type="range"] { min-height: 44px; }
 .flight[data-phone] .phone-science summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
 .flight[data-phone] .phone-range :is(.native-range, .range-help summary) { min-height: 44px; }
 .flight[data-phone] .phone-range .eu-slider-ctrl { min-height: 44px; }
 .flight[data-phone] .phone-sheet .gallery-scroll { min-height: 0; }
-.flight[data-phone] .phone-sheet .gallery-detail-copy { min-height: 0; padding: 6px 0; }
+.flight[data-phone] .phone-sheet .gallery-detail-copy { min-height: 0; overflow: visible; padding: 6px 0; }
 .flight[data-phone] .phone-sheet .gallery-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .flight[data-phone] .view[data-primary="false"],
 .flight[data-phone] .edge-shade,
 .flight[data-phone] .sight-frame { display: none; }
 .flight[data-phone] .atlas-refining {
-  grid-area: 4 / 1;
-  justify-self: stretch;
+  grid-area: 2 / 1;
   position: relative;
+  align-self: end;
+  justify-self: start;
   inset: auto;
   z-index: 6;
   translate: none;
-  max-width: none;
+  max-width: 100%;
   padding-inline: var(--phone-pad-start) var(--phone-pad-end);
-  background: var(--eu-bg);
+  background: var(--plate);
+  pointer-events: none;
 }
 .flight[data-phone] .atlas-refining:empty,
 .flight[data-phone][data-clear-view] .atlas-refining:not([data-survey-empty="true"]) { display: none; }
-.flight[data-phone] .survey-credit {
-  grid-area: 5 / 1;
-  position: relative;
-  inset: auto;
-  z-index: 6;
-  justify-content: center;
-  padding: 2px var(--phone-pad-end) max(2px, env(safe-area-inset-bottom)) var(--phone-pad-start);
-  background: var(--eu-bg);
-}
-.flight[data-phone][data-clear-view] .survey-credit { font-size: 0; gap: 0; min-height: env(safe-area-inset-bottom); }
-.flight[data-phone][data-clear-view] .survey-credit > * { display: none; }
-.flight[data-phone][data-clear-view] .phone-bottom { background: var(--plate); }
-.flight[data-phone][data-clear-view] .phone-result h1 { display: none; }
 .flight[data-phone] .photo-status {
   grid-area: 2 / 1;
   position: relative;
@@ -227,11 +197,10 @@
   width: 100%;
   max-width: none;
 }
-.flight[data-phone] .phone-bottom:has(.tour-tip) .phone-actions { padding-block: 3px; }
 .flight[data-phone] .tour-tip .tip-actions { grid-template-columns: auto auto 1fr; }
+.flight[data-phone] .tour-tip .tip-actions[data-guide-target] { grid-template-columns: auto auto 1fr auto; }
 .flight[data-phone] .tour-tip .tip-actions .tip-skip { justify-self: start; }
 .flight[data-phone][data-tour] .atlas-refining { display: none; }
-.flight[data-phone][data-tour] .phone-top:has(.phone-identity) .phone-clear { visibility: hidden; }
 
 .phone-launch-actions { display: none; }
 @media (pointer: coarse) {
@@ -243,34 +212,6 @@
     padding-block: max(16px, env(safe-area-inset-top)) 16px;
   }
   .flight .launch-options { margin-top: 16px; }
-  .flight:is([data-phase="Guessing"], [data-phase="Reveal"], [data-phase="Review"]) {
-    --bottom: calc(env(safe-area-inset-bottom) + 48px);
-  }
-  .flight[data-phase="Guessing"][data-mode="Guess"] {
-    --tablet-readout-top: calc(var(--top) + 101px);
-    --tablet-inspector-top: calc(var(--tablet-readout-top) + 50px);
-  }
-  .flight[data-phase="Guessing"][data-mode="Guess"] .coordinate-ribbon { top: var(--tablet-readout-top); }
-  .flight[data-phase="Guessing"][data-mode="Guess"] :is(.layer-drawer, .pilot) {
-    position: fixed;
-    top: var(--tablet-inspector-top);
-    right: var(--gutter);
-    max-height: min(68dvh, calc(100dvh - var(--tablet-inspector-top) - var(--bottom) - var(--pip-height) - 6px));
-    overflow: auto;
-  }
-  @media (max-width: 660px) {
-    .flight[data-phase="Guessing"][data-mode="Guess"] { --tablet-readout-top: calc(var(--top) + 149px); }
-    .flight[data-phase="Guessing"][data-mode="Guess"] .help-tools { top: calc(var(--top) + 101px); }
-  }
-  @media (width > 760px) {
-    .flight[data-phase="Gallery"] .coordinate-ribbon { top: calc(var(--top) + 101px); }
-    .flight[data-phase="Gallery"] .layer-drawer { top: calc(100% + 54px); }
-    .flight[data-phase="Explore"] .coordinate-ribbon { top: calc(var(--explore-top) + 4px); }
-  }
-  .flight[data-phase="Gallery"] { --bottom: max(48px, calc(env(safe-area-inset-bottom) + 45px)); }
-  .flight[data-phase="Explore"] {
-    --explore-entry-bottom: calc(var(--explore-bottom) + 50px);
-  }
   .flight .credits-page { bottom: max(51px, calc(env(safe-area-inset-bottom) + 29px)); }
   .survey-credit { align-items: end; }
   .survey-credit a {
@@ -293,7 +234,6 @@
     padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
     background: var(--eu-bg);
   }
-  .flight[data-phone] .survey-credit { inset: auto; }
   .survey-credit a {
     display: grid;
     place-items: center;
@@ -313,7 +253,7 @@
     .flight-report .report-rounds { min-height: 0; margin-block: 6px; }
   }
 }
-@media (max-width: 550px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+@media (max-width: 780px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
   .launch:has(.phone-launch-actions) {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
@@ -342,17 +282,12 @@
 }
 
 @media (orientation: landscape) and (max-height: 480px) {
-  .flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet { width: min(46%, 460px); max-height: 100%; }
+  .flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet {
+    width: min(46%, 460px);
+    max-height: 100%;
+  }
   .flight[data-phone] > .phone-sheet-top { justify-self: end; }
   .flight[data-phone] > .phone-sheet-bottom { justify-self: start; }
-  .flight[data-phone] .phone-bottom { grid-auto-flow: column; grid-auto-columns: max-content; justify-content: space-between; }
-  .flight[data-phone] .phone-bottom:has(.tour-tip) { grid-auto-flow: row; grid-auto-columns: auto; justify-content: stretch; }
-  .flight[data-phone] .phone-bottom:has(.phone-lock):not(:has(.tour-tip)) { display: flex; flex-wrap: wrap; }
-  .flight[data-phone] .phone-lock { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; margin-inline-start: auto; }
-  .flight[data-phone] .phone-lock .lock-commit { flex: 1 1 auto; min-width: 0; }
-  .flight[data-phone] .phone-next { flex-basis: auto; }
-  .flight[data-phone] .phone-actions > :is(.phone-telemetry, .phone-selection-title, p) { flex-basis: auto; }
-  .phone-selection-title { max-width: 28vw; }
   .flight[data-fui][data-phone] .tour-tip {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content;
@@ -363,12 +298,6 @@
   .flight[data-phone] .tour-tip .tip-actions { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
   .phone-launch-actions .launch-play { grid-template-columns: minmax(0, 1fr) repeat(3, auto); }
   .phone-launch-actions .launch-start { grid-column: auto; }
-}
-@media (orientation: landscape) and (max-height: 480px) and (min-width: 690px) {
-  .phone-top { grid-template-columns: minmax(0, 1fr) auto; }
-}
-@media (orientation: landscape) and (max-height: 480px) and (max-width: 689px) {
-  .flight[data-phone] .phone-bottom { grid-auto-flow: row; grid-auto-columns: auto; justify-content: stretch; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .flight[data-phone] .phone-sheet-top:not([hidden]) { animation: phone-sheet-down 120ms ease-out; }

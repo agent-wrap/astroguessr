@@ -85,16 +85,45 @@ const readSurvey = Schema.decodeUnknownOption(SurveyId)
 export function bindSurveyReorder(root: HTMLElement, move: (id: Survey, index: number) => void) {
   const lifecycle = new AbortController()
   const { signal } = lifecycle
-  let drag: { id: Survey; pointer: number; grip: HTMLElement; row: HTMLElement } | undefined
+  let drag: { id: Survey; pointer: number; grip: HTMLElement; row: HTMLElement; scroll: HTMLElement | null } | undefined
   let drop: HTMLElement | undefined
+  let frame = 0, x = 0, y = 0
   const clearDrop = () => {
     drop?.removeAttribute("data-drop")
     drop = undefined
+  }
+  function updateDrop() {
+    const next = document.elementFromPoint(x, y)?.closest("[data-survey-index]")
+    if (next === drop) return
+    clearDrop()
+    if (next instanceof HTMLElement && next !== drag?.row) {
+      drop = next
+      drop.setAttribute("data-drop", "")
+    }
+  }
+  function autoScroll() {
+    frame = 0
+    const scroll = drag?.scroll
+    if (!scroll) return
+    const { top, bottom, left, right } = scroll.getBoundingClientRect()
+    const edge = 36
+    if (x < left || x > right || y < top || y > bottom) return
+    let rate = 0
+    if (y < top + edge) rate = (y - top - edge) / 3
+    if (y > bottom - edge) rate = (y - bottom + edge) / 3
+    if (rate === 0) return
+    const before = scroll.scrollTop
+    scroll.scrollTop += rate
+    if (scroll.scrollTop === before) return
+    updateDrop()
+    frame = requestAnimationFrame(autoScroll)
   }
   function finish(event: PointerEvent) {
     if (!drag || drag.pointer !== event.pointerId) return
     const { id, row } = drag
     drag = undefined
+    cancelAnimationFrame(frame)
+    frame = 0
     row.removeAttribute("data-dragging")
     const index = Number(drop?.dataset["surveyIndex"])
     clearDrop()
@@ -107,26 +136,26 @@ export function bindSurveyReorder(root: HTMLElement, move: (id: Survey, index: n
     const row = grip.closest("[data-survey-row]")
     const id = readSurvey(grip.dataset["surveyGrip"])
     if (!(row instanceof HTMLElement) || id._tag !== "Some") return
+    let scroll = row.parentElement
+    while (scroll && !/^(auto|scroll)$/.test(getComputedStyle(scroll).overflowY)) scroll = scroll.parentElement
     grip.setPointerCapture(event.pointerId)
-    drag = { id: id.value, pointer: event.pointerId, grip, row }
+    drag = { id: id.value, pointer: event.pointerId, grip, row, scroll }
     row.setAttribute("data-dragging", "")
     event.preventDefault()
   }, { signal })
   root.addEventListener("pointermove", event => {
     if (!drag || drag.pointer !== event.pointerId) return
-    const next = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-survey-index]")
-    if (next === drop) return
-    clearDrop()
-    if (next instanceof HTMLElement && next !== drag.row) {
-      drop = next
-      drop.setAttribute("data-drop", "")
-    }
+    x = event.clientX
+    y = event.clientY
+    updateDrop()
+    if (!frame) frame = requestAnimationFrame(autoScroll)
   }, { signal })
   root.addEventListener("pointerup", finish, { signal })
   root.addEventListener("pointercancel", finish, { signal })
   root.addEventListener("lostpointercapture", finish, { signal })
   return () => {
     lifecycle.abort()
+    cancelAnimationFrame(frame)
     if (drag?.grip.hasPointerCapture(drag.pointer)) drag.grip.releasePointerCapture(drag.pointer)
     drag?.row.removeAttribute("data-dragging")
     clearDrop()

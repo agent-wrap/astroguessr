@@ -4,24 +4,25 @@ See the [README](README.md) for setup and credits.
 
 ## Controls
 
-### Phone controls
+### Compact controls
 
-- Use **Image tools** for zoom, Fit, Fill and Source in Observation.
-  Use **Guess** or the preview to switch to the sky. Open **Help** for music or Tutorial.
-- Use the top toolbar to open **Camera**, **Projection**, **Surveys** or **Overlays**.
-  Only one sheet opens at a time. Use **Close**, tap the exposed sky, or press `Escape`.
-  Drag or pinch the exposed sky while a sheet is open.
-- On Hard and above, use **Estimate** to set the distance. Check **Range required** or
-  **Range set** beside it. **Lock Coordinates** stays in the bottom bar.
-- Use **Details** in Reveal or Review for scores, viewpoints, the aligned blend and Science & credits.
-  **Next observation** or **Back to ASTRODEX** stays in the bottom bar.
-- In Explore, use **Go to coordinates** or **Share view** to open a sheet.
-  In Gallery, choose a card in **Browse** to close the list and return to the sky.
-  Use **Sky tools** on narrow phones to switch the toolbar, and **Selection** for the blend and credit.
+- Use the top **Guess** or **Obs** button to switch views. Use **Tools** for Camera,
+  Projection, Surveys and Overlays in Guess, or Image tools in Observation.
+  Help contains Tutorial, music and credits. Use **Hints** in Observation.
+- Use **Back** to return to the Tools list. Use **Close**, tap the exposed sky,
+  or press `Escape` to return to the sky. Only one sheet opens at a time.
+- On Hard and above, use **Estimate** to set the distance. Check **Range required**
+  or **Range set** inside Estimate. **Lock Coordinates** stays in the bottom row.
+- Use **Details** for the result, viewpoints, aligned blend and Science & credits.
+  Use **Finish flight** in Details to end a flight after a reveal.
+  **Next observation** or **Back to ASTRODEX** stays in the bottom row.
+- In Explore, use **Go to coordinates** for the live coordinates and marker.
+  Use **Share view** for the selectable link. In Gallery, choose a card in
+  **Browse**. Use **Selection** for the blend, credit and Share view.
   **Original** opens the separate image viewer.
-- Use **Clear view** to hide secondary controls. The aim, required range and Lock action stay available
-  in Guess. The next action stays available in Reveal and Review. Use **Restore controls** or `Escape`
-  to return to the bars. Clear view does not change the camera, blend or survey layers.
+- Use **Clear view** to hide secondary controls. It keeps the aim, required range
+  and primary bottom action. Select **Restore controls** or press `Escape` to
+  restore the controls. The camera, blend and survey layers do not change.
 
 ### General controls
 
@@ -50,7 +51,9 @@ See the [README](README.md) for setup and credits.
   skies layer 2MASS at 20% over DSS2 at 100%. Filters change the displayed
   rows without changing the configured or active map layers.
   Toggle a survey directly, blend it with its opacity slider, reorder enabled
-  layers by drag or arrow buttons, or solo one at its stored opacity to compare.
+  layers with the six-dot handle or arrow buttons. Use **SOLO** to show one survey
+  at its stored opacity. Select **SOLO** again to restore the previous stack.
+  Each row shows the survey wavelength band, coverage and credit.
   Partial surveys may be blank in parts of the sky.
   When every survey is off or at 0% (including a solo survey at 0%), the
   atlas shows no imagery and keeps the other overlays. The bottom status
