@@ -14,7 +14,9 @@ check_preview() {
   agent-browser wait "$1 .journal-sky-status"
   agent-browser eval "(() => {
     const frame = document.querySelector('$1');
+    const label = frame.querySelector('.journal-sky-status');
     if (frame.textContent !== 'No preview' || frame.querySelector('img') ||
+        label.scrollWidth > frame.clientWidth || label.scrollHeight > frame.clientHeight ||
         !frame.getBoundingClientRect().width || !frame.getBoundingClientRect().height)
       throw new Error('Expected a reserved fallback without a broken image');
   })()"
@@ -24,6 +26,11 @@ catalog='.gallery-card[data-gallery-id="catalog:4c3c6aa26233"]'
 check_preview "$catalog .journal-observation-frame"
 agent-browser click "$catalog"
 agent-browser wait "$catalog[aria-pressed=true]"
+for width in 390 360; do
+  agent-browser set viewport "$width" 844
+  check_preview "$catalog .journal-observation-frame"
+done
+agent-browser set viewport 1280 800
 
 agent-browser eval '(() => {
   const card = [...document.querySelectorAll(".gallery-card")].find(c => c.ariaLabel === "Large Magellanic Cloud Roman");
