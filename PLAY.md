@@ -71,11 +71,13 @@ See the [README](README.md) for setup and credits.
   **Lock Coordinates** uses the live center of the sky frame, with no separate pin.
 - In Guess, the frame follows the camera as you pan, zoom or roll.
   **Field** zooms toward the observation's angular scale, up to the survey's
-  useful detail limit. Use the slider below the frame or in **Camera** to
-  blend the clue into the frame. Both sliders start at 0% and show the same
-  value. **Observation** shows or hides the image. **Frame** shows or hides
-  its outline. The two controls are independent. Turn **Observation** on to
-  restore its last nonzero opacity, or 50% if you did not set it before.
+  useful detail limit. **Observation** starts off. Turn it on in **Camera**
+  to show the image and its opacity slider. A second slider appears if the
+  projected image is wide enough. Both sliders show the same value, and
+  zoom does not change opacity. Turn **Observation** off to hide both sliders.
+  Turn it on to restore the last nonzero opacity, or 50% the first time.
+  You can set opacity to 0% without turning off the control. **Frame** shows
+  or hides the outline independently.
   This is a guessed placement. The true footprint appears after you lock.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
@@ -86,7 +88,7 @@ See the [README](README.md) for setup and credits.
   The reveal compares guessed and target coordinates and sky scores. On Hard
   and above it also compares distances and distance scores.
 - After you lock, the sky centers on the real target. A verified image starts
-  at 50% opacity with its outline visible. Use either slider to change opacity
+  at 50% opacity with its outline visible. Use either slider while Observation is on
   in Reveal or saved Review. If the frame moves off screen, the slider stays
   in the available sky area. If no aligned image is available, switch to
   **Observation** to see it separately. Use **Details** on compact screens

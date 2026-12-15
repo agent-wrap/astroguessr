@@ -20,7 +20,7 @@ import { reconstructSavedAttempt } from "./saved-attempt.js"
 import { acceptRangeInput, initialRange, lockedGuess } from "./lock.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
-import { defaultRevealOpacity, nextObservationOpacity, positionFrameControl, type FrameBounds } from "./frame-controls.js"
+import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, positionFrameControl, type FrameBounds } from "./frame-controls.js"
 import { CatalogReader } from "./catalog-reader.js"
 import { loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
@@ -124,7 +124,7 @@ const Model = Schema.Struct({
   surveyFilters: SurveyFilters, exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
-  blendStatus: BlendStatus, blendOpacity: Schema.Number, lastBlendOpacity: Schema.Number, frameVisible: Schema.Boolean,
+  blendStatus: BlendStatus, blendOpacity: Schema.Number, lastBlendOpacity: Schema.Number, observationOn: Schema.Boolean, frameVisible: Schema.Boolean,
   galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
@@ -332,7 +332,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
 }
 const resetRound = { ...phoneReset, pin: Option.none<Point>(), aim: null, legacyAimCenter: null, legacyAimRoll: null,
   range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  blendStatus: "loading", blendOpacity: 0, lastBlendOpacity: 0, frameVisible: true,
+  blendStatus: "loading", blendOpacity: 0, lastBlendOpacity: 0, observationOn: false, frameVisible: true,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
   missingGuess: { range: false }, cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
@@ -484,7 +484,11 @@ function bindFrameControl(atlas: Atlas) {
       const control = view?.querySelector(".flight-frame-control")
       if (!(view instanceof HTMLElement) || !(control instanceof HTMLElement) || !control.offsetWidth) return
       const size: Point = [control.offsetWidth, control.offsetHeight]
-      const placed = positionFrameControl(view.clientWidth, view.clientHeight, size, frameControlBlocks(view), atlas.observationFrame())
+      const bounds = atlas.observationFrame()
+      const guessing = view.dataset["phase"] === "Guessing"
+      const fits = !guessing || guessFrameControlFits(view.clientWidth, size[0], control.hasAttribute("data-positioned"), bounds)
+      const placed = fits && positionFrameControl(view.clientWidth, view.clientHeight, size, frameControlBlocks(view), bounds)
+      control.inert = guessing && !placed
       if (!placed) {
         control.removeAttribute("data-positioned")
         return
@@ -998,7 +1002,7 @@ const saveTour = Command.make("SaveTour", {}, () => Effect.sync(() => {
 const tourCopy = {
   1: ["Tap Guess to aim at the sky", "Open the sky map using this preview."],
   2: ["Read the clues", "Open Hints for up to two clues, including the constellation."],
-  3: ["Aim the sky frame", "Drag the sky to steer, pinch or scroll to zoom, and use Roll to align. Set opacity below the frame or in Camera. Observation and Frame control the image and outline separately."],
+  3: ["Aim the sky frame", "Drag to steer, pinch or scroll to zoom, and use Roll to align. Turn on Observation in Camera to set opacity. A second slider appears when the image is wide enough. Frame controls the outline."],
   4: ["Explore projection", "Try another projection to see the sky drawn differently without changing where you aim."],
   5: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
   6: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
@@ -1216,7 +1220,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const pin = Option.fromNullOr((state.lockDraft || state.result) && state.pin || null)
       const savedAim = { aim: state.aim ?? null, legacyAimCenter: state.pin, legacyAimRoll: state.pinRotation ?? null }
       const update = $.evolve({ ...leaving, phase, mode, flightId: route.flightId, round, index, seed, difficulty, sources, stats, history,
-        blendOpacity: phase === "Reveal" && defaultRevealOpacity || 0,
+        observationOn: phase === "Reveal", blendOpacity: phase === "Reveal" && defaultRevealOpacity || 0,
         pin, ...savedAim, range: state.range, result: state.result,
         lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
         hint: state.hint, started: state.started, now: Date.now(),
@@ -1482,7 +1486,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const revealed = { ...phoneReset, ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
         lockRequest: "", lockDraft: null, sessionOnly: outcome === "memory", hintsOpen: false, inspector: null,
         cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: defaultRevealOpacity,
-        lastBlendOpacity: 0, frameVisible: true } satisfies Partial<Model>
+        lastBlendOpacity: 0, observationOn: true, frameVisible: true } satisfies Partial<Model>
       saveRound({ ...m, ...revealed })
       navigate(playRoute(m, "reveal"))
       return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
@@ -1507,7 +1511,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     BlendChanged: ($, { request, phase, value }) => {
       const m = $.model
-      if (m.photoRequest !== request || m.phase !== phase || !blendReady(m.blendStatus) ||
+      if (m.photoRequest !== request || m.phase !== phase || !m.observationOn || !blendReady(m.blendStatus) ||
           !Number.isFinite(value) || value < 0 || value > 100 || m.lockRequest) return m
       return $.evolve({ blendOpacity: value, lastBlendOpacity: value || m.lastBlendOpacity })
         .run(setFlightBlend.make({ phase, request, value }))
@@ -1515,8 +1519,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ToggleObservationBlend: $ => {
       const m = $.model
       if (m.phase !== "Guessing" && m.phase !== "Reveal" && m.phase !== "Review" || !blendReady(m.blendStatus) || m.lockRequest) return m
-      const value = nextObservationOpacity(m.blendOpacity, m.lastBlendOpacity)
-      return $.evolve({ blendOpacity: value, lastBlendOpacity: value || m.blendOpacity })
+      const value = nextObservationOpacity(m.observationOn, m.lastBlendOpacity)
+      return $.evolve({ observationOn: !m.observationOn, blendOpacity: value, lastBlendOpacity: value || m.lastBlendOpacity })
         .run(setFlightBlend.make({ phase: m.phase, request: m.photoRequest, value }))
     },
     ToggleObservationFrame: $ => {
@@ -1805,7 +1809,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.result) {
         navigate(playRoute(m, "reveal"))
         return $.evolve({ ...phoneReset, phase: "Reveal", mode: "Guess", blendStatus: "loading",
-          blendOpacity: defaultRevealOpacity, lastBlendOpacity: 0, frameVisible: true }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
+          blendOpacity: defaultRevealOpacity, lastBlendOpacity: 0, observationOn: true, frameVisible: true }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
           ...(Option.isSome(m.pin) && [syncAtlas.make({ point: m.pin.value })] || []),
           steer.make({ action: "reveal", initialTarget: true }), focusResult(m.phone))
       }
@@ -2248,12 +2252,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const cameraControls = () => [
       flight && h.div.class("pilot-group pilot-observation").children(
         controlGroup(h, "Observation display", "pilot-row").children(
-          pressedButton(h, M.ToggleObservationBlend(), m.blendOpacity > 0 && blendAvailable)
+          pressedButton(h, M.ToggleObservationBlend(), m.observationOn && blendAvailable)
             .attrs({ disabled: present(!blendAvailable || guessing && lockInputsDisabled), "aria-label": "Observation image" }).children("Observation"),
           pressedButton(h, M.ToggleObservationFrame(), m.frameVisible)
             .attrs({ disabled: present(!m.atlas || guessing && lockInputsDisabled), "aria-label": "Observation frame" }).children("Frame"),
         ),
-        blendAvailable && opacityControls("camera"),
+        blendAvailable && m.observationOn && opacityControls("camera"),
         !blendAvailable && frameNotice(),
       ),
       h.div.class("pilot-group").children(
@@ -2355,7 +2359,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         skyPage && !m.atlas && h.div.class("atlas-signal").attr("role", "status").children(h.i, h.span.children(surveyLabel)),
       ),
       h.div.class("edge-shade").attr("aria-hidden", "true"),
-      flight && !observation && !clear && h.div.class("flight-frame-control instrument").attrs({
+      flight && m.observationOn && !observation && !clear && h.div.class("flight-frame-control instrument").attrs({
         "data-tour-frame-control": present(m.tour === 3),
       }).children(
         blendAvailable && opacityControls("frame"),

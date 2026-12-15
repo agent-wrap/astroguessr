@@ -1,10 +1,22 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { defaultRevealOpacity, nextObservationOpacity, positionFrameControl, projectedFrame } from "../src/frame-controls.js"
+import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, positionFrameControl, projectedFrame } from "../src/frame-controls.js"
 
 await test("projects the image perimeter, not just the four corners", () => {
   assert.deepEqual(projectedFrame(p => p, (u, v) => [100 + u * 80, 200 + v * 40 + 10 * Math.sin(Math.PI * u)]),
     [100, 200, 180, 250])
+})
+
+await test("Guess waits until the visible image can fit the full control with room to spare", () => {
+  const fits = (width: number, shown = false) => guessFrameControlFits(360, 232, shown, [10, 80, 10 + width, 210])
+  assert.equal(guessFrameControlFits(360, 232, false), false)
+  assert.equal(fits(44), false)
+  assert.equal(fits(231, true), false)
+  assert.equal(fits(232, true), true)
+  assert.equal(fits(243), false)
+  assert.equal(fits(244), true)
+  assert.equal(guessFrameControlFits(360, 232, true, [-100, 80, 200, 210]), false)
+  assert.equal(guessFrameControlFits(220, 204, false, [-20, 80, 300, 210]), true)
 })
 
 await test("centers the slider immediately below a visible frame", () => {
@@ -27,8 +39,8 @@ await test("uses the sky lane if the projected image leaves the viewport", () =>
 })
 
 await test("turning the image off keeps its prior value for the next activation", () => {
-  assert.equal(nextObservationOpacity(42, 42), 0)
-  assert.equal(nextObservationOpacity(0, 42), 42)
-  assert.equal(nextObservationOpacity(0, 0), defaultRevealOpacity)
+  assert.equal(nextObservationOpacity(true, 42), 0)
+  assert.equal(nextObservationOpacity(false, 42), 42)
+  assert.equal(nextObservationOpacity(false, 0), defaultRevealOpacity)
   assert.equal(defaultRevealOpacity, 50)
 })

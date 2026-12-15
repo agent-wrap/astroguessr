@@ -31,6 +31,14 @@ export function projectedFrame(project: (point: Point) => Point | undefined, pla
 const intersects = (a: FrameBounds, b: FrameBounds) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 export const frameControlGap = 8
 
+export function guessFrameControlFits(viewWidth: number, controlWidth: number, shown: boolean, frame?: FrameBounds) {
+  if (!frame) return false
+  const visibleWidth = Math.min(viewWidth, frame[2]) - Math.max(0, frame[0])
+  // Reserve extra room on entry so small projection changes cannot toggle the control at the fit boundary.
+  const entryMargin = !shown && 12 || 0
+  return visibleWidth >= controlWidth + entryMargin
+}
+
 export function positionFrameControl(
   width: number, height: number, box: Point, blocks: readonly FrameBounds[], frame?: FrameBounds,
 ): { position: Point; attached: boolean } | undefined {
@@ -70,7 +78,7 @@ export function positionFrameControl(
 }
 
 export const defaultRevealOpacity = 50
-export function nextObservationOpacity(current: number, previous: number) {
-  if (current > 0) return 0
+export function nextObservationOpacity(on: boolean, previous: number) {
+  if (on) return 0
   return previous || defaultRevealOpacity
 }
