@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, positionFrameControl, projectedFrame } from "../src/frame-controls.js"
+import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, projectedFrame } from "../src/frame-controls.js"
 
 await test("projects the image perimeter, not just the four corners", () => {
   assert.deepEqual(projectedFrame(p => p, (u, v) => [100 + u * 80, 200 + v * 40 + 10 * Math.sin(Math.PI * u)]),
@@ -52,4 +52,14 @@ await test("turning the image off keeps its prior value for the next activation"
   assert.equal(nextObservationOpacity(false, 42), 42)
   assert.equal(nextObservationOpacity(false, 0), defaultRevealOpacity)
   assert.equal(defaultRevealOpacity, 50)
+})
+
+await test("dragging through zero keeps the control active until the value is committed", () => {
+  const zeroPreview = observationOpacityInput(0, 56, false)
+  assert.deepEqual(zeroPreview, { blendOpacity: 0, lastBlendOpacity: 56, observationOn: true })
+  assert.deepEqual(observationOpacityInput(37, zeroPreview.lastBlendOpacity, true),
+    { blendOpacity: 37, lastBlendOpacity: 37, observationOn: true })
+  const zeroCommit = observationOpacityInput(0, zeroPreview.lastBlendOpacity, true)
+  assert.deepEqual(zeroCommit, { blendOpacity: 0, lastBlendOpacity: 56, observationOn: false })
+  assert.equal(nextObservationOpacity(zeroCommit.observationOn, zeroCommit.lastBlendOpacity), 56)
 })

@@ -78,6 +78,10 @@ export function positionFrameControl(
 }
 
 export const defaultRevealOpacity = 50
+export function observationOpacityInput(value: number, previous: number, committed: boolean) {
+  return { blendOpacity: value, lastBlendOpacity: value || previous, observationOn: !committed || value > 0 }
+}
+
 export function nextObservationOpacity(on: boolean, previous: number) {
   if (on) return 0
   return previous || defaultRevealOpacity

@@ -20,7 +20,7 @@ import { reconstructSavedAttempt } from "./saved-attempt.js"
 import { acceptRangeInput, initialRange, lockedGuess } from "./lock.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
-import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, positionFrameControl, type FrameBounds } from "./frame-controls.js"
+import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, type FrameBounds } from "./frame-controls.js"
 import { CatalogReader } from "./catalog-reader.js"
 import { loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
@@ -140,7 +140,8 @@ export const M = UiSchema.TaggedEnum({
   Difficulty: { difficulty: Difficulty }, Start: {}, Home: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   BlendReady: { request: Schema.Number, phase: BlendPhase, status: BlendStatus },
-  BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number },
+  BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number, committed: Schema.Boolean,
+    focus: Schema.Literals(["none", "toggle", "launcher"]) },
   ToggleObservationBlend: {}, ToggleObservationFrame: {},
   OpenGallery: {}, GallerySelect: { id: Schema.String }, GalleryTarget: {}, GalleryPeek: {}, GalleryShelf: {},
   GalleryOriginalOpen: {}, GalleryOriginalClose: {},
@@ -353,6 +354,7 @@ const RangeFocus = Html.ref("range", "input")
 const LockFocus = Html.ref("lock", "button")
 const GuideFocus = Html.ref("guide", "button")
 const CameraFocus = Html.ref("camera", "button")
+const ObservationToggleFocus = Html.ref("observation-toggle", "button")
 const ShareViewFocus = Html.ref("share-view", "button")
 const PipFocus = Html.ref("pip", "button")
 const GuideNext = Html.ref("guide-next", "button")
@@ -836,12 +838,20 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type, i
     const input = (event: Event) => {
       const field = event.target
       if (event.isTrusted && field instanceof HTMLInputElement && field.hasAttribute("data-flight-blend")) {
-        Queue.offerUnsafe(queue, M.BlendChanged({ request, phase, value: field.valueAsNumber }))
+        const value = field.valueAsNumber
+        // input follows the live drag; change commits a keyboard step or a completed drag.
+        const committed = event.type === "change"
+        if (committed && value !== 0) return
+        const focused = committed && field === document.activeElement
+        const toggle = focused && app.querySelector("#flight-observation-toggle")
+        const focus = focused && (toggle && toggle.getClientRects().length && "toggle" || "launcher") || "none"
+        Queue.offerUnsafe(queue, M.BlendChanged({ request, phase, value, committed, focus }))
       }
     }
     const listener = new AbortController()
     yield* Effect.addFinalizer(() => Effect.sync(() => listener.abort()))
     app.addEventListener("input", input, { capture: true, signal: listener.signal })
+    app.addEventListener("change", input, { capture: true, signal: listener.signal })
     events.addEventListener(`flight-blend:${phase}:${request}`, event => {
       if (event instanceof CustomEvent && typeof event.detail === "number") applyOpacity(event.detail)
     }, { signal: listener.signal })
@@ -1513,12 +1523,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (status === "unavailable") return $.evolve({ blendStatus: status, blendOpacity: 0 })
       return $.evolve({ blendStatus: status })
     },
-    BlendChanged: ($, { request, phase, value }) => {
+    BlendChanged: ($, { request, phase, value, committed, focus }) => {
       const m = $.model
       if (m.photoRequest !== request || m.phase !== phase || !m.observationOn || !blendReady(m.blendStatus) ||
           !Number.isFinite(value) || value < 0 || value > 100 || m.lockRequest) return m
-      return $.evolve({ blendOpacity: value, lastBlendOpacity: value || m.lastBlendOpacity })
-        .run(setFlightBlend.make({ phase, request, value }))
+      const blend = observationOpacityInput(value, m.lastBlendOpacity, committed)
+      const update = $.evolve(blend).run(setFlightBlend.make({ phase, request, value }))
+      if (!blend.observationOn && focus !== "none") {
+        const target = focus === "toggle" && ObservationToggleFocus || m.phone && PhoneFocus.tools ||
+          m.inspector && InspectorFocus[m.inspector] || CameraFocus
+        return update.run(HtmlCommand.focus(target, done))
+      }
+      return update
     },
     ToggleObservationBlend: $ => {
       const m = $.model
@@ -2264,7 +2280,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       flight && h.div.class("pilot-group pilot-observation").children(
         controlGroup(h, "Observation display", "pilot-row").children(
           pressedButton(h, M.ToggleObservationBlend(), m.observationOn && blendAvailable)
-            .attrs({ disabled: present(!blendAvailable || guessing && lockInputsDisabled), "aria-label": "Observation image" }).children("Observation"),
+            .ref(ObservationToggleFocus).attrs({ id: "flight-observation-toggle",
+              disabled: present(!blendAvailable || guessing && lockInputsDisabled), "aria-label": "Observation image" }).children("Observation"),
           pressedButton(h, M.ToggleObservationFrame(), m.frameVisible)
             .attrs({ disabled: present(!m.atlas || guessing && lockInputsDisabled), "aria-label": "Observation frame" }).children("Frame"),
         ),

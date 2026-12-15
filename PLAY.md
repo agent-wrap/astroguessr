@@ -78,8 +78,8 @@ See the [README](README.md) for setup and credits.
   projected image is wide enough. Both sliders show the same value, and
   zoom does not change opacity. Turn **Observation** off to hide both sliders.
   Turn it on to restore the last nonzero opacity, or 50% the first time.
-  You can set opacity to 0% without turning off the control. **Frame** shows
-  or hides the outline independently.
+  Set either slider to 0% and release it to turn **Observation** off.
+  **Frame** shows or hides the outline independently.
   This is a guessed placement. The true footprint appears after you lock.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
