@@ -1589,10 +1589,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     ToggleHints: $ => {
       const m = $.model
-      const update = $.evolve({ hintsOpen: !m.hintsOpen, inspector: null })
+      const update = $.evolve({ hintsOpen: !m.hintsOpen, cameraOpen: false, inspector: null })
       const labels = setLabels.make({ layers: visibleLayers(m) })
       if (m.hintsOpen) return update.run(labels, HtmlCommand.focus(HintFocus, done))
-      return update.run(labels)
+      return update.run(stopMotion.make(), labels)
     },
     Tick: $ => $.evolve({ now: Date.now() }),
     Zoom: ($, { scale }) => $.run(zoomOptics.make({ scale })),
@@ -1802,6 +1802,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return Effect.acquireRelease(Effect.sync(() => app.addEventListener("input", input, true)),
         () => Effect.sync(() => app.removeEventListener("input", input, true)))
     })),
+    isFlight(model) && model.inspector && !model.tour && Subscription.make("flight-inspector-outside", Stream.fromEventListener<Event>(app, "pointerdown", true).pipe(
+      Stream.filter(event => event.target instanceof Element && !event.target.closest(".utility")),
+      Stream.map(() => M.DismissInspector({ outside: true })),
+    )),
     Subscription.make("shortcuts", Stream.fromEventListener(window, "keydown").pipe(
       Stream.filter(event => event instanceof KeyboardEvent),
       Stream.filter(event => {
@@ -2161,7 +2165,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           m.hint < 2 && button(nextHint, M.Hint()).attr("disabled", present(lockInputsDisabled)),
         ),
       ),
-      skyPage && !observation && m.inspector && h.div.class("inspector-dismiss").attr("aria-hidden", "true")
+      skyPage && !observation && m.inspector && (!flight || !!m.tour) && h.div.class("inspector-dismiss").attr("aria-hidden", "true")
         .on("click", M.DismissInspector({ outside: true })),
       skyPage && !observation && h.div.class("utility").children(
         !observation && h.div.class("sky-tools").attrs({ role: "group", "aria-label": "Sky map settings" }).children(
