@@ -1,6 +1,8 @@
 # AstroGuessr URLs and browser history
 
-The production site is [agent-wrap.github.io/astroguessr/](https://agent-wrap.github.io/astroguessr/). AstroGuessr uses fragment routes, such as `/astroguessr/#/explore`. The static host serves the same page for every fragment and needs no route rewrites. The same build also works at a site root. If you serve it under a directory, configure the host to redirect the directory URL to the version with a trailing slash. If an old bookmark no longer opens after a move, replace its domain and path with the current site URL and keep the fragment. The app does not redirect old paths.
+The production site is [astroguessr.com](https://astroguessr.com/). AstroGuessr uses fragment routes, such as `/#/explore`. The static host serves the same page for every fragment and needs no route rewrites. The same build works at a site root or under a directory with a trailing slash.
+
+ASTRODEX and flight checkpoints use browser storage specific to each origin. Data saved on `agent-wrap.github.io` stays on that origin. It does not transfer to `astroguessr.com`, even when a redirect preserves the fragment.
 
 ## Routes
 

@@ -1,6 +1,6 @@
 # AstroGuessr design system
 
-Use the same build at a site root or under a directory such as `/astroguessr/`. Resolve asset URLs through Vite's relative base and keep page state in the fragment. See the [URL and history contract](URLS.md).
+The production site is [astroguessr.com](https://astroguessr.com/). Use Vite's relative base so the same build works at a site root or under a directory. Keep page state in the fragment. See the [URL and history contract](URLS.md).
 
 Build a flight instrument for navigating real sky imagery. The sky is the main view; consoles explain what the player can do or what just happened. Use the Modern theme already in the app: square dark plates, thin rules, restrained mint telemetry, and one clear next action. Do not add a component library, a second theme, a new font, or decorative dashboard chrome.
 
