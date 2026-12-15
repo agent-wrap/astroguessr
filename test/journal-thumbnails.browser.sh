@@ -2,11 +2,12 @@
 set -eu
 
 # Start Vite on port 5177 before you run this test with agent-browser.
-base=${1:-http://localhost:5177/astroguessr/}
+base=${1:-http://localhost:5177/}
 export AGENT_BROWSER_SESSION="astroguessr-thumbnails-test-$$"
 trap 'agent-browser close' EXIT
 agent-browser open about:blank
 agent-browser network route '**/frames/*-960.webp' --abort
+agent-browser network route '**/mosaics/large-magellanic-cloud.webp' --abort
 agent-browser open "${base}#/gallery"
 
 check_preview() {
@@ -24,10 +25,6 @@ check_preview "$catalog .journal-observation-frame"
 agent-browser click "$catalog"
 agent-browser wait "$catalog[aria-pressed=true]"
 
-agent-browser network route '**/mosaics/large-magellanic-cloud.webp' --abort
-agent-browser open "${base}#/gallery"
-agent-browser reload
-agent-browser wait '.gallery-card'
 agent-browser eval '(() => {
   const card = [...document.querySelectorAll(".gallery-card")].find(c => c.ariaLabel === "Large Magellanic Cloud Roman");
   if (!card) throw new Error("Missing featured mosaic");
