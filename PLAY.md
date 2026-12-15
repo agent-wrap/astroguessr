@@ -42,8 +42,7 @@ See the [README](README.md) for setup and credits.
   Drag to pan, **Fill** to fill the view, or **Fit** to reset it.
   The **Source** link opens the original image release, which can name the target.
 - Select **Guess**, click the bottom-right preview, or press `V` to swap
-  between the full-screen views without resetting either camera. Use the
-  separate expand button to resize the preview without swapping.
+  between the full-screen views without resetting either camera.
 - In the sky atlas, drag to pan and scroll or pinch to zoom. Use `Shift` +
   drag or the roll controls to rotate around the line of sight. **N** resets north.
   Hold any steer, roll, or zoom button for continuous motion.

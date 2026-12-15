@@ -979,15 +979,7 @@ kbd {
   *, *::before, *::after { transition-duration: 0s !important; }
 }
 
-.flight[data-expanded="true"] { --pip: clamp(198px, 22vw, 315px); }
 .sky-labels { position: absolute; inset: 0; pointer-events: none; }
-.flight[data-fui] .pip-size {
-  position: absolute;
-  right: calc(var(--gutter) + 9px);
-  bottom: calc(var(--bottom) + var(--pip-height) - 39px);
-  z-index: 6;
-  background: var(--plate);
-}
 .flight[data-fui] .fit-control { min-width: 91px; }
 .caption-channel { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .optics-caption .source-link {
@@ -1414,8 +1406,6 @@ kbd {
 }
 
 @media (max-width: 780px) {
-  .flight[data-expanded="true"] { --pip: clamp(124px, 30vw, 205px); }
-  .flight[data-fui] .pip-size { right: calc(var(--gutter) + 5px); bottom: calc(var(--bottom) + var(--pip-height) - 37px); }
   .source-warning { font-size: 8px; }
   .photo-status { top: calc(var(--top) + 54px); left: var(--gutter); translate: none; width: min(52vw, 205px); }
   .flight[data-phase="Select"] .photo-status { left: auto; }
@@ -1430,10 +1420,6 @@ kbd {
     top: calc(var(--top) + 127px);
     bottom: auto;
   }
-  .flight[data-expanded="true"][data-mode="Observation"][data-phase="Reveal"] .result-console {
-    width: min(350px, calc(100% - 2 * var(--gutter)));
-    bottom: calc(var(--bottom) + max(54px, var(--pip-height) + 8px));
-  }
 }
 @media (max-width: 520px) and (orientation: portrait) {
   .launch-art::after {
@@ -1445,9 +1431,6 @@ kbd {
   .field-label { display: none; }
   .flight-data > .compact-observation { display: grid; }
 }
-@media (max-width: 370px) {
-  .flight[data-expanded="true"] { --pip: 113px; }
-}
 @media (max-height: 480px) and (orientation: landscape) {
   .launch { padding-block: 16px; }
   .launch h1 { margin: 7px 0; }
@@ -1455,7 +1438,6 @@ kbd {
   .launch-options { margin-top: 12px; }
   .launch-play { margin-top: 8px; }
   .flight[data-phase="Reveal"] .optics-caption { top: calc(var(--top) + 53px); }
-  .flight[data-expanded="true"] { --pip: clamp(138px, 23vw, 160px); }
   .pilot-head { padding-block: 4px; }
   .pilot-group { gap: 2px; padding-block: 3px; }
 }
@@ -1488,7 +1470,6 @@ kbd {
 
   .flight[data-fui][data-fui] .optic-tools .eu-btn { min-height: 44px; min-width: 44px; padding-inline: 4px; }
   .flight[data-fui][data-fui] .optic-tools .fit-control { font: var(--compact-action-font); }
-  .flight[data-fui] .pip-size { min-width: 36px; min-height: 36px; }
   .flight[data-mode="Guess"][data-phase="Guessing"] .lock-console { width: min(305px, calc(100% - 2 * var(--gutter) - var(--pip) - 7px)); }
   .lock-console {
     display: flex;
@@ -1727,7 +1708,7 @@ kbd {
     pointer-events: none;
   }
   .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"][data-result-open="true"]
-    :is(.pip-hit, .pip-size, .view.optical[data-primary="false"]) {
+    :is(.pip-hit, .view.optical[data-primary="false"]) {
     display: none;
   }
   .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"] .result-header {

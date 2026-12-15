@@ -69,7 +69,7 @@ export function bindTourSpotlight(app: HTMLElement) {
     }
     const holes = [target]
     if (frame) {
-      const hud = app.querySelectorAll(".phone-top, .phone-bottom, .lock-console, .coordinate-ribbon, .utility, .help-tools, .pip-hit, .pip-size")
+      const hud = app.querySelectorAll(".phone-top, .phone-bottom, .lock-console, .coordinate-ribbon, .utility, .help-tools, .pip-hit")
       holes.push(...fitTourSky(frame, viewport, [target, { left, top, right: left + size.width, bottom: top + size.height },
         ...Array.from(hud, item => item.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)]))
     }

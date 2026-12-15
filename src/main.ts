@@ -118,7 +118,7 @@ const Model = Schema.Struct({
   started: Schema.Number, now: Schema.Number, tour: Tour,
   science: Schema.Boolean,
   difficulty: Difficulty, seed: Schema.String,
-  overlays: OverlayPreferences, inspector: Inspector, expanded: Schema.Boolean,
+  overlays: OverlayPreferences, inspector: Inspector,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, surveyHints: SurveyHints, backdropStatus: BackdropStatus,
   surveyFilters: SurveyFilters, exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
@@ -136,7 +136,7 @@ export const M = UiSchema.TaggedEnum({
   Loaded: { rounds: Catalog, seed: Schema.String }, Failed: { error: Schema.String }, AtlasReady: {}, AtlasFailed: {}, Retry: {}, Done: {},
   Next: {}, Finish: {}, Source: { source: TelescopeSource }, AllSources: {}, Hint: {}, ToggleHints: {}, Submit: {}, Tick: {}, TourStart: {}, TourEnd: {},
   TourStep: { direction: Schema.Literals(["previous", "next"]) },
-  Difficulty: { difficulty: Difficulty }, Start: {}, Home: {}, Expand: {},
+  Difficulty: { difficulty: Difficulty }, Start: {}, Home: {},
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   BlendReady: { request: Schema.Number, phase: BlendPhase, status: BlendStatus },
   BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number },
@@ -460,7 +460,7 @@ const load = Command.make("Load", {}, () => reader.load.pipe(
   }),
   Effect.catch(error => Effect.succeed(M.Failed({ error: error.message }))),
 ))
-const occlusionSelector = ".phone-top, .phone-bottom, .phone-sheet, .pip-hit, .pip-size, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .explore-share, .gallery-shelf, .gallery-detail, .utility > *, .help-tools > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip, .survey-credit"
+const occlusionSelector = ".phone-top, .phone-bottom, .phone-sheet, .pip-hit, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .explore-share, .gallery-shelf, .gallery-detail, .utility > *, .help-tools > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip, .survey-credit"
 function labelExclusions() {
   const host = document.getElementById("sky-labels")
   if (!host || !labels) return
@@ -1000,7 +1000,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ...noHistory, catalog: [], round: null, romanCrop: false, index: 0, galactic: false, tour: 0, difficulty, seed: "",
     sources: [], availableSources: [],
     overlays: wantedOverlays,
-    soloSurvey: null, imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
+    soloSurvey: null, imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
     journalOpen: false, journalSort: "newest", journalGrouped: false, journalReadId: 0,
     journalLoading: false, journal: null, failedThumbnails: [],
@@ -1073,7 +1073,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       exploreHash = ""
       gallerySelection = undefined
       const leaving = { ...resetRound, phase: "Select", mode: "Observation", round: null,
-        ...noHistory, index: 0, expanded: false, tour: 0, journalOpen: false, reviewing: null, pendingAttempt: "",
+        ...noHistory, index: 0, tour: 0, journalOpen: false, reviewing: null, pendingAttempt: "",
         photo: "Loading", photoRequest: m.photoRequest + 1, photoAttempt: 0, routeNotice: "",
         journalReviewFailed: false, sharedScore: null, shareLink: "", shareNotice: "", flightId: "",
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources), seed: newSeed(),
@@ -1218,7 +1218,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }
       if (!isFlight(m) && m.phase !== "Summary") return m
       return $.evolve({
-        ...resetRound, ...noHistory, phase: "Select", mode: "Observation", index: 0, expanded: false, round: null, romanCrop: false, seed: newSeed(),
+        ...resetRound, ...noHistory, phase: "Select", mode: "Observation", index: 0, round: null, romanCrop: false, seed: newSeed(),
         tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1, journalOpen: false, reviewing: null, flightId: "",
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources),
       }).run(stopMotion.make(), setLabels.make({ layers: noLayers }), discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
@@ -1265,7 +1265,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         range: entry.version === 1 && { points: entry.score.distance, guessLy: entry.guess.distanceLy } || null }
       const update = $.evolve({ ...resetRound, phase: "Review", mode: "Guess", reviewing: entry, reviewOrigin: m.phase,
         round, result, pin: Option.some(entry.guess.point), romanCrop: saved.round.kind === "mosaic",
-        expanded: false, tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false, pendingAttempt: "" })
+        tour: 0, photo: "Loading", photoRequest: request, photoAttempt: 0, journalReviewFailed: false, pendingAttempt: "" })
       return update.run(loadSkyPanels.make(), stopMotion.make(), setLabels.make({ layers: m.overlays.layers }),
         m.atlas && syncAtlas.make({ ...bound, point: entry.guess.point }) || boot.make(bound),
         decodeReviewPhoto.make({ request, entry, catalog: m.catalog, retry: 0 }), focusResult(m.phone),
@@ -1276,7 +1276,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (!m.reviewing || m.phase !== "Review") return m
       navigate({ kind: "astrodex", sort: m.journalSort, grouped: m.journalGrouped })
       return $.evolve({ ...resetRound, phase: m.reviewOrigin, mode: "Observation", reviewing: null,
-        round: null, romanCrop: false, expanded: false, photoRequest: m.photoRequest + 1 })
+        round: null, romanCrop: false, photoRequest: m.photoRequest + 1 })
         .run(stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers }),
           restoreJournal.make({ attemptId: m.reviewing.attemptId }))
     },
@@ -1529,7 +1529,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (mode === "Guess") return update.run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
       return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
     },
-    Expand: $ => $.evolve({ expanded: !$.model.expanded }).run(stopMotion.make(), setLabels.make({ layers: visibleLayers($.model) })),
     ToggleInspector: ($, { inspector }) => {
       const next = $.model.inspector !== inspector && inspector || null
       updateExplore({ inspector: next, cameraOpen: false })
@@ -2067,8 +2066,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const detailLabel = m.resultOpen && "Hide details" || "Details"
     let surveyLabel = "Starting atlas"
     if (m.atlasError) surveyLabel = "Atlas unavailable"
-    let pipSize = "Expand preview", pipGlyph = "⛶"
-    if (m.expanded) { pipSize = "Collapse preview"; pipGlyph = "⊟" }
     let sourceLabel = "Open image source in a new tab (may reveal the target)"
     if (reveal || reviewing) sourceLabel = "Open image source in a new tab"
     let photoLabel = "Downloading and decoding exposure"
@@ -2225,7 +2222,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
 
     const skyGame = h.main.class("eu-shell flight").attrs({
       "data-theme": "modern", "data-fui": "", "data-mode": m.mode, "data-phase": m.phase,
-      "data-expanded": yes(m.expanded), "data-photo": m.photo,
+      "data-photo": m.photo,
       "data-pip-guide": yes(pipGuide), "data-camera-open": yes(cameraOpen),
       "data-result-open": yes(m.resultOpen), "data-journal-open": yes(m.journalOpen && !reviewing),
       "data-attempt-id": m.reviewing?.attemptId,
@@ -2395,8 +2392,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         .children(h.span.class("pip-corner").attr("aria-hidden", "true"), h.span.class("pip-legend").children(
           h.i.attr("aria-hidden", "true"), preview, h.b.attr("aria-hidden", "true").children("↗"),
         )),
-      !phone && flight && actionButton(h, M.Expand(), { className: "tool pip-size" })
-        .attrs({ title: pipSize, "aria-label": pipSize }).children(pipGlyph),
       !phone && flight && observation && round && h.div.class("optics-caption").children(
         h.span.class("caption-rule").attr("aria-hidden", "true"),
         h.div.children(h.div.class("caption-channel").children(h.span.class("channel").children("OPTICAL FEED"),
