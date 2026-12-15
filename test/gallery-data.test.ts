@@ -14,7 +14,7 @@ const { observations, boards } = await Effect.runPromise(Effect.gen(function*() 
 }).pipe(Effect.provide(CatalogReader.layer(async file => {
   const data: unknown = JSON.parse(await readFile(new URL(`../public/${file}`, import.meta.url), "utf8"))
   return data
-}, path => `/astroguessr/${path}`))))
+}, path => `./${path}`))))
 
 const gallery = createGallery(observations, boards)
 
@@ -63,7 +63,7 @@ await test("stable IDs resolve the exact manifest window, source credit and thum
         kind: "mosaic-crop", boardId: board.id, src: board.imagePath, cropId: item.round.crop.id,
         imageSize: [board.width, board.height], crop: { x, y, width, height },
       })
-      assert.equal(item.round.board.imageUrl, `/astroguessr/${board.imagePath}`)
+      assert.equal(item.round.board.imageUrl, `./${board.imagePath}`)
     }
     assert.deepEqual([...numbers].sort((a, b) => a - b), board.crops.map((_, i) => i + 1))
   }

@@ -7,7 +7,7 @@ import { imageRegistrations } from "../src/observation-registration-data.js"
 import { mergeSupplementalCatalog } from "../src/supplemental-catalog.js"
 import { expectSuccess } from "./result.js"
 
-const base = "/astroguessr/"
+const base = "./"
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"))
 const canonical = expectSuccess(decodeCatalog(read("../public/rounds.json")))
 const catalog = expectSuccess(mergeSupplementalCatalog(read("../public/supplemental-rounds.json"), canonical))
