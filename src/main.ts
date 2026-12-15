@@ -12,6 +12,7 @@ import { createFlightSnapshots, type FlightSnapshotSlot } from "./flight-snapsho
 import type { Route } from "./routes.js"
 import { astrodexScoreHash, summarizeAstrodex } from "./astrodex-summary.js"
 import { defaultExploreView, encodeExploreView, type ExploreCamera, type ExploreView } from "./explore-view.js"
+import { horizonSession, HorizonStatus } from "./horizon-session.js"
 import type { GalleryCollection, GalleryItem } from "./gallery-data.js"
 import { parseGalleryId, type GalleryId } from "./gallery-id.js"
 import { defaultSurveyFilters, SurveyFilters } from "./survey-filters.js"
@@ -44,6 +45,7 @@ import "../vendor/eva-modern/primitives.css"
 import "./style.css"
 import "./phone-layout.css"
 import "./cockpit-dropdown.css"
+import "./local-horizon.css"
 
 const Mode = Schema.Literals(["Observation", "Guess"])
 const Inspector = Schema.NullOr(Schema.Literals(["surveys", "overlays", "projection"]))
@@ -125,7 +127,7 @@ const Model = Schema.Struct({
   overlays: OverlayPreferences, inspector: Inspector,
   soloSurvey: Schema.NullOr(SurveyId), imageryStatuses: ImageryStatuses, surveyHints: SurveyHints, backdropStatus: BackdropStatus,
   surveyFilters: SurveyFilters, exploreMarker: Schema.NullOr(Coordinate),
-  exploreLocationError: Schema.String, exploreCenter: Coordinate,
+  exploreLocationError: Schema.String, exploreCenter: Coordinate, horizonStatus: HorizonStatus,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   blendStatus: BlendStatus, blendOpacity: Schema.Number, lastBlendOpacity: Schema.Number, observationOn: Schema.Boolean, frameVisible: Schema.Boolean,
   galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
@@ -169,6 +171,7 @@ export const M = UiSchema.TaggedEnum({
   RouteChanged: {}, RouteFeatureFailed: { hash: Schema.String }, SkyPanelsReady: {}, OpenExplore: {}, ShareScore: {}, ShareExplore: {}, DismissExploreShare: {}, ShareDone: { url: Schema.String, copied: Schema.Boolean },
   ExploreLocate: {}, ClearExploreMarker: {}, FilterSurveys: { filters: SurveyFilters },
   ExploreCenter: { point: Coordinate },
+  ToggleHorizon: {}, HorizonChanged: { status: HorizonStatus },
   JournalRead: { id: Schema.Int, listing: JournalListing },
   JournalWrite: { request: Schema.String, outcome: Schema.Literals(["indexeddb", "memory", "invalid"]) },
   PhoneViewport: { phone: Schema.Boolean }, PhoneOpen: { pane: PhonePane },
@@ -242,6 +245,37 @@ let journalUi: typeof import("./journal-view.js") | undefined
 let stopGalleryOriginal: (() => void) | undefined
 let stopJournalPreviews: (() => void) | undefined
 let gallerySelection: { id: GalleryId; opacity: number } | undefined
+let horizonCamera: { before: ExploreCamera; overview: ExploreCamera; moved: boolean } | undefined
+const overviewCamera: ExploreCamera = { center: [0, 0], horizontalFov: 360, roll: 0, projection: "AIT" }
+function sameHorizonView(a: ExploreCamera, b: ExploreCamera) {
+  const ra = Math.abs(a.center[0] - b.center[0])
+  return a.projection === b.projection && Math.min(ra, 360 - ra) < 1e-6 &&
+    Math.abs(a.center[1] - b.center[1]) < 1e-6 && Math.abs(a.horizontalFov - b.horizontalFov) < 1e-6 &&
+    Math.abs(a.roll - b.roll) < 1e-6
+}
+const horizon = horizonSession(() => navigator.geolocation,
+  status => events.dispatchEvent(new CustomEvent("horizon-status", { detail: status })),
+  (local, initial) => {
+    const atlas = sky.current()
+    if (!atlas || !exploreView) return
+    if (initial) {
+      const before = atlas.readExploreCamera() ?? exploreView.camera
+      // Keep this pose independent of the device location: the atlas can fetch remote sky data.
+      atlas.restoreExploreCamera(overviewCamera)
+      const overview = atlas.readExploreCamera() ?? overviewCamera
+      horizonCamera = { before, overview, moved: false }
+      updateExplore({ camera: overview, overlays: { ...exploreView.overlays, projection: overview.projection } })
+    }
+    atlas.setLocalHorizon(local)
+    if (!local && horizonCamera) {
+      const { before, overview, moved } = horizonCamera
+      horizonCamera = undefined
+      const current = atlas.readExploreCamera()
+      if (moved || !current || !sameHorizonView(current, overview)) return
+      atlas.restoreExploreCamera(before)
+      updateExplore({ camera: before, overlays: { ...exploreView.overlays, projection: before.projection } })
+    }
+  })
 function cancelExploreWrite() {
   clearTimeout(exploreTimeout)
   exploreTimeout = 0
@@ -631,6 +665,7 @@ function mountAtlas(binding?: { round: Observation; difficulty: typeof Difficult
             if (app.querySelector("main[data-phase=Gallery]")) return
           }
           if (!exploreView) return
+          if (horizonCamera && !sameHorizonView(camera, horizonCamera.overview)) horizonCamera.moved = true
           const previous = exploreView.camera
           if (camera.center[0] === previous.center[0] && camera.center[1] === previous.center[1] &&
               camera.horizontalFov === previous.horizontalFov && camera.roll === previous.roll && camera.projection === previous.projection) return
@@ -1091,7 +1126,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     journalLoading: false, journal: null, failedThumbnails: [],
     reviewing: null, reviewOrigin: "Select", journalReviewFailed: false,
     flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
-    surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0],
+    surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0], horizonStatus: "off",
     galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false,
     music: "Off", skyPanelsReady: false, phone: phoneMedia.matches,
     }).run(load.make())
@@ -1144,6 +1179,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     RouteChanged: $ => {
       const m = $.model
       if (m.phase === "Loading") return m
+      horizonCamera = undefined
+      horizon.stop()
       const location = router.current()
       if (location.kind === "route") {
         const { kind } = location.route
@@ -1163,7 +1200,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         journalReviewFailed: false, sharedScore: null, shareLink: "", shareNotice: "", flightId: "",
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources), seed: newSeed(),
         atlas: !!sky.current(), atlasError: false, overlays: wantedOverlays, soloSurvey,
-        surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "",
+        surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", horizonStatus: "off",
         galactic: false, galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false } satisfies Partial<Model>
       const cleanup = [stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers })]
       const unavailable = "This flight page isn’t available in this browser."
@@ -1468,6 +1505,17 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return $.model.phone && update.run(HtmlCommand.focus(PhoneSheetFocus, done)) || update
     },
     DismissExploreShare: $ => $.evolve({ shareLink: "", shareNotice: "" }).run(HtmlCommand.focus(ShareViewFocus, done)),
+    ToggleHorizon: $ => {
+      const m = $.model
+      if (m.phase !== "Explore" || !m.atlas) return m
+      horizon.toggle()
+      return m
+    },
+    HorizonChanged: ($, { status }) => {
+      const m = $.model
+      if (m.phase !== "Explore" || !exploreView) return m
+      return $.evolve({ horizonStatus: status, overlays: { ...m.overlays, projection: exploreView.camera.projection } })
+    },
     ExploreLocate: $ => {
       if (!exploreView) return $.model
       const raField = document.getElementById("explore-ra"), decField = document.getElementById("explore-dec")
@@ -1695,7 +1743,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     ResetOverlays: $ => {
       const m = $.model
-      const overlays = { ...m.overlays, layers: defaults.layers, gridOpacity: defaults.gridOpacity }
+      if (m.phase === "Explore") horizon.stop()
+      const overlays = { ...m.overlays, projection: exploreView?.camera.projection ?? m.overlays.projection,
+        layers: defaults.layers, gridOpacity: defaults.gridOpacity }
       return $.evolve({ overlays }).run(setOverlays.make({ preferences: overlays, solo: m.soloSurvey }),
         setLabels.make({ layers: visibleLayers({ ...m, overlays }) }))
     },
@@ -1930,6 +1980,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     Subscription.make("route", Stream.callback<Message>(queue =>
       Effect.acquireRelease(Effect.sync(() => router.subscribe(() => Queue.offerUnsafe(queue, M.RouteChanged()))),
         unsubscribe => Effect.sync(unsubscribe)))),
+    model.phase === "Explore" && Subscription.make("horizon-status", Stream.fromEventListener(events, "horizon-status").pipe(
+      Stream.filterMap(event => {
+        if (event instanceof CustomEvent) return Result.fromOption(Schema.decodeUnknownOption(HorizonStatus)(event.detail), () => "Invalid horizon status")
+        return Result.fail("Expected a horizon status")
+      }),
+      Stream.map(status => M.HorizonChanged({ status })),
+    )),
     model.phase === "Explore" && Subscription.make("explore-center", Stream.fromEventListener(events, "explore-center").pipe(
       Stream.filterMap(event => {
         if (event instanceof CustomEvent) return Result.fromOption(decodePoint(event.detail), () => "Invalid Explore center")
@@ -2923,6 +2980,8 @@ return Effect.gen(function*() {
     stopGalleryOriginal?.()
   }))
   yield* Effect.addFinalizer(() => Effect.sync(() => {
+    horizonCamera = undefined
+    horizon.stop()
     cancelExploreWrite()
     cancelAnimationFrame(labelFrame)
     cancelAnimationFrame(overlayFrame)
@@ -2933,6 +2992,7 @@ return Effect.gen(function*() {
   }))
   const pageExit = Effect.callback<void>((resume, signal) => {
     function onHide(event: PageTransitionEvent) {
+      horizon.stop()
       flushExplore()
       controls?.stop()
       clueView.stop()

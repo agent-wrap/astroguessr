@@ -1,0 +1,22 @@
+.horizon-label {
+  fill: var(--mint);
+  stroke: #07151b;
+  stroke-width: 4px;
+  paint-order: stroke;
+  font: 600 12px/1 var(--mono);
+}
+
+.local-horizon-control {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+}
+
+.local-horizon-control button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.local-horizon-control p {
+  margin: 0;
+}
