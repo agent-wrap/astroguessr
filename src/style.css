@@ -1356,6 +1356,7 @@ kbd {
 .journal-sky-preview[data-preview-state="ready"]::after { position: absolute; content: ""; width: 10px; height: 10px; border: 1px solid var(--target); border-radius: 100%; box-shadow: 0 0 1px 1px var(--eu-bg); }
 .journal-sky-preview[data-guess][data-preview-state="ready"]::after { border-color: var(--pin); border-radius: 0; rotate: 45deg; }
 .journal-sky-status { padding: 3px; text-align: center; color: var(--dim); font: 9px/1.2 var(--mono); }
+.journal-observation-frame > .journal-sky-status { padding-inline: 1px; }
 .journal-sky-preview[data-preview-state="ready"] .journal-sky-status { display: none; }
 .flight[data-phase="Review"] .result-console { max-height: min(430px, 49dvh); }
 .flight[data-phase="Review"] .review-viewpoints { padding-inline: var(--result-inset); margin-bottom: 6px; }
