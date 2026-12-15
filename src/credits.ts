@@ -183,6 +183,11 @@ export function creditSections(base: string, catalog?: CatalogCredits): readonly
         "Full license texts for Aladin Lite (LGPL-3.0-or-later with the GNU GPL), Effect, Effect UI, EVA-UI Modern and Vite (MIT), and Geist and Geist Mono (OFL-1.1).",
         link("Third-party license texts", notice("third-party-licenses.txt")), link("AstroGuessr MIT license", `${repository}/blob/main/LICENSE`)),
     ] },
+    { id: "privacy", title: "Privacy", description: "Scores and flight checkpoints stay in your browser.", entries: [
+      entry("analytics", "Cloudflare Web Analytics", "Anonymous page loads.",
+        "AstroGuessr counts page loads without analytics cookies. Analytics do not load for EU, UK, or Swiss browser time zones. A browser time zone only gives an approximate location.",
+        link("Cloudflare Privacy Policy", "https://www.cloudflare.com/privacypolicy/")),
+    ] },
     { id: "inspiration", title: "Inspiration", description: "These references inspired interaction design. This credit does not imply that their code or assets were used for these interactions.", entries: [
       entry("wwt", "Foreground and survey blending", "AAS WorldWide Telescope.",
         "Its foreground/survey crossfade inspired the blend. Peeking at the underlying sky without losing the chosen blend is AstroGuessr’s adaptation.",

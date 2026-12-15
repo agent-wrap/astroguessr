@@ -21,6 +21,21 @@
     <meta property="og:image:alt" content="The AstroGuessr logo over the Cosmic Cliffs, a Webb Space Telescope image of a star-forming region." />
     <meta name="twitter:card" content="summary_large_image" />
     <title>AstroGuessr · Deep Sky Navigation</title>
+    <script type="module">
+      import { browserAllowsAnalytics } from "/src/analytics-time-zone.ts"
+
+      if (location.hostname === "astroguessr.com") {
+        window.addEventListener("load", () => {
+          const token = "fe7f80ae466d4572849686b1a3285226"
+          if (!browserAllowsAnalytics()) return
+          const beacon = document.createElement("script")
+          beacon.defer = true
+          beacon.src = "https://static.cloudflareinsights.com/beacon.min.js"
+          beacon.dataset.cfBeacon = JSON.stringify({ token, spa: false })
+          document.head.append(beacon)
+        }, { once: true })
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
