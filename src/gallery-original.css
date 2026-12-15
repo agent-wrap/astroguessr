@@ -88,6 +88,12 @@
 .gallery-original-status { color: var(--mint); min-height: 14px; }
 .gallery-original-credit, .gallery-original-help { color: var(--dim); font: 13px/18px var(--eva-telop); }
 .gallery-original-credit a { display: inline-block; padding: 4px 0; color: inherit; text-underline-offset: 2px; }
+.flight[data-phone] .gallery-original-credit > a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
 .gallery-original-credit-compact { display: none; }
 .gallery-original-help { grid-column: 1 / -1; }
 
