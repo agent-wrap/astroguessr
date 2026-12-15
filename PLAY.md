@@ -6,9 +6,11 @@ See the [README](README.md) for setup and credits.
 
 ### Compact controls
 
-- Use the top **Guess** or **Obs** button to switch views. Use **Tools** for Camera,
-  Projection, Surveys and Overlays in Guess, or Image tools in Observation.
-  Help contains Tutorial, music and credits. Use **Hints** in Observation.
+- Select **Guess** in the bottom bar to open the sky map. Select **Observation**
+  or **Obs** in the top bar to return to the image. Use **Hints** in the top bar
+  while you view the image. Use **Tools** for Camera, Projection, Surveys and
+  Overlays in Guess, or Image tools in Observation.
+  Help contains Tutorial, music and credits.
 - Use **Back** to return to the Tools list. Use **Close**, tap the exposed sky,
   or press `Escape` to return to the sky. Only one sheet opens at a time.
 - On Hard and above, use **Estimate** to set the distance. Check **Range required**

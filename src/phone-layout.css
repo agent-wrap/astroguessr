@@ -42,6 +42,7 @@
 }
 .phone-telemetry { color: var(--mint); font: 11px/16px var(--mono); }
 .phone-home img { display: block; }
+.phone-nav .phone-disclosure small { font: 10px/13px var(--mono); text-transform: none; }
 .phone-bottom {
   grid-area: 3 / 1;
   position: relative;
@@ -235,8 +236,9 @@
 .flight[data-phone] .tour-tip .tip-actions[data-guide-target] {
   grid-template-columns: repeat(3, max-content) minmax(0, 1fr);
 }
-.flight[data-fui][data-phone] .tour-tip .tip-actions[data-guide-target] :is(.commit, .phone-disclosure) {
+.flight[data-fui][data-phone] .tour-tip .tip-actions[data-guide-target] :is(.commit, .phone-guess) {
   width: 100%;
+  min-width: 44px;
   white-space: normal;
 }
 .flight[data-phone] .tour-tip .tip-actions .tip-skip { justify-self: start; }

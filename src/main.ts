@@ -1005,7 +1005,7 @@ const saveTour = Command.make("SaveTour", {}, () => Effect.sync(() => {
   return M.Done()
 }))
 const tourCopy = {
-  1: ["Tap Guess to aim at the sky", "Open the sky map using this preview."],
+  1: ["Tap Guess to aim at the sky", "Select Guess to open the sky map."],
   2: ["Read the clues", "Open Hints for up to two clues, including the constellation."],
   3: ["Aim the sky frame", "Drag to steer, pinch or scroll to zoom, and use Roll to align. Turn on Observation in Camera to set opacity. A second slider appears when the image is wide enough. Frame controls the outline."],
   4: ["Explore projection", "Try another projection to see the sky drawn differently without changing where you aim."],
@@ -2117,13 +2117,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         id: `guide-${step}`, "aria-label": `Flight guide, step ${visibleStep} of ${steps}`, role: "region", "aria-live": "polite",
       }).children(
         h.span.class("tip-index").children(`FLIGHT GUIDE / ${visibleStep} OF ${steps}`), h.strong.children(title), h.p.children(copy),
-        h.div.class("tip-actions").attr("data-guide-target", present(phone && (step === 8 || step === 2 && !m.hintsOpen))).children(
+        h.div.class("tip-actions").attr("data-guide-target", present(phone && (step === 8 || pipGuide))).children(
           actionButton(h, M.TourStep({ direction: "previous" })).ref(GuidePrevious)
             .attr("disabled", present(step === 1)).children("Previous"),
           actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).attr("data-tour-next", "").children(next),
           actionButton(h, M.TourEnd(), { className: "tip-skip", variant: "nominal" }).children("Skip tour"),
-          phone && step === 2 && !m.hintsOpen && phoneControl("hints", "Hints")
-            .attrs({ "data-tour-target": "", "aria-describedby": "guide-2" }),
+          phone && pipGuide && phoneGuess(true),
           phone && step === 8 && h.div.attr("data-tour-target", "").children(lockCommit()),
         ),
       )
@@ -2234,12 +2233,17 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       pressedButton(h, M.Mode({ mode: "Guess" }), !observation).attr("disabled", present(!!m.lockRequest)).children("Guess"),
     )
     const phonePreview = () => actionButton(h, M.Swap(), { className: "phone-preview" }).ref(PipFocus).attrs({
-      "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
-      "data-tour-target": present(pipGuide), disabled: present(!!m.lockRequest),
+      "aria-label": `Switch to ${preview}`, disabled: present(!!m.lockRequest),
     }).children(observation && "Guess" || [
       h.span.class("phone-view-label").children("Observation"),
       h.span.class("phone-view-short").children("Obs"),
     ])
+    const phoneGuess = (guide = false) => actionButton(h, M.Swap(), {
+      className: "phone-guess", variant: guide && "secondary" || "primary",
+    }).ref(PipFocus).attrs({
+      "aria-label": "Switch to Guess", "aria-describedby": guide && "guide-1" || undefined,
+      "data-tour-target": present(guide), disabled: present(!!m.lockRequest),
+    }).children("Guess")
     const opacityControls = (location: "frame" | "camera") => {
       const id = location === "frame" && (guessing && "guess-observation-blend" || "observation-blend") || "camera-observation-blend"
       const note = guessing && "Guessed placement" || "Aligned observation"
@@ -2309,7 +2313,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         ),
         h.nav.class("phone-nav").attr("aria-label", "Cockpit controls").children(
           !clear && phoneControl("tools", "Tools").attr("data-tour-launcher", present(guessing)),
-          !clear && flight && phonePreview(),
+          !clear && guessing && (observation || m.tour === 2) && phoneControl("hints", "Hints", M.PhoneOpen({ pane: "hints" }), `${2 - m.hint} left`)
+            .attrs({ "data-tour-target": present(m.tour === 2 && pane !== "hints"), "aria-describedby": m.tour === 2 && "guide-2" || undefined }),
+          !clear && flight && !(guessing && (observation || m.tour === 2)) && phonePreview(),
           !m.tour && actionButton(h, M.ClearView(), { className: "phone-clear", variant: "nominal" }).ref(ClearViewFocus)
             .children(clear && "Restore controls" || "Clear view"),
         ),
@@ -2320,7 +2326,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             distanceRequired && phoneControl("range", "Estimate", M.PhoneOpen({ pane: "range" }), rangeSet && "Range set" || "Range required"),
             lockCommit(),
           ),
-        guessing && observation && !m.tour && h.div.class("phone-actions").children(phoneControl("hints", "Hints")),
+        guessing && observation && !m.tour && h.div.class("phone-actions").children(phoneGuess()),
         (reveal || reviewing) && h.div.class("phone-actions").children(
           !clear && phoneControl("details", "Details"),
           reveal && button("Next observation", M.Next(), "phone-next", "primary"),
@@ -2541,7 +2547,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           m.hint < 2 && button(nextHint, M.Hint()).attr("disabled", present(lockInputsDisabled)),
         ),
       ),
-      phone && guessing && h.section.class("phone-sheet phone-sheet-bottom instrument")
+      phone && guessing && h.section.class("phone-sheet phone-sheet-top instrument")
         .attrs({ ...sheetAttrs("hints"), hidden: present(pane !== "hints"), "data-tour-target": present(m.tour === 2 && pane === "hints") }).children(
         sheetHeading("hints", "Observation hints"),
         h.div.class("phone-sheet-body").children(
