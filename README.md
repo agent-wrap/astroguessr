@@ -12,6 +12,8 @@ Open **Explore** to roam without a flight and share the current atlas view.
 See the [player guide](PLAY.md) for controls and scoring, and the
 [URL and history contract](URLS.md) for what links preserve.
 
+Play [AstroGuessr on GitHub Pages](https://agent-wrap.github.io/astroguessr/).
+
 ## Run locally
 
 Use Node.js 22.19 or newer.
@@ -24,7 +26,13 @@ npm run preview
 
 Open [localhost:4173/astroguessr/](http://localhost:4173/astroguessr/).
 The game needs internet access for sky imagery, but no game server or API key.
-To host it, serve `dist/` under `/astroguessr/`.
+
+## Hosting
+
+The [Pages workflow](.github/workflows/pages.yml) builds and publishes `dist/`
+on each push to `main`. Set **Settings → Pages → Source** to **GitHub Actions**.
+For another static host, serve `dist/` under `/astroguessr/`. No route rewrites
+are necessary.
 
 ## Stack and credits
 
