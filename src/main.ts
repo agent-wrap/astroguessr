@@ -490,7 +490,6 @@ function bindFrameControl(atlas: Atlas) {
       const guessing = view.dataset["phase"] === "Guessing"
       const fits = !guessing || guessFrameControlFits(view.clientWidth, size[0], control.hasAttribute("data-positioned"), bounds)
       const placed = fits && positionFrameControl(view.clientWidth, view.clientHeight, size, frameControlBlocks(view), bounds)
-      control.inert = guessing && !placed
       if (!placed) {
         control.removeAttribute("data-positioned")
         return
