@@ -21,8 +21,8 @@ export function galleryOriginal<Msg>(h: Html.H<Msg>, { item, close }: {
   readonly close: NoInfer<Msg>
 }) {
   const { credit, license, source } = item.round.observation
-  const control = (label: string, text: string, action: string) => h.button.class("gallery-original-control").attrs({
-    type: "button", "aria-label": label, title: label, "data-original-action": action,
+  const control = (label: string, text: string, action: string) => h.button.class("eu-btn gallery-original-control").attrs({
+    type: "button", "data-variant": "secondary", "aria-label": label, title: label, "data-original-action": action,
   }).children(text)
   return h.dialog.key(item.id).class("gallery-original").attrs({
     "data-gallery-original": item.id, "aria-labelledby": "gallery-original-title",
