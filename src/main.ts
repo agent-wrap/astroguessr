@@ -50,7 +50,7 @@ const BackdropStatus = Schema.Literals(["off", "loading", "ready", "unavailable"
 const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) satisfies Schema.Codec<SkyDetailStatus>
 const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
-const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north"])
+const Camera = Schema.Literals(["target", "guess", "field", "reset", "north"])
 const BlendStatus = Schema.Literals(["loading", "image", "preview", "refining", "detail", "unavailable"])
 const BlendPhase = Schema.Literals(["Guessing", "Reveal", "Review"])
 const blendReady = (status: typeof BlendStatus.Type) => status !== "loading" && status !== "unavailable"
@@ -372,6 +372,8 @@ const PhoneFocus = {
   selection: Html.ref("gallery-selection", "button"), share: ShareViewFocus,
 } satisfies Record<PhonePane, typeof CameraFocus>
 const focusResult = (phone: boolean) => phone && HtmlCommand.focus(PhoneFocus.details, done) || HtmlCommand.focus(RevealFocus, done)
+const focusReveal = (phone: boolean) => phone && HtmlCommand.focus(PhoneSheetFocus, done) || HtmlCommand.focus(RevealFocus, done)
+const revealDetails = (phone: boolean): Partial<Model> => ({ phonePane: phone && "details" || null, resultOpen: !phone })
 const SummaryFocus = Html.ref("summary", "h1")
 const SelectFocus = Html.ref("select", "h1")
 const GalleryFocus = Html.ref("gallery", "h1")
@@ -725,21 +727,24 @@ const fitOptics = Command.make("FitOptics", { args: { fill: Schema.Boolean } }, 
   return M.Done()
 }))
 const steer = Command.make("Steer", { args: {
-  action: Camera, savedAttempt: Schema.optional(Schema.String), initialTarget: Schema.optional(Schema.Boolean),
-} }, ({ action, savedAttempt, initialTarget }) => Effect.gen(function*() {
+  action: Schema.Literals([...Camera.literals, "reveal"]), savedAttempt: Schema.optional(Schema.String),
+} }, ({ action, savedAttempt }) => Effect.gen(function*() {
   const atlas = sky.current()
   if (action === "north") atlas?.resetOrientation()
   else if (action === "reveal" || action === "target") {
     yield* nextBrowserFrame
     const view = app.querySelector("main")
-    if (!(view instanceof HTMLElement) || initialTarget && view.dataset["phase"] !== "Reveal") return M.Done()
+    if (!(view instanceof HTMLElement) || !["Reveal", "Review"].includes(view.dataset["phase"] ?? "")) return M.Done()
     if (savedAttempt && view?.dataset["attemptId"] !== savedAttempt) return M.Done()
-    const blocks: SkyOcclusion[] = frameControlBlocks(view, !initialTarget)
+    const blocks: SkyOcclusion[] = frameControlBlocks(view)
     const control = view.querySelector(".flight-frame-control")
     let controlSize: Point | undefined
-    if (initialTarget) controlSize = [control?.clientWidth || 232, Math.max(control?.clientHeight || 0, 68)]
+    if (control instanceof HTMLElement) {
+      // The status message can be shorter than the loaded range and its readout.
+      controlSize = [control.offsetWidth, Math.max(control.offsetHeight, 76)]
+    }
     if (atlas === sky.current()) {
-      if (action === "target") atlas?.target(blocks)
+      if (action === "target") atlas?.target(blocks, controlSize)
       else atlas?.reveal(blocks, Boolean(savedAttempt), controlSize)
     }
   }
@@ -1220,18 +1225,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const pin = Option.fromNullOr((state.lockDraft || state.result) && state.pin || null)
       const savedAim = { aim: state.aim ?? null, legacyAimCenter: state.pin, legacyAimRoll: state.pinRotation ?? null }
       const update = $.evolve({ ...leaving, phase, mode, flightId: route.flightId, round, index, seed, difficulty, sources, stats, history,
-        observationOn: phase === "Reveal", blendOpacity: phase === "Reveal" && defaultRevealOpacity || 0,
+        ...(phase === "Reveal" && revealDetails(m.phone)), observationOn: phase === "Reveal", blendOpacity: phase === "Reveal" && defaultRevealOpacity || 0,
         pin, ...savedAim, range: state.range, result: state.result,
         lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
         hint: state.hint, started: state.started, now: Date.now(),
         attemptId: state.attemptId, journalThumb: journalThumbnail(entry), romanCrop: entry.kind === "mosaic", photoRequest: request })
-      const focus = route.view === "reveal" && focusResult(m.phone) || HtmlCommand.focus(mode === "Guess" && SkyFocus || OpticFocus, done)
+      const focus = route.view === "reveal" && focusReveal(m.phone) || HtmlCommand.focus(mode === "Guess" && SkyFocus || OpticFocus, done)
       const labels = setLabels.make({ layers: visibleLayers({ ...m, phase, mode }) })
       if (!leaving.atlas) return update.run(loadSkyPanels.make(), stopMotion.make(), labels, boot.make(bound),
         decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), focus)
       return update.run(stopMotion.make(), labels, syncAtlas.make({ ...bound, ...(phase === "Guessing" && aimArgs(savedAim)) }),
         ...(phase === "Reveal" && Option.isSome(pin) && [syncAtlas.make({ point: pin.value })] || []),
-        ...(phase === "Reveal" && [steer.make({ action: "reveal", initialTarget: true })] || []),
+        ...(phase === "Reveal" && [steer.make({ action: "reveal" })] || []),
         decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), focus)
     },
     Difficulty: ($, { difficulty }) => {
@@ -1483,15 +1488,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         location.route.kind !== "play" || location.route.flightId !== m.flightId || location.route.roundIndex !== m.index ||
         location.route.view !== "guess" || Option.isNone(m.pin)) return m
       if (outcome === "invalid") return $.evolve({ lockRequest: "", journalWriteFailed: true }).run(HtmlCommand.focus(LockFocus, done))
-      const revealed = { ...phoneReset, ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
+      const revealed = { ...phoneReset, ...revealDetails(m.phone), ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
         lockRequest: "", lockDraft: null, sessionOnly: outcome === "memory", hintsOpen: false, inspector: null,
-        cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: defaultRevealOpacity,
+        cameraOpen: false, blendStatus: "loading", blendOpacity: defaultRevealOpacity,
         lastBlendOpacity: 0, observationOn: true, frameVisible: true } satisfies Partial<Model>
       saveRound({ ...m, ...revealed })
       navigate(playRoute(m, "reveal"))
       return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
-        syncAtlas.make({ point: m.pin.value }), steer.make({ action: "reveal", initialTarget: true }),
-        saveTour.make(), focusResult(m.phone))
+        syncAtlas.make({ point: m.pin.value }), steer.make({ action: "reveal" }),
+        saveTour.make(), focusReveal(m.phone))
     },
     Photo: ($, { request, ready }) => {
       const m = $.model
@@ -1554,7 +1559,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const update = $.evolve({ atlas: true, atlasError: false })
       if (m.phase === "Guessing") return update.run(syncAtlas.make(aimArgs(m)))
       if (m.phase !== "Reveal" && m.phase !== "Review") return update
-      const reveal = steer.make({ action: "reveal", savedAttempt: m.reviewing?.attemptId, initialTarget: m.phase === "Reveal" })
+      const reveal = steer.make({ action: "reveal", savedAttempt: m.reviewing?.attemptId })
       if (Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }), reveal)
       return update.run(reveal)
     },
@@ -1808,10 +1813,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (!canAttemptLock(m) || !round) return m
       if (m.result) {
         navigate(playRoute(m, "reveal"))
-        return $.evolve({ ...phoneReset, phase: "Reveal", mode: "Guess", blendStatus: "loading",
+        return $.evolve({ ...phoneReset, ...revealDetails(m.phone), phase: "Reveal", mode: "Guess", blendStatus: "loading",
           blendOpacity: defaultRevealOpacity, lastBlendOpacity: 0, observationOn: true, frameVisible: true }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
           ...(Option.isSome(m.pin) && [syncAtlas.make({ point: m.pin.value })] || []),
-          steer.make({ action: "reveal", initialTarget: true }), focusResult(m.phone))
+          steer.make({ action: "reveal" }), focusReveal(m.phone))
       }
       const distanceRequired = requiresDistance(m.difficulty)
       if (!m.lockDraft && distanceRequired && !m.range.accepted) {
@@ -2704,7 +2709,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
           ),
           reviewing && !observation && h.div.class("comparison-controls review-viewpoints").attr("aria-label", "Saved viewpoints").children(
-            button("Pair", M.Camera({ action: "reveal" }), "pair-action"),
             button("◇ Your guess", M.Camera({ action: "guess" }), "guess-action"),
             button("⊙ Target", M.Camera({ action: "target" }), "target-action"),
           ),
@@ -2730,7 +2734,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             ),
             result.within && h.span.class("within").children("Inside the footprint"),
             reveal && !observation && h.div.class("comparison-controls").attr("aria-label", "Comparison viewpoints").children(
-              button("Pair", M.Camera({ action: "reveal" }), "pair-action"),
               result && button("◇ Your guess", M.Camera({ action: "guess" }), "guess-action"),
               button("⊙ Target", M.Camera({ action: "target" }), "target-action"),
             ),

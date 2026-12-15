@@ -522,7 +522,7 @@ export function startAtlas(
     return frameBounds(round.footprint.map(overlay.project))
   }
 
-  function fitCenteredTarget(observation: Observation, occlusions: readonly SkyOcclusion[], controlSize: Point) {
+  function fitCenteredTarget(observation: Observation, occlusions: readonly SkyOcclusion[], controlSize?: Point) {
     frameTarget(observation, targetImageRoll(observation.imageUpPositionAngleDeg) ?? 0)
     const [width, height] = viewer.getSize()
     const sky = unoccludedSky(occlusions)
@@ -530,7 +530,7 @@ export function startAtlas(
     for (let i = 0; i < 12; i++) {
       const frame = observationFrame()
       if (frame && sky.clearFootprint(observation)) {
-        if (positionFrameControl(width, height, controlSize, occlusions, frame)?.attached) {
+        if (!controlSize || positionFrameControl(width, height, controlSize, occlusions, frame)?.attached) {
           cameraChanged()
           return
         }
@@ -539,6 +539,7 @@ export function startAtlas(
       if (!widenComparison()) break
     }
     if (clearFieldWidth) setFov(clearFieldWidth)
+    else if (!sky.visible(overlay.project(observation.center))) fitTarget(observation, sky)
     cameraChanged()
   }
 
@@ -618,29 +619,10 @@ export function startAtlas(
     }
   }
 
-  function target(occlusions: readonly SkyOcclusion[] = []) {
+  function target(occlusions: readonly SkyOcclusion[] = [], controlSize?: Point) {
     if (!round || !revealed) return
     stopMotion()
-    frameTarget(round, targetImageRoll(round.imageUpPositionAngleDeg))
-    fitTarget(round, unoccludedSky(occlusions))
-    cameraChanged()
-  }
-
-  function frameComparison(from: Point, observation: Observation, arc: SkyArc, occlusions: readonly SkyOcclusion[]) {
-    const midpoint = arc.at(0.5)
-    const fieldWidth = Math.max(...observation.fovDeg) * 2.75
-    setFov(Math.min(360, Math.max(fieldWidth, arc.angle * 1.4)))
-    const sky = unoccludedSky(occlusions)
-    for (let i = 0; i < 9; i++) {
-      if (testPointings(midpoint, sky, () => sky.visible(overlay.project(from)) && sky.clearFootprint(observation))) {
-        cameraChanged()
-        return
-      }
-      if (!widenComparison()) break
-    }
-    setFov(fieldWidth)
-    fitTarget(observation, sky)
-    cameraChanged()
+    fitCenteredTarget(round, occlusions, controlSize)
   }
 
   const keys = new Map<string, SkyMotion>([
@@ -992,15 +974,7 @@ export function startAtlas(
       ringLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
       comparison = pin && greatCircle(pin, round.center)
-      if (centeredControl) {
-        fitCenteredTarget(round, occlusions, centeredControl)
-        return
-      }
-      if (!pin) {
-        frameTarget(round)
-        return
-      }
-      frameComparison(pin, round, comparison ?? greatCircle(pin, round.center), occlusions)
+      fitCenteredTarget(round, occlusions, centeredControl)
     },
     guess() {
       if (!pin || !round) return

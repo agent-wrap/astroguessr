@@ -38,6 +38,15 @@ await test("uses the sky lane if the projected image leaves the viewport", () =>
     { position: [64, 657], attached: false })
 })
 
+await test("places the slider below a centered target in the clear area beside Details", () => {
+  assert.deepEqual(positionFrameControl(360, 740, [232, 68],
+    [[0, 0, 360, 62], [0, 493, 360, 740]], [139, 333, 221, 407]),
+  { position: [64, 415], attached: true })
+  assert.deepEqual(positionFrameControl(740, 360, [232, 68],
+    [[0, 0, 740, 56], [0, 56, 244, 360], [0, 305, 740, 360]], [318, 128, 422, 218]),
+  { position: [254, 226], attached: true })
+})
+
 await test("turning the image off keeps its prior value for the next activation", () => {
   assert.equal(nextObservationOpacity(true, 42), 0)
   assert.equal(nextObservationOpacity(false, 42), 42)

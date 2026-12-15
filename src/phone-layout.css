@@ -111,6 +111,9 @@
 }
 .phone-sheet-top { align-self: start; transform-origin: top; }
 .phone-sheet-bottom { align-self: end; transform-origin: bottom; }
+.flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet[data-phone-pane="details"] {
+  max-height: min(25dvh, 220px, 100%);
+}
 .phone-sheet-heading, .phone-sheet-navigation {
   display: flex;
   justify-content: space-between;
@@ -322,6 +325,10 @@
   .phone-top, .phone-bottom { --bar-inset: 4px; }
   .flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet {
     width: min(46%, 460px);
+    max-height: 100%;
+  }
+  .flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet[data-phone-pane="details"] {
+    width: min(40%, max(155px, calc(50% - 132px)));
     max-height: 100%;
   }
   .flight[data-phone] > .phone-sheet-top { justify-self: end; }

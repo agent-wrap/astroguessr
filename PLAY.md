@@ -87,7 +87,8 @@ See the [README](README.md) for setup and credits.
   distance estimate on those tiers.
   The reveal compares guessed and target coordinates and sky scores. On Hard
   and above it also compares distances and distance scores.
-- After you lock, the sky centers on the real target. A verified image starts
+- After you lock, **Details** opens and the sky centers on the real target.
+  Use **Your guess** and **Target** to compare the viewpoints. A verified image starts
   at 50% opacity with its outline visible. Use either slider while Observation is on
   in Reveal or saved Review. If the frame moves off screen, the slider stays
   in the available sky area. If no aligned image is available, switch to
