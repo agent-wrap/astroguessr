@@ -1,5 +1,6 @@
 import type { Aladin } from "aladin-lite"
 import type { Point } from "./catalog.js"
+import type { LocalHorizon } from "./local-horizon.js"
 import type { SkyCap } from "./sky-difficulty.js"
 import { formatSeparation, greatCircle } from "./sky-geometry.js"
 
@@ -21,6 +22,20 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     svg.append(node)
     return node
   }
+  const horizon = create("g", { "data-local-horizon": "", display: "none", fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
+  const darkHorizon = create("path", { stroke: halo, "stroke-width": "5" })
+  const litHorizon = create("path", { stroke: ink, "stroke-width": "2" })
+  const horizonLabel = create("text", { class: "horizon-label", "text-anchor": "middle" })
+  horizonLabel.textContent = "Geometric horizon"
+  const zenith = create("g", { "data-local-zenith": "", display: "none" })
+  const zenithLabel = create("text", { class: "horizon-label", "text-anchor": "middle", y: "-13" })
+  zenithLabel.textContent = "Zenith"
+  zenith.append(
+    create("path", { d: "M-8 0 H8 M0 -8 V8", stroke: halo, "stroke-width": "5" }),
+    create("path", { d: "M-8 0 H8 M0 -8 V8", stroke: ink, "stroke-width": "2" }),
+    zenithLabel,
+  )
+  horizon.append(darkHorizon, litHorizon, horizonLabel, zenith)
   const cap = create("g", { "data-sky-search-cap": "", display: "none", fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" })
   const darkCap = create("path", { stroke: halo, "stroke-width": "5", "vector-effect": "non-scaling-stroke" })
   const litCap = create("path", { stroke: ink, "stroke-width": "2.2", "stroke-dasharray": "8 5", "vector-effect": "non-scaling-stroke" })
@@ -64,10 +79,38 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
     } else node.setAttribute("display", "none")
   }
 
-  function draw(pin: Point | undefined, target: Point | undefined, arc: SkyArc | undefined, region: SkyCap | undefined) {
+  function draw(pin: Point | undefined, target: Point | undefined, arc: SkyArc | undefined, region: SkyCap | undefined,
+    local: LocalHorizon | undefined) {
     const [width, height] = viewer.getSize()
     const start = pin && project(pin)
     const end = target && project(target)
+    horizon.setAttribute("display", "none")
+    if (local && width > 0 && height > 0) {
+      const labelAt: Point = [width / 2, height * 0.65]
+      let at: Point | undefined
+      let distance = Infinity
+      let path = tracePath(local.at, 144)
+      for (let i = 0; i < 48; i++) {
+        const fraction = i / 48
+        path += tracePath(altitude => local.at(fraction, altitude * 3), 1)
+        const point = project(local.at(fraction))
+        if (!point || !visible(point, width, height, 59)) continue
+        const delta = Math.hypot(point[0] - labelAt[0], point[1] - labelAt[1])
+        if (delta >= distance) continue
+        at = point
+        distance = delta
+      }
+      darkHorizon.setAttribute("d", path)
+      litHorizon.setAttribute("d", path)
+      marker(horizonLabel, at)
+      const overhead = project(local.zenith)
+      marker(zenith, visible(overhead, width, height, 9) && overhead || undefined)
+      if (overhead) {
+        zenithLabel.setAttribute("x", String(Math.max(24, Math.min(width - 24, overhead[0])) - overhead[0]))
+        zenithLabel.setAttribute("y", overhead[1] < 25 && "24" || "-13")
+      }
+      horizon.removeAttribute("display")
+    }
     marker(diamond, start)
     marker(ring, end)
     line.setAttribute("display", "none")
@@ -137,5 +180,15 @@ export function skyOverlay(host: HTMLElement, viewer: Aladin) {
       return path
     }
   }
-  return { draw, project, dispose: () => svg.remove() }
+  return {
+    draw, project,
+    clearLocalHorizon() {
+      horizon.setAttribute("display", "none")
+      darkHorizon.removeAttribute("d")
+      litHorizon.removeAttribute("d")
+      horizonLabel.removeAttribute("transform")
+      zenith.removeAttribute("transform")
+    },
+    dispose: () => svg.remove(),
+  }
 }

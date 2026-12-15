@@ -5,6 +5,7 @@ import { type Point, type Observation } from "./catalog.js"
 import { greatCircle, guessFramePoint, openingFov, signedRoll, projectionFov, targetImageRoll, type SkyProjectionId } from "./sky-geometry.js"
 import { mountSkyComparison, type ComparisonPlacement } from "./sky-comparison.js"
 import { skyOverlay, type SkyArc } from "./sky-overlay.js"
+import type { LocalHorizon } from "./local-horizon.js"
 import { capFov, searchCap, type SkyCap, type SkyDifficulty } from "./sky-difficulty.js"
 import { cameraMotion, type SkyMotion } from "./sky-motion.js"
 import { fieldFraming, nativeSurveyFov, surveyOrder, type SurveyReader, type SurveySampling } from "./survey.js"
@@ -62,6 +63,7 @@ export function startAtlas(
   viewer.addOverlay(boxLayer)
   viewer.addOverlay(ringLayer)
   const overlay = skyOverlay(host, viewer)
+  let localHorizon: LocalHorizon | undefined
   const controls = new AbortController()
   const signal = controls.signal
   const projections = new Set<(projection: SkyProjection) => void>()
@@ -325,6 +327,13 @@ export function startAtlas(
     if (fieldPlacement) fieldLayer.draw(projection(), fieldPlacement)
   }
 
+  function drawMarkers() {
+    markersDirty = false
+    const target = revealed && round?.center || undefined
+    const cap = !revealed && region || undefined
+    overlay.draw((revealed || !round) && pin || undefined, target, comparison, cap, localHorizon)
+  }
+
   function scheduleFrame() {
     if (frame || signal.aborted) return
     frame = requestAnimationFrame(now => {
@@ -362,12 +371,7 @@ export function startAtlas(
         }
         if (point.every(Number.isFinite)) onCursor(point, constellationAt(point, boundary))
       }
-      if (markersDirty) {
-        markersDirty = false
-        const target = revealed && round?.center || undefined
-        const cap = !revealed && region || undefined
-        overlay.draw((revealed || !round) && pin || undefined, target, comparison, cap)
-      }
+      if (markersDirty) drawMarkers()
       if (projectionDirty) {
         projectionDirty = false
         const pointing = center()
@@ -406,7 +410,7 @@ export function startAtlas(
   function cameraChanged() {
     cursorDirty = true
     projectionDirty = true
-    if (pin || revealed || region) markersDirty = true
+    if (pin || revealed || region || localHorizon) markersDirty = true
     scheduleFrame()
   }
 
@@ -864,6 +868,12 @@ export function startAtlas(
       return () => { projections.delete(listener) }
     },
     readExploreCamera,
+    setLocalHorizon(horizon?: LocalHorizon) {
+      if (signal.aborted || round) return
+      localHorizon = horizon
+      if (!horizon) return overlay.clearLocalHorizon()
+      drawMarkers()
+    },
     restoreExploreCamera(camera: ExploreCamera) {
       if (!round) restoreCameraPose(camera)
     },

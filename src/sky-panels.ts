@@ -1,5 +1,6 @@
 import type { Html } from "@effect/ui/html"
 import type { M as Messages, Message, Model } from "./main.js"
+import type { HorizonStatus } from "./horizon-session.js"
 import { cockpitDropdown } from "./cockpit-dropdown.js"
 import { skySurveys } from "./imagery-layers.js"
 import type { SimbadStatus } from "./simbad.js"
@@ -32,6 +33,13 @@ const imageryCopy = {
   unavailable: "Unavailable",
 }
 const overlayNames = { stars: "Stars", constellations: "Constellations", galaxies: "Galaxies", simbad: "SIMBAD", grid: "Coordinate grid" }
+const horizonCopy = {
+  off: "Use device location once to show the current sky. The location stays on this device.",
+  pending: "Location request in progress. Select Sky above me again to cancel.",
+  visible: "The ticks point above the geometric horizon. Zenith is directly overhead. The sky changes with time.",
+  denied: "Location access denied. Allow it in your browser and try again.",
+  unavailable: "Device location is unavailable. Check your location settings and try again.",
+} satisfies Record<HorizonStatus, string>
 function opacityValue(value: string) {
   if (value.trim()) return Math.max(0, Math.min(1, Number(value) / 100 || 0))
   return 0
@@ -173,6 +181,11 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
     }).children(
       !m.phone && h.div.class("drawer-title").children(h.strong.children("Overlays"), m.tour === 0 && tool("×", "Close sky map overlays", M.DismissInspector({}))),
       h.p.children("Objects, labels and the coordinate grid drawn over the sky."),
+      exploring && h.div.class("local-horizon-control").children(
+        pressedButton(h, M.ToggleHorizon(), m.horizonStatus === "visible" || m.horizonStatus === "pending")
+          .attrs({ "aria-describedby": "local-horizon-status", disabled: present(!m.atlas) }).children("Sky above me"),
+        h.p.attrs({ id: "local-horizon-status", role: "status" }).children(horizonCopy[m.horizonStatus]),
+      ),
       h.div.class("inspector-actions").children(button("Reset overlays", M.ResetOverlays())),
       h.div.class("inspector-heading").children(h.span.class("channel").children("MAP MARKINGS")),
       controlGroup(h, "Map legend and overlays", "layer-switches").children(

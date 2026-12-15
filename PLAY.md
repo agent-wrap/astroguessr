@@ -66,6 +66,12 @@ See the [README](README.md) for setup and credits.
   **×**, a tap outside it, or `Escape`. **Projection** controls how the sky
   is mapped, independently of the surveys. A narrower projection can limit
   the field of view without changing where the camera points.
+- In Explore, open **Overlays** and select **Sky above me**. After you allow
+  location access, the all-sky view shows the geometric horizon. The short
+  ticks point to the sky above it. **Zenith** marks the point directly overhead.
+  The overlay updates with time. AstroGuessr uses location once per activation,
+  keeps it in memory, and does not include it in shared links. Turn the overlay
+  off to return to the prior camera view if you did not move the camera.
 - With the sky atlas focused, use arrows to steer (`Shift` + arrow for fine
   movement), `+` / `−` to zoom, `Q` / `E` to roll, and `0` to reset north.
   **Lock Coordinates** uses the live center of the sky frame, with no separate pin.

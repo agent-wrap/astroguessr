@@ -60,6 +60,10 @@ Version `1` uses `v=1&s=<URL-encoded JSON object>`, not Base64. `s` is a single 
 
 Survey IDs: `dss2`, `panstarrs`, `sdss9`, `2mass`, `allwise`, `fermi`, `erosita`, `chandra`, `xmm`, `galex`. Each ID occurs at most once per list. Survey detail is the finest published HiPS tile sampling, not instrument resolution: fine is at most 1 arcsecond per pixel, medium is above 1 through 5, and coarse is above 5. Camera numbers and pin coordinates are normalized and rounded to at most ten decimal places. For example, a view centered on Orion can use `camera.center: [83.5,-5]`, with all other fields supplied as shown above. Links identify curated surveys, not arbitrary provider URLs. Explore views do not depend on or change game progress or game sky preferences. Transient fields, such as unsubmitted coordinates, drop-down focus and copy feedback, are not included.
 
+Explore's **Sky above me** overlay uses device location and current time in memory
+only. It does not store the location or encode it in a link. The initial all-sky
+camera points at the same public coordinates for every device.
+
 ## Portable Gallery
 
 Each item is a single path segment: `catalog:<observationId>` for a catalog image, `roman:<boardId>` for a Roman mosaic, or `roman:<boardId>:<x>:<y>:<width>:<height>` for a curated Roman window. Window coordinates and size refer to the board image, not the current viewport. The colons can be written literally or URL-escaped. A correctly formed ID must still match a public item in the installed catalog. An unavailable item is not an invalid URL. The link never supplies an image or provider address.
