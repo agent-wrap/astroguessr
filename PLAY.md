@@ -13,7 +13,7 @@ See the [README](README.md) for setup and credits.
   or press `Escape` to return to the sky. Only one sheet opens at a time.
 - On Hard and above, use **Estimate** to set the distance. Check **Range required**
   or **Range set** inside Estimate. **Lock Coordinates** stays in the bottom row.
-- Use **Details** for the result, viewpoints, aligned blend and Science & credits.
+- Use **Details** for the result, viewpoints and Science & credits.
   Use **Finish flight** in Details to end a flight after a reveal.
   **Next observation** or **Back to ASTRODEX** stays in the bottom row.
 - In Explore, use **Go to coordinates** for the live coordinates and marker.
@@ -71,11 +71,12 @@ See the [README](README.md) for setup and credits.
   **Lock Coordinates** uses the live center of the sky frame, with no separate pin.
 - In Guess, the frame follows the camera as you pan, zoom or roll.
   **Field** zooms toward the observation's angular scale, up to the survey's
-  useful detail limit. Open **Camera** and raise **Observation** from 0% to
-  blend the clue into the frame without changing the survey mix. Return to
-  0% to see just the sky and frame outline. This is your guess, not the true footprint, which
-  appears only after you lock. DSS is an optical survey;
-  colors and fine detail can differ from the observation.
+  useful detail limit. Use the slider below the frame or in **Camera** to
+  blend the clue into the frame. Both sliders start at 0% and show the same
+  value. **Observation** shows or hides the image. **Frame** shows or hides
+  its outline. The two controls are independent. Turn **Observation** on to
+  restore its last nonzero opacity, or 50% if you did not set it before.
+  This is a guessed placement. The true footprint appears after you lock.
 - In Hard and above, estimate the target's distance from Earth in light-years. Equal moves on
   the slider multiply the distance; use **Scale & examples** or pick a range
   landmark. Moving the slider or choosing a landmark sets the estimate immediately.
@@ -84,10 +85,12 @@ See the [README](README.md) for setup and credits.
   distance estimate on those tiers.
   The reveal compares guessed and target coordinates and sky scores. On Hard
   and above it also compares distances and distance scores.
-- In Reveal and saved Review, the sky view offers **Sky ↔ Observation** when
-  the source has a verified sky alignment. Use **Details** on compact screens
-  for scores and viewpoints. On short landscape screens, scroll the result
-  panel to reach its blend and viewpoints; navigation stays outside it.
+- After you lock, the sky centers on the real target. A verified image starts
+  at 50% opacity with its outline visible. Use either slider to change opacity
+  in Reveal or saved Review. If the frame moves off screen, the slider stays
+  in the available sky area. If no aligned image is available, switch to
+  **Observation** to see it separately. Use **Details** on compact screens
+  for scores and viewpoints.
   Zoom into a Roman result for more detail where local tiles are available.
 - Open **Gallery** to browse all observations, including Roman boards and
   windows. Selecting a card opens it in the sky; scrolling the list does not

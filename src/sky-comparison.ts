@@ -418,6 +418,9 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
   }, { signal: events.signal })
 
   return {
+    setOutlineVisible(visible: boolean) {
+      svg.style.visibility = !visible && "hidden" || ""
+    },
     setPlacement(next?: ComparisonPlacement) {
       if (disposed || next === placement) return
       placement = next

@@ -20,6 +20,7 @@ import { reconstructSavedAttempt } from "./saved-attempt.js"
 import { acceptRangeInput, initialRange, lockedGuess } from "./lock.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
+import { defaultRevealOpacity, nextObservationOpacity, positionFrameControl, type FrameBounds } from "./frame-controls.js"
 import { CatalogReader } from "./catalog-reader.js"
 import { loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
@@ -123,7 +124,7 @@ const Model = Schema.Struct({
   surveyFilters: SurveyFilters, exploreMarker: Schema.NullOr(Coordinate),
   exploreLocationError: Schema.String, exploreCenter: Coordinate,
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
-  blendStatus: BlendStatus, blendOpacity: Schema.Number,
+  blendStatus: BlendStatus, blendOpacity: Schema.Number, lastBlendOpacity: Schema.Number, frameVisible: Schema.Boolean,
   galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
@@ -140,6 +141,7 @@ export const M = UiSchema.TaggedEnum({
   Layer: { layer: LayerName }, Photo: { request: Schema.Number, ready: Schema.Boolean }, RetryPhoto: {},
   BlendReady: { request: Schema.Number, phase: BlendPhase, status: BlendStatus },
   BlendChanged: { request: Schema.Number, phase: BlendPhase, value: Schema.Number },
+  ToggleObservationBlend: {}, ToggleObservationFrame: {},
   OpenGallery: {}, GallerySelect: { id: Schema.String }, GalleryTarget: {}, GalleryPeek: {}, GalleryShelf: {},
   GalleryOriginalOpen: {}, GalleryOriginalClose: {},
   GalleryReady: { request: Schema.Number, status: BlendStatus },
@@ -330,7 +332,7 @@ function observationAt(catalog: Model["catalog"], seed: string, sources: typeof 
 }
 const resetRound = { ...phoneReset, pin: Option.none<Point>(), aim: null, legacyAimCenter: null, legacyAimRoll: null,
   range: initialRange, result: null, hint: 0, hintsOpen: false, science: false,
-  blendStatus: "loading", blendOpacity: 0,
+  blendStatus: "loading", blendOpacity: 0, lastBlendOpacity: 0, frameVisible: true,
   attemptId: "", journalThumb: null, lockDraft: null, lockRequest: "", sessionOnly: false, journalWriteFailed: false,
   missingGuess: { range: false }, cameraOpen: false, resultOpen: false, inspector: null, started: 0, now: 0 } satisfies Partial<Model>
 const noLayers = noCatalogLayers
@@ -461,6 +463,51 @@ const load = Command.make("Load", {}, () => reader.load.pipe(
   Effect.catch(error => Effect.succeed(M.Failed({ error: error.message }))),
 ))
 const occlusionSelector = ".phone-top, .phone-bottom, .phone-sheet, .pip-hit, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .explore-share, .gallery-shelf, .gallery-detail, .utility > *, .help-tools > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip, .survey-credit"
+function frameControlBlocks(view: HTMLElement, includeReserve = false): FrameBounds[] {
+  const origin = view.getBoundingClientRect()
+  const blocks: FrameBounds[] = []
+  for (const panel of view.querySelectorAll(occlusionSelector + (includeReserve && ", .result-layout-reserve" || ""))) {
+    const r = panel.getBoundingClientRect()
+    if (r.width && r.height) blocks.push([r.left - origin.left - 6, r.top - origin.top - 6,
+      r.right - origin.left + 6, r.bottom - origin.top + 6])
+  }
+  return blocks
+}
+
+function bindFrameControl(atlas: Atlas) {
+  let frame = 0
+  const refresh = () => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      const view = app.querySelector("main")
+      const control = view?.querySelector(".flight-frame-control")
+      if (!(view instanceof HTMLElement) || !(control instanceof HTMLElement) || !control.offsetWidth) return
+      const size: Point = [control.offsetWidth, control.offsetHeight]
+      const placed = positionFrameControl(view.clientWidth, view.clientHeight, size, frameControlBlocks(view), atlas.observationFrame())
+      if (!placed) {
+        control.removeAttribute("data-positioned")
+        return
+      }
+      const [left, top] = placed.position
+      control.style.setProperty("--frame-control-x", `${Math.round(left)}px`)
+      control.style.setProperty("--frame-control-y", `${Math.round(top)}px`)
+      const position = placed.attached && "frame" || "sky"
+      if (control.dataset["positioned"] !== position) control.dataset["positioned"] = position
+    })
+  }
+  const stop = atlas.subscribeProjection(refresh)
+  const changes = new MutationObserver(refresh)
+  changes.observe(app, { childList: true, subtree: true, attributes: true,
+    attributeFilter: ["hidden", "data-mode", "data-phase", "data-clear-view", "data-result-open", "data-camera-open", "data-tour"] })
+  window.addEventListener("resize", refresh)
+  return () => {
+    stop()
+    cancelAnimationFrame(frame)
+    changes.disconnect()
+    window.removeEventListener("resize", refresh)
+  }
+}
 function labelExclusions() {
   const host = document.getElementById("sky-labels")
   if (!host || !labels) return
@@ -591,6 +638,7 @@ function mountAtlas(binding?: { round: Observation; difficulty: typeof Difficult
         clearTimeout(aimTimer)
         aimTimer = window.setTimeout(flush, 200)
       }))
+      stops.push(bindFrameControl(atlas))
       window.addEventListener("pagehide", flush)
       stops.push(() => {
         clearTimeout(aimTimer)
@@ -673,27 +721,35 @@ const fitOptics = Command.make("FitOptics", { args: { fill: Schema.Boolean } }, 
   return M.Done()
 }))
 const steer = Command.make("Steer", { args: {
-  action: Camera, savedAttempt: Schema.optional(Schema.String),
-} }, ({ action, savedAttempt }) => Effect.gen(function*() {
+  action: Camera, savedAttempt: Schema.optional(Schema.String), initialTarget: Schema.optional(Schema.Boolean),
+} }, ({ action, savedAttempt, initialTarget }) => Effect.gen(function*() {
   const atlas = sky.current()
   if (action === "north") atlas?.resetOrientation()
   else if (action === "reveal" || action === "target") {
     yield* nextBrowserFrame
-    const blocks: SkyOcclusion[] = []
-    // Measure the expanded result space without opening Details or moving the sky on a toggle.
-    for (const panel of document.querySelectorAll(`${occlusionSelector}, .result-layout-reserve`)) {
-      const r = panel.getBoundingClientRect()
-      if (!r.width || !r.height) continue
-      blocks.push([r.left - 8, r.top - 8, r.right + 8, r.bottom + 8])
-    }
     const view = app.querySelector("main")
+    if (!(view instanceof HTMLElement) || initialTarget && view.dataset["phase"] !== "Reveal") return M.Done()
     if (savedAttempt && view?.dataset["attemptId"] !== savedAttempt) return M.Done()
+    const blocks: SkyOcclusion[] = frameControlBlocks(view, !initialTarget)
+    const control = view.querySelector(".flight-frame-control")
+    let controlSize: Point | undefined
+    if (initialTarget) controlSize = [control?.clientWidth || 232, Math.max(control?.clientHeight || 0, 68)]
     if (atlas === sky.current()) {
       if (action === "target") atlas?.target(blocks)
-      else atlas?.reveal(blocks, Boolean(savedAttempt))
+      else atlas?.reveal(blocks, Boolean(savedAttempt), controlSize)
     }
   }
   else atlas?.[action]()
+  return M.Done()
+}))
+const setFlightBlend = Command.make("SetFlightBlend", { args: {
+  request: Schema.Number, phase: BlendPhase, value: Schema.Number,
+} }, ({ request, phase, value }) => Effect.sync(() => {
+  events.dispatchEvent(new CustomEvent(`flight-blend:${phase}:${request}`, { detail: value }))
+  return M.Done()
+}))
+const setFlightFrame = Command.make("SetFlightFrame", { args: { visible: Schema.Boolean } }, ({ visible }) => Effect.sync(() => {
+  sky.current()?.setFrameVisible(visible)
   return M.Done()
 }))
 const zoomOptics = Command.make("ZoomOptics", { args: { scale: Schema.Number } }, ({ scale }) => Effect.sync(() => {
@@ -705,7 +761,7 @@ const stopMotion = Command.make("StopMotion", {}, () => Effect.sync(() => {
   clueView.stop()
   return M.Done()
 }))
-function observationComparison(request: number, phase: typeof BlendPhase.Type) {
+function observationComparison(request: number, phase: typeof BlendPhase.Type, initialOpacity: number) {
   return Stream.callback<Message>(queue => Effect.gen(function*() {
     const atlas = sky.current()
     const clue = clueView.decodedClue(request)
@@ -741,13 +797,12 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
       return
     }
     const mounted = phase === "Guessing" && atlas.mountGuessed(renderer.mountSkyComparison) ||
-      phase !== "Guessing" && atlas.mountRegistered(renderer.mountSkyComparison)
+      phase !== "Guessing" && atlas.mountRegistered(renderer.mountSkyComparison, placement)
     if (!mounted) {
       publish("unavailable")
       return
     }
     yield* Effect.addFinalizer(() => Effect.sync(mounted.dispose))
-    if (placement) mounted.layer.setPlacement(placement)
     if (!mounted.layer.setSource(source)) {
       mounted.dispose()
       publish("unavailable")
@@ -769,16 +824,20 @@ function observationComparison(request: number, phase: typeof BlendPhase.Type) {
         return
       }
       opacity = value
-      Queue.offerUnsafe(queue, M.BlendChanged({ request, phase, value }))
     }
     const input = (event: Event) => {
       const field = event.target
-      const id = phase === "Guessing" && "guess-observation-blend" || "observation-blend"
-      if (event.isTrusted && field instanceof HTMLInputElement && field.id === id) applyOpacity(field.valueAsNumber)
+      if (event.isTrusted && field instanceof HTMLInputElement && field.hasAttribute("data-flight-blend")) {
+        Queue.offerUnsafe(queue, M.BlendChanged({ request, phase, value: field.valueAsNumber }))
+      }
     }
     const listener = new AbortController()
     yield* Effect.addFinalizer(() => Effect.sync(() => listener.abort()))
     app.addEventListener("input", input, { capture: true, signal: listener.signal })
+    events.addEventListener(`flight-blend:${phase}:${request}`, event => {
+      if (event instanceof CustomEvent && typeof event.detail === "number") applyOpacity(event.detail)
+    }, { signal: listener.signal })
+    applyOpacity(initialOpacity)
     if (clue.round.kind === "catalog") clue.image.addEventListener("load", () => {
       const uri = clue.image.currentSrc
       clue.image.decode().then(() => {
@@ -939,7 +998,7 @@ const saveTour = Command.make("SaveTour", {}, () => Effect.sync(() => {
 const tourCopy = {
   1: ["Tap Guess to aim at the sky", "Open the sky map using this preview."],
   2: ["Read the clues", "Open Hints for up to two clues, including the constellation."],
-  3: ["Aim the sky frame", "Drag the sky to steer, pinch or scroll to zoom, and use Roll to align. Raise Observation to blend the clue into your guessed frame. Aim with its center."],
+  3: ["Aim the sky frame", "Drag the sky to steer, pinch or scroll to zoom, and use Roll to align. Set opacity below the frame or in Camera. Observation and Frame control the image and outline separately."],
   4: ["Explore projection", "Try another projection to see the sky drawn differently without changing where you aim."],
   5: ["Explore surveys", "Try a survey switch or its Opacity slider. Fainter layers let imagery underneath show through."],
   6: ["Explore overlays", "Try the Coordinate grid switch. Markings sit above the imagery."],
@@ -1156,6 +1215,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const pin = Option.fromNullOr((state.lockDraft || state.result) && state.pin || null)
       const savedAim = { aim: state.aim ?? null, legacyAimCenter: state.pin, legacyAimRoll: state.pinRotation ?? null }
       const update = $.evolve({ ...leaving, phase, mode, flightId: route.flightId, round, index, seed, difficulty, sources, stats, history,
+        blendOpacity: phase === "Reveal" && defaultRevealOpacity || 0,
         pin, ...savedAim, range: state.range, result: state.result,
         lockDraft: state.lockDraft ?? null, sessionOnly: state.sessionOnly ?? false,
         hint: state.hint, started: state.started, now: Date.now(),
@@ -1166,7 +1226,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), focus)
       return update.run(stopMotion.make(), labels, syncAtlas.make({ ...bound, ...(phase === "Guessing" && aimArgs(savedAim)) }),
         ...(phase === "Reveal" && Option.isSome(pin) && [syncAtlas.make({ point: pin.value })] || []),
-        ...(phase === "Reveal" && [steer.make({ action: "reveal" })] || []),
+        ...(phase === "Reveal" && [steer.make({ action: "reveal", initialTarget: true })] || []),
         decodePhoto.make({ ...photoArgs(m, sources, request, index), seed }), focus)
     },
     Difficulty: ($, { difficulty }) => {
@@ -1420,11 +1480,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (outcome === "invalid") return $.evolve({ lockRequest: "", journalWriteFailed: true }).run(HtmlCommand.focus(LockFocus, done))
       const revealed = { ...phoneReset, ...recordResult(m, m.round, m.index, m.lockDraft.result), phase: "Reveal", mode: "Guess", tour: 0,
         lockRequest: "", lockDraft: null, sessionOnly: outcome === "memory", hintsOpen: false, inspector: null,
-        cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: 0 } satisfies Partial<Model>
+        cameraOpen: false, resultOpen: false, blendStatus: "loading", blendOpacity: defaultRevealOpacity,
+        lastBlendOpacity: 0, frameVisible: true } satisfies Partial<Model>
       saveRound({ ...m, ...revealed })
       navigate(playRoute(m, "reveal"))
       return $.evolve(revealed).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
-        syncAtlas.make({ point: m.pin.value }), steer.make({ action: "reveal" }),
+        syncAtlas.make({ point: m.pin.value }), steer.make({ action: "reveal", initialTarget: true }),
         saveTour.make(), focusResult(m.phone))
     },
     Photo: ($, { request, ready }) => {
@@ -1445,21 +1506,35 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     },
     BlendChanged: ($, { request, phase, value }) => {
       const m = $.model
-      if (m.photoRequest !== request || m.phase !== phase) return m
-      return $.evolve({ blendOpacity: value })
+      if (m.photoRequest !== request || m.phase !== phase || !blendReady(m.blendStatus) ||
+          !Number.isFinite(value) || value < 0 || value > 100 || m.lockRequest) return m
+      return $.evolve({ blendOpacity: value, lastBlendOpacity: value || m.lastBlendOpacity })
+        .run(setFlightBlend.make({ phase, request, value }))
+    },
+    ToggleObservationBlend: $ => {
+      const m = $.model
+      if (m.phase !== "Guessing" && m.phase !== "Reveal" && m.phase !== "Review" || !blendReady(m.blendStatus) || m.lockRequest) return m
+      const value = nextObservationOpacity(m.blendOpacity, m.lastBlendOpacity)
+      return $.evolve({ blendOpacity: value, lastBlendOpacity: value || m.blendOpacity })
+        .run(setFlightBlend.make({ phase: m.phase, request: m.photoRequest, value }))
+    },
+    ToggleObservationFrame: $ => {
+      const m = $.model
+      if (!isFlight(m) || !m.atlas || m.lockRequest) return m
+      return $.evolve({ frameVisible: !m.frameVisible }).run(setFlightFrame.make({ visible: !m.frameVisible }))
     },
     RetryPhoto: $ => {
       const m = $.model
       const retry = m.photoAttempt + 1
       if (m.reviewing && m.photo === "Error") {
         const request = m.photoRequest + 1
-        return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading", blendOpacity: 0 })
+        return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading" })
           .run(decodeReviewPhoto.make({ request, entry: m.reviewing, catalog: m.catalog, retry }))
       }
       const sources = selectedSources(m)
       if (m.photo !== "Error" || Option.isNone(sources)) return m
       const request = m.photoRequest + 1
-      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading", blendOpacity: 0 })
+      return $.evolve({ photo: "Loading", photoRequest: request, photoAttempt: retry, blendStatus: "loading" })
         .run(decodePhoto.make(photoArgs(m, sources.value, request, m.index, retry)))
     },
     Failed: ($, { error }) => {
@@ -1474,9 +1549,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const update = $.evolve({ atlas: true, atlasError: false })
       if (m.phase === "Guessing") return update.run(syncAtlas.make(aimArgs(m)))
       if (m.phase !== "Reveal" && m.phase !== "Review") return update
-      const reveal = steer.make({ action: "reveal", savedAttempt: m.reviewing?.attemptId })
+      const reveal = steer.make({ action: "reveal", savedAttempt: m.reviewing?.attemptId, initialTarget: m.phase === "Reveal" })
       if (Option.isSome(m.pin)) return update.run(syncAtlas.make({ point: m.pin.value }), reveal)
-      return update.run(steer.make({ action: "reveal" }))
+      return update.run(reveal)
     },
     AtlasFailed: $ => $.evolve({ atlasError: true, detailStatus: "idle", catalogStatus: "off" }),
     Retry: $ => {
@@ -1728,9 +1803,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (!canAttemptLock(m) || !round) return m
       if (m.result) {
         navigate(playRoute(m, "reveal"))
-        return $.evolve({ ...phoneReset, phase: "Reveal", mode: "Guess" }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
+        return $.evolve({ ...phoneReset, phase: "Reveal", mode: "Guess", blendStatus: "loading",
+          blendOpacity: defaultRevealOpacity, lastBlendOpacity: 0, frameVisible: true }).run(stopMotion.make(), setLabels.make({ layers: noLayers }),
           ...(Option.isSome(m.pin) && [syncAtlas.make({ point: m.pin.value })] || []),
-          steer.make({ action: "reveal" }), focusResult(m.phone))
+          steer.make({ action: "reveal", initialTarget: true }), focusResult(m.phone))
       }
       const distanceRequired = requiresDistance(m.difficulty)
       if (!m.lockDraft && distanceRequired && !m.range.accepted) {
@@ -1806,7 +1882,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     model.phone && !model.tour && activePhonePane(model) && Subscription.make("phone-pane-outside", Stream.callback<Message>(queue => {
       const press = (event: PointerEvent) => {
         // A tool entry can leave the DOM before the subscription consumes the event.
-        if (event.target instanceof Element && !event.target.closest(".phone-sheet, .phone-top, .phone-bottom, [popover], dialog")) {
+        if (event.target instanceof Element && !event.target.closest(".phone-sheet, .phone-top, .phone-bottom, .flight-frame-control, [popover], dialog")) {
           Queue.offerUnsafe(queue, M.PhoneClose({ outside: true }))
         }
       }
@@ -1816,7 +1892,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     model.phase === "Gallery" && model.atlas && !!model.galleryId &&
       Subscription.make(`gallery-comparison:${model.photoRequest}`, galleryComparison(model.galleryId, model.photoRequest, model.blendOpacity)),
     (model.phase === "Guessing" || model.phase === "Reveal" || model.phase === "Review") && model.atlas && model.photo === "Ready" &&
-      Subscription.make(`observation-comparison:${model.phase}:${model.photoRequest}`, observationComparison(model.photoRequest, model.phase)),
+      Subscription.make(`observation-comparison:${model.phase}:${model.photoRequest}`, observationComparison(model.photoRequest, model.phase, model.blendOpacity)),
     Subscription.make("route", Stream.callback<Message>(queue =>
       Effect.acquireRelease(Effect.sync(() => router.subscribe(() => Queue.offerUnsafe(queue, M.RouteChanged()))),
         unsubscribe => Effect.sync(unsubscribe)))),
@@ -2151,16 +2227,33 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
       "data-tour-target": present(pipGuide), disabled: present(!!m.lockRequest),
     }).children(observation && "Guess" || "Obs")
-    const cameraControls = () => [
-      guessing && h.div.class("pilot-group pilot-observation").children(
+    const opacityControls = (location: "frame" | "camera") => {
+      const id = location === "frame" && (guessing && "guess-observation-blend" || "observation-blend") || "camera-observation-blend"
+      const note = guessing && "Guessed placement" || "Aligned observation"
+      return [
         h.div.class("pilot-label").children(
-          h.label.attr("for", "guess-observation-blend").children("Observation"),
-          h.output.attr("for", "guess-observation-blend").children(`${m.blendOpacity}%`)),
-        h.input.attrs({ id: "guess-observation-blend", type: "range", min: "0", max: "100", step: "1",
-          disabled: present(!blendAvailable || lockInputsDisabled), "aria-valuetext": `${m.blendOpacity}% observation`,
-          "aria-describedby": "guess-blend-note" }).value(String(m.blendOpacity)),
-        h.p.attr("id", "guess-blend-note").children("Guessed placement", m.blendStatus === "preview" && " · crop preview"),
-        !blendAvailable && h.p.attr("role", "status").children(blendUnavailable && "Frame preview unavailable." || "Preparing frame preview…"),
+          h.label.attr("for", id).children(note),
+          h.output.attr("for", id).children(`${m.blendOpacity}%`),
+        ),
+        h.input.attrs({ id, type: "range", min: "0", max: "100", step: "1", "data-flight-blend": "",
+          "aria-label": `Observation opacity ${location === "camera" && "in Camera" || "below the frame"}`,
+          "aria-valuetext": `${m.blendOpacity}% · ${note}`,
+          disabled: present(!blendAvailable || guessing && lockInputsDisabled) }).value(String(m.blendOpacity)),
+      ]
+    }
+    const frameNotice = () => h.p.attr("role", "status").children(
+      guessing && (blendUnavailable && "Frame image unavailable." || "Preparing the clue image…") ||
+      (blendUnavailable && "Aligned image unavailable. Switch to Observation to see the image." || "Preparing the aligned image…"))
+    const cameraControls = () => [
+      flight && h.div.class("pilot-group pilot-observation").children(
+        controlGroup(h, "Observation display", "pilot-row").children(
+          pressedButton(h, M.ToggleObservationBlend(), m.blendOpacity > 0 && blendAvailable)
+            .attrs({ disabled: present(!blendAvailable || guessing && lockInputsDisabled), "aria-label": "Observation image" }).children("Observation"),
+          pressedButton(h, M.ToggleObservationFrame(), m.frameVisible)
+            .attrs({ disabled: present(!m.atlas || guessing && lockInputsDisabled), "aria-label": "Observation frame" }).children("Frame"),
+        ),
+        blendAvailable && opacityControls("camera"),
+        !blendAvailable && frameNotice(),
       ),
       h.div.class("pilot-group").children(
         h.div.class("pilot-label").children(h.span.children("ROLL"), h.small.class("gesture-cue").children("Shift + drag"), h.output.attrs({ id: "roll-reading", "aria-label": "Camera roll" })),
@@ -2261,6 +2354,12 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         skyPage && !m.atlas && h.div.class("atlas-signal").attr("role", "status").children(h.i, h.span.children(surveyLabel)),
       ),
       h.div.class("edge-shade").attr("aria-hidden", "true"),
+      flight && !observation && !clear && h.div.class("flight-frame-control instrument").attrs({
+        "data-tour-frame-control": present(m.tour === 3),
+      }).children(
+        blendAvailable && opacityControls("frame"),
+        !blendAvailable && frameNotice(),
+      ),
       phone && phoneBars(),
       phone && h.section.class("phone-sheet phone-sheet-top phone-tool-sheet instrument")
         .attrs({ ...sheetAttrs(toolPane), hidden: present(!isToolPane(pane)), "data-tour-target": present(m.tour === 3) }).children(
@@ -2586,17 +2685,6 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
             h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
               comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
-          ),
-          !observation && h.div.class("observation-blend").children(
-            blendAvailable && h.div.class("observation-blend-head").children(
-              h.label.attr("for", "observation-blend").children("Sky ↔ Observation"),
-              h.output.attr("for", "observation-blend").children(`${m.blendOpacity}%`)),
-            blendAvailable && h.input.attrs({ id: "observation-blend", type: "range", min: "0", max: "100", step: "1",
-              value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation`,
-              "aria-describedby": comparisonCopy && "observation-blend-note" || undefined }),
-            comparisonCopy && h.p.attr("id", "observation-blend-note").children(comparisonCopy),
-            !blendAvailable && h.p.attr("role", "status").children(
-              blendUnavailable && "Aligned comparison unavailable. The observation remains separate." || "Preparing aligned comparison…"),
           ),
           reviewing && !observation && h.div.class("comparison-controls review-viewpoints").attr("aria-label", "Saved viewpoints").children(
             button("Pair", M.Camera({ action: "reveal" }), "pair-action"),

@@ -69,7 +69,7 @@ export function bindTourSpotlight(app: HTMLElement) {
     }
     const holes = [target]
     if (frame) {
-      const hud = app.querySelectorAll(".phone-top, .phone-bottom, .lock-console, .coordinate-ribbon, .utility, .help-tools, .pip-hit")
+      const hud = app.querySelectorAll(".phone-top, .phone-bottom, .lock-console, .coordinate-ribbon, .utility, .help-tools, .pip-hit, .flight-frame-control[data-positioned]")
       holes.push(...fitTourSky(frame, viewport, [target, { left, top, right: left + size.width, bottom: top + size.height },
         ...Array.from(hud, item => item.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)]))
     }
@@ -106,7 +106,10 @@ export function bindTourSpotlight(app: HTMLElement) {
     }
     const blocked = new Set<HTMLElement>()
     if (pane && tip && mask) {
-      const allowed = atlas && [pane, tip, mask, atlas] || [pane, tip, mask]
+      const allowed = [pane, tip, mask]
+      const frameControl = app.querySelector<HTMLElement>("[data-tour-frame-control]")
+      if (atlas) allowed.push(atlas)
+      if (frameControl) allowed.push(frameControl)
       function visit(parent: HTMLElement) {
         for (const node of parent.children) {
           if (!(node instanceof HTMLElement) || allowed.includes(node)) continue
@@ -123,7 +126,8 @@ export function bindTourSpotlight(app: HTMLElement) {
       inert.add(node)
     }
     layout()
-    if (pane && tip && !pane.contains(document.activeElement) && !tip.contains(document.activeElement) && !atlas?.contains(document.activeElement)) {
+    if (pane && tip && !pane.contains(document.activeElement) && !tip.contains(document.activeElement) &&
+        !atlas?.contains(document.activeElement) && !document.activeElement?.closest("[data-tour-frame-control]")) {
       tip.querySelector<HTMLElement>("[data-tour-next]")?.focus({ preventScroll: true })
     }
     if (ending && !tip && (previouslyFocusedPane || document.activeElement === document.body)) {
@@ -132,7 +136,8 @@ export function bindTourSpotlight(app: HTMLElement) {
   }
 
   const changes = new MutationObserver(sync)
-  changes.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-tour-target", "data-tour-aim", "data-tour-atlas"] })
+  changes.observe(app, { childList: true, subtree: true, attributes: true,
+    attributeFilter: ["data-tour-target", "data-tour-aim", "data-tour-atlas", "data-tour-frame-control", "data-positioned"] })
   window.addEventListener("resize", layout)
   sync()
   return () => {

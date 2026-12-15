@@ -49,6 +49,7 @@ const noop = () => {}
 const atlas: Atlas = {
   zoom: noop, reset: noop, target: noop, pan: noop, roll: noop, resetOrientation: noop, pinCenter: noop,
   setProjection: noop, beginMotion: noop, stopMotion: noop, endMotion: noop, stepMotion: noop,
+  setFrameVisible: noop, observationFrame: () => undefined,
   mountRegistered: () => undefined, mountGuessed: () => undefined,
   subscribeProjection: () => noop, subscribeDetailStatus: () => noop, subscribeSimbadStatus: () => noop,
   subscribeImageryLayersStatus: () => noop, subscribeImageryBackdropStatus: () => noop, subscribeSurveyHints: () => noop,

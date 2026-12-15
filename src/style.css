@@ -994,6 +994,20 @@ kbd {
 .pilot-label .steer-cue { display: inline; visibility: visible; flex: none; }
 .pilot-observation input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
 .pilot-observation p { margin: 0; color: var(--dim); font: 13px/18px var(--eva-telop); }
+.flight-frame-control {
+  position: absolute;
+  z-index: 9;
+  left: var(--frame-control-x, 50%);
+  top: var(--frame-control-y, 65%);
+  width: min(232px, calc(100% - 16px));
+  padding: 4px 8px 0;
+  border: 1px solid var(--edge);
+  visibility: hidden;
+}
+.flight-frame-control[data-positioned] { visibility: visible; }
+.flight-frame-control[data-tour-frame-control] { z-index: 31; }
+.flight-frame-control input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
+.flight-frame-control p { margin: 4px 0 8px; color: var(--dim); font: 13px/18px var(--eva-telop); }
 .flight[data-fui][data-phase="Guessing"] .camera-toggle { display: inline-flex !important; pointer-events: auto; }
 .flight[data-phase="Guessing"][data-camera-open="false"] .pilot { display: none; }
 .flight[data-fui] .pilot button[data-sky-motion] { touch-action: none; }
@@ -1650,9 +1664,6 @@ kbd {
   .flight[data-mode="Guess"][data-result-open="true"] .result-copy { overflow: visible; }
 }
 @media (max-height: 480px) and (orientation: landscape), (max-width: 400px) and (orientation: portrait) {
-  .result-console .observation-blend { grid-template-columns: max-content minmax(0, 1fr); align-items: center; }
-  .result-console .observation-blend-head { display: grid; line-height: 13px; }
-  .result-console .observation-blend p { grid-column: 1 / -1; }
 }
 @media (max-height: 360px) and (orientation: landscape) {
   .flight[data-phase="Reveal"][data-mode="Guess"] .result-console {
@@ -1660,7 +1671,6 @@ kbd {
   }
   .flight[data-phase="Reveal"][data-mode="Guess"] .result-header { padding-block: 3px; }
   .flight[data-phase="Reveal"][data-mode="Guess"] .result-header h1 { margin-block: 2px; font-size: 18px; }
-  .flight[data-phase="Reveal"][data-mode="Guess"] .observation-blend { padding-block: 1px; gap: 0; }
   .flight[data-phase="Reveal"][data-mode="Guess"] .result-copy { padding-block: 0; }
   .flight[data-phase="Reveal"][data-mode="Guess"] .result-actions { padding-block: 2px; }
 }
@@ -1717,7 +1727,6 @@ kbd {
   .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"] .result-header h1 { margin-block: 2px; }
   .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"] .result-header .channel { display: none; }
   .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"] .result-points { margin: 0; }
-  .flight:is([data-phase="Reveal"], [data-phase="Review"])[data-mode="Guess"] .observation-blend { padding-block: 2px; gap: 0; }
   .flight[data-phase="Review"] .result-copy { padding-block: 0; }
   .flight[data-phase="Review"] .review-viewpoints { margin-block: 0 2px; }
   .flight[data-phase="Review"] .result-actions { padding-block: 2px; }

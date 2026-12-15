@@ -12,6 +12,7 @@ import { simbadOverlay } from "./simbad.js"
 import { imageryLayers, layerOpacity, type SkyImageryLayer } from "./imagery-layers.js"
 import { coverageRadius } from "./xmm-coverage.js"
 import { normalizeExploreCamera, type ExploreCamera } from "./explore-view.js"
+import { frameBounds, positionFrameControl, projectedFrame } from "./frame-controls.js"
 
 export type { Difficulty, SkyDifficulty } from "./sky-difficulty.js"
 export type { SkyMotion } from "./sky-motion.js"
@@ -70,6 +71,8 @@ export function startAtlas(
   const simbad = simbadOverlay(host, A, viewer, center, overlay.project, surveys?.fetch)
   const imagery = imageryLayers(A, viewer, host, undefined, surveys)
   let registered: ReturnType<typeof mountSkyComparison> | undefined
+  let registeredPlacement: ComparisonPlacement | undefined
+  let flightFrameVisible = true
   let fieldLayer: typeof registered
   let clueLease: object | undefined
   let fieldRotation: number | undefined
@@ -79,7 +82,7 @@ export function startAtlas(
   ringLayer.draw = context => {
     registered?.setPrimary(primary())
     if ((!round || revealed) && registered && primary()) registered.draw(projection())
-    else paintRing(context)
+    else if (flightFrameVisible) paintRing(context)
   }
   const visibility = new MutationObserver(() => {
     registered?.setPrimary(primary())
@@ -89,6 +92,7 @@ export function startAtlas(
   function clearRegistered() {
     registered?.dispose()
     registered = undefined
+    registeredPlacement = undefined
   }
   function clearGuessed() {
     clueLease = undefined
@@ -508,6 +512,43 @@ export function startAtlas(
     cameraChanged()
   }
 
+  function observationFrame() {
+    if (!round) return
+    if (!revealed) {
+      updateField()
+      return fieldPlacement && projectedFrame(overlay.project, fieldPlacement)
+    }
+    if (registeredPlacement) return projectedFrame(overlay.project, registeredPlacement)
+    return frameBounds(round.footprint.map(overlay.project))
+  }
+
+  function fitCenteredTarget(observation: Observation, occlusions: readonly SkyOcclusion[], controlSize: Point) {
+    frameTarget(observation, targetImageRoll(observation.imageUpPositionAngleDeg) ?? 0)
+    const [width, height] = viewer.getSize()
+    const sky = unoccludedSky(occlusions)
+    let clearFieldWidth: number | undefined
+    for (let i = 0; i < 12; i++) {
+      const frame = observationFrame()
+      if (frame && sky.clearFootprint(observation)) {
+        if (positionFrameControl(width, height, controlSize, occlusions, frame)?.attached) {
+          cameraChanged()
+          return
+        }
+        clearFieldWidth ??= viewer.getFov()[0]
+      }
+      if (!widenComparison()) break
+    }
+    if (clearFieldWidth) setFov(clearFieldWidth)
+    cameraChanged()
+  }
+
+  function setFrameVisible(visible: boolean) {
+    flightFrameVisible = visible
+    fieldLayer?.setOutlineVisible(visible)
+    registered?.setOutlineVisible(visible)
+    viewer.view.requestRedraw()
+  }
+
   const comparisonAnchors: readonly Point[] = [[.7, .5], [.5, .41], [.82, .45], [.82, .55],
     [.5, .35], [.7, .35], [.35, .5], [.5, .65], [.82, .65], [.35, .35],
     [.5, .43], [.5, .38], [.5, .32], [.5, .28], [.5, .24], [.7, .28], [.35, .28],
@@ -763,7 +804,7 @@ export function startAtlas(
   const stopImageryUpdates = imagery.subscribe(cameraChanged)
 
   return {
-    zoom, reset, target, pan, roll, resetOrientation, pinCenter, setProjection,
+    zoom, reset, target, pan, roll, resetOrientation, pinCenter, setProjection, setFrameVisible, observationFrame,
     mountGuessed(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
       if (signal.aborted || !round || revealed) return
       if (clueLease || !fieldLayer || mount !== mountSkyComparison) {
@@ -771,6 +812,7 @@ export function startAtlas(
         fieldLayer = mount(host, "guess")
       }
       const layer = fieldLayer
+      layer.setOutlineVisible(flightFrameVisible)
       const lease = {}
       clueLease = lease
       viewer.view.requestRedraw()
@@ -785,11 +827,14 @@ export function startAtlas(
         },
       }
     },
-    mountRegistered(mount: typeof import("./sky-comparison.js").mountSkyComparison) {
+    mountRegistered(mount: typeof import("./sky-comparison.js").mountSkyComparison, placement?: ComparisonPlacement) {
       if (signal.aborted) return
       clearRegistered()
       const layer = mount(host)
       registered = layer
+      registeredPlacement = placement
+      layer.setPlacement(placement)
+      layer.setOutlineVisible(!round || flightFrameVisible)
       layer.setPrimary(primary())
       viewer.view.requestRedraw()
       return {
@@ -914,6 +959,7 @@ export function startAtlas(
       clearRegistered()
       round = value
       revealed = false
+      flightFrameVisible = true
       exploringSaved = false
       pin = undefined
       comparison = undefined
@@ -934,9 +980,10 @@ export function startAtlas(
       markersDirty = true
       scheduleFrame()
     },
-    reveal(occlusions: readonly SkyOcclusion[] = [], exploreSaved = false) {
+    reveal(occlusions: readonly SkyOcclusion[] = [], exploreSaved = false, centeredControl?: Point) {
       if (!round) return
       stopMotion()
+      if (!revealed) setFrameVisible(true)
       revealed = true
       exploringSaved = exploreSaved
       simbad.setVisible(exploreSaved && simbadRequested)
@@ -944,12 +991,16 @@ export function startAtlas(
       clearField()
       ringLayer.removeAll()
       ringLayer.add(A.polygon(round.footprint))
+      comparison = pin && greatCircle(pin, round.center)
+      if (centeredControl) {
+        fitCenteredTarget(round, occlusions, centeredControl)
+        return
+      }
       if (!pin) {
         frameTarget(round)
         return
       }
-      comparison = greatCircle(pin, round.center)
-      frameComparison(pin, round, comparison, occlusions)
+      frameComparison(pin, round, comparison ?? greatCircle(pin, round.center), occlusions)
     },
     guess() {
       if (!pin || !round) return
