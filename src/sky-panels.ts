@@ -6,7 +6,7 @@ import type { SimbadStatus } from "./simbad.js"
 import { skyProjections } from "./sky-geometry.js"
 import { completeSurveyOrder, LayerName, lightStackLimit, projectionCopy, type SurveyId } from "./sky-preferences.js"
 import { defaultSurveyFilters, SurveyCoverage, SurveyDetail, surveyMatchesFilters, SurveyWavelength } from "./survey-filters.js"
-import { actionButton } from "./ui-controls.js"
+import { actionButton, controlGroup, pressedButton } from "./ui-controls.js"
 
 const BASE = import.meta.env.BASE_URL
 function yes(value: boolean): "true" | "false" {
@@ -58,8 +58,8 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
   const exploring = m.phase === "Explore"
   const button = (label: string, message: Message, className = "") =>
     actionButton(h, message, { className, variant: "secondary" }).children(label)
-  const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
-    .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
+  const tool = (symbol: string, label: string, message: Message) => actionButton(h, message, { className: "tool" })
+    .attrs({ title: label, "aria-label": label }).children(symbol)
   const opacitySlider = (label: string, opacity: number, change: (value: number) => Message) => {
     const percentage = Math.round(opacity * 100)
     return h.label.class("opacity-control").children(
@@ -128,17 +128,16 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
             "data-status": status, "data-enabled": yes(layer.enabled),
           }).children(
             h.div.class("survey-row-main").children(
-              h.button.class("eu-toggle layer-toggle survey-toggle").attrs({
-                type: "button", "aria-pressed": yes(layer.enabled),
+              pressedButton(h, M.ToggleSurvey({ id: layer.id }), layer.enabled, "layer-toggle survey-toggle").attrs({
                 "aria-describedby": statusId + (hintCopy && ` ${statusId}-hint` || ""),
                 "aria-label": `Show ${meta.label}`,
-              }).on("click", M.ToggleSurvey({ id: layer.id })).children(
+              }).children(
                 h.i.attr("aria-hidden", "true"), h.strong.children(meta.label),
                 h.span.attr("aria-hidden", "true").children(layer.enabled && "On" || "Off"),
               ),
-              h.button.class("eu-btn survey-expand").attrs({ type: "button", "aria-controls": detailsId,
+              actionButton(h, M.ToggleSurveyDetails({ id: layer.id }), { className: "survey-expand" }).attrs({ "aria-controls": detailsId,
                 "aria-expanded": yes(expanded), "aria-label": `${meta.label} details`,
-              }).on("click", M.ToggleSurveyDetails({ id: layer.id })).children(expanded && "−" || "+"),
+              }).children(expanded && "−" || "+"),
             ),
             h.div.class("survey-blend").children(
               opacitySlider(`${meta.label} opacity`, layer.opacity, value => M.SurveyOpacity({ id: layer.id, value })),
@@ -163,8 +162,8 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
               tool("↓", `Move ${meta.label} down`, M.MoveSurvey({ id: layer.id, index: below && surveyIndex(below.id) || 0 }))
                 .attr("disabled", present(!below)),
               ),
-              h.button.class("eu-btn survey-solo").attrs({ type: "button", "aria-pressed": yes(m.soloSurvey === layer.id), "aria-label": `Solo ${meta.label}` })
-                .on("click", M.SoloSurvey({ id: layer.id })).children("Solo"),
+              pressedButton(h, M.SoloSurvey({ id: layer.id }), m.soloSurvey === layer.id, "survey-solo")
+                .attr("aria-label", `Solo ${meta.label}`).children("Solo"),
               status === "unavailable" && !retryBackdrop && button("Retry", M.RetrySurvey({ id: layer.id })).attr("aria-label", `Retry ${meta.label}`),
               ),
             ),
@@ -179,12 +178,12 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
       h.p.children("Objects, labels and the coordinate grid drawn over the sky."),
       h.div.class("inspector-actions").children(button("Reset overlays", M.ResetOverlays())),
       h.div.class("inspector-heading").children(h.span.class("channel").children("MAP MARKINGS")),
-      h.div.class("layer-switches").attrs({ role: "group", "aria-label": "Map legend and overlays" }).children(
+      controlGroup(h, "Map legend and overlays", "layer-switches").children(
         ...LayerName.literals.map(layer => {
-          return h.button.class("eu-toggle layer-toggle").attrs({
-            type: "button", "aria-pressed": yes(m.overlays.layers[layer]), "data-layer": layer,
+          return pressedButton(h, M.Layer({ layer }), m.overlays.layers[layer], "layer-toggle").attrs({
+            "data-layer": layer,
             "aria-describedby": layer === "simbad" && "simbad-status" || undefined,
-          }).on("click", M.Layer({ layer })).children(h.i.attr("aria-hidden", "true"), overlayNames[layer],
+          }).children(h.i.attr("aria-hidden", "true"), overlayNames[layer],
             h.span.attr("aria-hidden", "true").children(m.overlays.layers[layer] && "On" || "Off"))
         }),
       ),
@@ -199,10 +198,9 @@ export function skyInspector(h: Html.H<Message>, m: Model, M: typeof Messages) {
     }).children(
       h.div.class("drawer-title").children(h.strong.children("Projection"), m.tour === 0 && tool("×", "Close projection settings", M.DismissInspector({}))),
       h.p.children("Change how the sphere is drawn. Wide fields may be limited by the projection."),
-      h.div.class("projection-options").attrs({ role: "group", "aria-label": "Sky projections" }).children(
-        ...skyProjections.map(({ id, label }) => h.button.class("eu-toggle projection-option").attrs({
-          type: "button", "aria-pressed": yes(m.overlays.projection === id),
-        }).on("click", M.ChooseProjection({ id })).children(h.strong.children(`${label} · ${id}`), h.span.children(projectionCopy[id]))),
+      controlGroup(h, "Sky projections", "projection-options").children(
+        ...skyProjections.map(({ id, label }) => pressedButton(h, M.ChooseProjection({ id }), m.overlays.projection === id, "projection-option")
+          .children(h.strong.children(`${label} · ${id}`), h.span.children(projectionCopy[id]))),
       ),
       button("Restore default (AIT)", M.ChooseProjection({ id: "AIT" })).attr("disabled", present(m.overlays.projection === "AIT")),
     ),

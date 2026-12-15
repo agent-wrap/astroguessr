@@ -163,7 +163,6 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   position: relative;
   border: 1px solid var(--edge);
   background: var(--plate);
-  box-shadow: 0 12px 35px #01030652;
 }
 .flight-head {
   position: absolute;
@@ -187,7 +186,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   min-height: 40px;
   padding-inline: 14px;
   text-transform: uppercase;
-  color: #d7dddd;
+  color: var(--dim);
   font: var(--action-font);
   letter-spacing: var(--action-tracking);
   border-width: 1px;
@@ -280,7 +279,8 @@ kbd {
   cursor: pointer;
   clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%);
 }
-.pip-hit:hover, .pip-hit:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--mint), inset 0 0 21px #a9ffdf46; }
+.pip-hit:hover { border-color: var(--edge-strong); }
+.pip-hit:focus-visible { outline-offset: -3px; }
 .pip-corner { position: absolute; width: 18px; height: 1px; right: -3px; top: 5px; transform: rotate(45deg); background: var(--mint); }
 .pip-legend {
   display: flex;
@@ -394,11 +394,11 @@ kbd {
 .flight[data-fui] .pilot-row .eu-btn {
   min-height: 29px;
   min-width: 0;
-  border: 1px solid #b2f3db4a;
+  border: 1px solid var(--edge);
   background: transparent;
   color: var(--mint);
 }
-.flight[data-fui] .pilot-row .eu-btn:hover { border-color: var(--mint); background: #a9ffdf15; }
+.flight[data-fui] .pilot-row .eu-btn:hover { border-color: var(--edge-strong); background: color-mix(in srgb, var(--mint) 8%, transparent); }
 .flight[data-fui] .pilot .field-control { padding: 0 5px; letter-spacing: .02em; }
 .aim {
   position: absolute;
@@ -522,7 +522,7 @@ kbd {
   scroll-margin-block: 4px;
 }
 .lock-stage[data-status="provided"] { --guess-state: var(--mint); }
-.lock-stage[data-status="missing"] { --guess-state: #ff923f; }
+.lock-stage[data-status="missing"] { background: color-mix(in srgb, var(--fx-yellow-dim) 24%, var(--plate)); }
 .stage-id { color: var(--mint); padding: 3px 3px 0 0; border-top: 1px solid var(--edge-strong); font: 10px var(--mono); }
 .stage-content { flex: 1; min-width: 0; }
 .stage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -535,8 +535,8 @@ kbd {
 .range-entry output small { color: var(--dim); font: 10px/1.05 var(--mono); text-transform: uppercase; }
 .range-entry output strong { font: 650 clamp(15px, 4.4vw, 20px)/1.12 var(--mono); }
 .range-unit { white-space: nowrap; }
-.range-instruction { margin-top: 3px; color: var(--dim); font-size: 11px; line-height: 1.25; }
-.range-confirm { margin-top: 4px; color: var(--dim); font-size: 11px; line-height: 1.25; }
+.range-instruction { margin-top: 3px; color: var(--dim); font: 13px/18px var(--eva-telop); }
+.range-confirm { margin-top: 4px; color: var(--dim); font: 13px/18px var(--eva-telop); }
 [data-status="missing"] :is(.range-confirm, #pin-status) { color: var(--guess-state); }
 .range-scale {
   display: flex;
@@ -548,7 +548,7 @@ kbd {
 }
 .range-scale span:nth-child(2) { position: absolute; translate: -50% 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.range-help { margin-top: 4px; color: var(--dim); font: 10px/1.35 var(--mono); }
+.range-help { margin-top: 4px; color: var(--dim); font: 13px/18px var(--eva-telop); }
 .range-help summary, .result-diagram summary { width: fit-content; cursor: pointer; color: var(--mint); }
 .range-help p {
   position: absolute;
@@ -594,7 +594,7 @@ kbd {
   box-shadow: 0 0 0 2px var(--fx-ink);
 }
 .lock-commit { display: grid; gap: 6px; padding: 8px 11px 10px; position: relative; }
-.lock-commit > span { font: 10px var(--mono); color: var(--dim); }
+.lock-commit > span { font: 13px/18px var(--eva-telop); color: var(--dim); }
 .flight[data-fui] .eu-btn.commit { justify-content: space-between; min-height: 40px; padding-inline: 10px; }
 
 .result-console {
@@ -638,7 +638,8 @@ kbd {
 .sighting span { color: var(--dim); min-width: 3ch; }
 .sighting strong { font-weight: 550; }
 .sighting-range { margin-top: 2px; }
-.result-misses, .result-points, .result-diagram { font: 11px/1.35 var(--mono); color: var(--dim); }
+.result-misses, .result-points { font: 11px/1.35 var(--mono); color: var(--dim); }
+.result-diagram { font: 13px/18px var(--eva-telop); color: var(--dim); }
 .result-misses strong { color: var(--eu-ink); }
 .result-points { color: var(--mint); font-weight: 600; }
 .result-diagram svg { display: block; width: 100%; margin: 4px auto; }
@@ -718,7 +719,12 @@ kbd {
 .gallery-source-credit { margin: 0; }
 .gallery-actions { display: grid; flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .gallery-actions [data-gallery-original-trigger] { grid-column: 3; }
-.gallery-actions .eu-btn { white-space: normal; padding-inline: 3px; }
+.flight[data-fui] .gallery-actions :is(.eu-btn, .gallery-peek) { white-space: normal; padding-inline: 3px; min-height: 44px; }
+.flight[data-fui] :is(.gallery-peek, .survey-solo)[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 8%, var(--eu-bg));
+}
 .gallery-detail .observation-blend { --result-inset: 0px; }
 .flight[data-phase="Gallery"] .coordinate-ribbon { top: calc(var(--top) + 60px); }
 .flight[data-phase="Gallery"] .pilot { left: auto; right: var(--gutter); }
@@ -740,11 +746,12 @@ kbd {
 }
 .credits-page header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .credits-page :is(h1, h2, h3) { margin: 0; line-height: 1.2; }
-.credits-page h1 { font-size: clamp(24px, 5vw, 38px); }
+.credits-page h1 { font-size: clamp(29px, 5vw, 52px); font-weight: 650; letter-spacing: -.055em; }
 .credits-page h2, .credits-page summary { font-size: 19px; font-weight: 600; }
 .credits-page h3 { font-size: 15px; }
 .credits-page > :is(section, details) { padding-block: 12px; border-top: 1px solid var(--edge); }
-.credits-page p { margin-block: 4px 10px; }
+.credits-page p { margin-block: 6px 12px; color: var(--dim); }
+.flight[data-fui] .credits-page header .eu-btn { font: var(--action-font); letter-spacing: var(--action-tracking); }
 .credit-entries { display: grid; gap: 8px; margin-block: 10px 2px; }
 .credit-entries > li { padding: 8px; border: 1px solid var(--edge); }
 .credit-links { display: flex; flex-wrap: wrap; gap: 0 10px; }
@@ -800,7 +807,6 @@ kbd {
   border-left-width: 3px;
   color: var(--eu-ink);
   background: var(--guide-surface);
-  box-shadow: 0 10px 36px #0009;
 }
 @media (max-width: 660px) and (max-height: 400px) and (orientation: landscape) {
   .eu-shell[data-fui][data-tour="3"] .tour-tip { width: min(265px, max(210px, calc(50vw - 56px))); padding: 8px; }
@@ -820,22 +826,22 @@ kbd {
   50% { border-color: color-mix(in srgb, var(--guide-attention), white 42%); }
 }
 .tour-tip strong { display: block; margin: 4px 0; font: 650 15px var(--eva-telop); }
-.tip-index { font: 9px var(--mono); letter-spacing: .11em; color: var(--guide-accent); }
-.tour-tip p { font: 12px/1.45 var(--eva-telop); color: #dce7e8; }
+.tip-index { font: 10px/14px var(--mono); letter-spacing: .11em; color: var(--guide-accent); }
+.tour-tip p { font: 13px/18px var(--eva-telop); color: var(--eu-ink); }
 .tip-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: 6px; margin: 8px 0 0; }
-.tip-skip {
+.flight[data-fui] .tour-tip .tip-skip[data-variant="nominal"] {
   min-width: 44px;
   min-height: 44px;
   padding: 0 3px;
   color: var(--dim);
   background: none;
   border: 0;
-  font: 11px var(--mono);
+  font: var(--compact-action-font);
   text-transform: none;
   cursor: pointer;
 }
-.tip-skip:hover { color: var(--guide-accent); text-decoration: underline; }
-.tip-skip:focus-visible { outline-color: var(--guide-accent); outline-offset: 0; text-decoration: underline; }
+.flight[data-fui] .tour-tip .tip-skip:not(:disabled):hover { color: var(--guide-accent); text-decoration: underline; }
+.tip-skip:focus-visible { outline-offset: 0; }
 .flight[data-fui] .tour-tip .tip-actions .eu-btn { min-height: 44px; padding: 0 5px; letter-spacing: .025em; }
 .flight[data-pip-guide="true"] .pip-hit {
   border-color: var(--guide-accent);
@@ -877,7 +883,7 @@ kbd {
 .flight-report .report-rounds { list-style: none; min-height: 2.5em; padding: 0 4px 0 0; margin: 14px 0; overflow: auto; }
 .flight-report li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; border-top: 1px solid var(--edge); padding: 7px 0; font-size: 13px; }
 .flight-report li span, .flight-report li output { color: var(--mint); font: 11px var(--mono); }
-.flight-report p { color: var(--dim); font-size: 12px; }
+.flight-report p { color: var(--dim); font: 13px/18px var(--eva-telop); }
 
 @media (max-width: 780px) {
   .flight { --gutter: 11px; --top: max(10px, env(safe-area-inset-top)); --bottom: max(22px, env(safe-area-inset-bottom)); --pip: 102px; --pilot-width: 162px; }
@@ -921,7 +927,7 @@ kbd {
   .result-console { --result-inset: 8px; }
   .sighting { padding: 4px; }
   .sighting h2, .sighting div { font-size: 10px; }
-  .result-misses, .result-points, .result-diagram { font-size: 10px; }
+  .result-misses, .result-points { font-size: 10px; }
   .flight[data-fui][data-fui] :is(.result-actions, .comparison-controls) .eu-btn {
     min-height: 34px; padding-inline: 4px; font: var(--compact-action-font); overflow-wrap: anywhere;
   }
@@ -992,10 +998,10 @@ kbd {
   text-underline-offset: 3px;
 }
 .source-warning { color: var(--dim); font: 9px var(--mono); }
-.gesture-cue { flex: 1; text-align: center; font: 8px var(--mono); letter-spacing: 0; color: var(--dim); }
+.gesture-cue { flex: 1; text-align: center; font: 13px/18px var(--eva-telop); letter-spacing: 0; color: var(--dim); }
 .pilot-label .steer-cue { display: inline; visibility: visible; flex: none; }
 .pilot-observation input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
-.pilot-observation p { margin: 0; color: var(--dim); font: 10px/14px var(--eva-telop); }
+.pilot-observation p { margin: 0; color: var(--dim); font: 13px/18px var(--eva-telop); }
 .flight[data-fui][data-phase="Guessing"] .camera-toggle { display: inline-flex !important; pointer-events: auto; }
 .flight[data-phase="Guessing"][data-camera-open="false"] .pilot { display: none; }
 .flight[data-fui] .pilot button[data-sky-motion] { touch-action: none; }
@@ -1041,7 +1047,7 @@ kbd {
 .survey-details { border-top: 1px solid var(--edge); margin-top: 3px; padding: 6px 5px 2px; }
 .layer-drawer .survey-meta { margin: 0; font-size: 11px; }
 .survey-row-controls, .survey-row-controls > span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; justify-content: end; }
-.survey-solo[aria-pressed="true"] { color: var(--mint); }
+.flight[data-fui] .layer-drawer .survey-solo { min-height: 44px; min-width: 44px; padding-inline: 7px; }
 .survey-row[data-status="ready"] .survey-status { color: var(--mint); }
 .survey-row[data-status="unavailable"] .survey-status { color: var(--fx-yellow); }
 .opacity-control { display: grid; grid-template-columns: auto minmax(0, 1fr) 36px; align-items: center; gap: 8px; font: 10px var(--mono); min-height: 34px; }
@@ -1127,7 +1133,7 @@ kbd {
 .launch-kicker { color: var(--mint); font: 10px var(--mono); letter-spacing: .16em; }
 .launch h1 { margin: 15px 0; }
 .launch .identity-lockup { width: 100%; }
-.launch-intro { max-width: 34ch; font-size: clamp(15px, 2.5vw, 22px); color: #f2f7f5; }
+.launch-intro { max-width: 34ch; font-size: clamp(15px, 2.5vw, 22px); color: var(--eu-ink); }
 .launch-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--launch-gap); margin-top: clamp(15px, 4vh, 37px); }
 .launch-options .channel { margin-bottom: 4px; }
 .flight[data-fui] .launch-option {
@@ -1311,7 +1317,9 @@ kbd {
 }
 .journal-banner h1 { margin-block: 4px 6px; font-size: clamp(29px, 5vw, 52px); line-height: 1; font-weight: 650; letter-spacing: -.055em; }
 .journal-banner p { color: var(--dim); font-size: 13px; }
-.journal-home { width: max-content; min-height: 40px; }
+.flight[data-fui] :is(.journal-nav, .journal-banner, .report-actions) .eu-btn { min-height: 44px; }
+.flight[data-fui] .journal-nav .identity { padding-inline: 10px; background: var(--plate); }
+.journal-home { width: max-content; }
 .journal-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--mint); font: 11px var(--mono); }
 .journal-controls, .journal-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .journal-controls { align-items: center; padding: 7px clamp(10px, 2vw, 22px); }

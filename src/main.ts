@@ -1893,12 +1893,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       h.span.children(number.format(summary.discoveries), summary.discoveries === 1 && " discovery" || " discoveries"),
       h.span.children(number.format(summary.attempts), summary.attempts === 1 && " attempt" || " attempts"),
     )
-    const tool = (symbol: string, label: string, message: Message) => h.button.class("eu-btn tool")
-      .attrs({ type: "button", title: label, "aria-label": label }).on("click", message).children(symbol)
+    const tool = (symbol: string, label: string, message: Message) => actionButton(h, message, { className: "tool" })
+      .attrs({ title: label, "aria-label": label }).children(symbol)
     const inspectorButton = (label: string, inspector: NonNullable<typeof Inspector.Type>, controls: string) =>
-      h.button.ref(InspectorFocus[inspector]).class("eu-btn utility-button").attrs({
-        type: "button", "aria-expanded": yes(m.inspector === inspector), "aria-controls": controls,
-      }).on("click", M.ToggleInspector({ inspector })).children(label)
+      actionButton(h, M.ToggleInspector({ inspector }), { className: "utility-button" }).ref(InspectorFocus[inspector])
+        .attrs({ "aria-expanded": yes(m.inspector === inspector), "aria-controls": controls }).children(label)
     const hold = (symbol: string, label: string, motion: SkyMotion) => h.button.class("eu-btn tool")
       .attrs({ type: "button", title: label, "aria-label": label, "data-sky-motion": motion, disabled: present(!m.atlas) }).children(symbol)
     const identity = () => h.img.class("identity-lockup").attrs({
@@ -1946,7 +1945,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           actionButton(h, M.TourStep({ direction: "previous" })).ref(GuidePrevious)
             .attr("disabled", present(step === 1)).children("Previous"),
           actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).attr("data-tour-next", "").children(next),
-          h.button.class("tip-skip").attr("type", "button").on("click", M.TourEnd()).children("Skip tour"),
+          actionButton(h, M.TourEnd(), { className: "tip-skip", variant: "nominal" }).children("Skip tour"),
         ),
       )
     }
@@ -2064,8 +2063,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         ),
         selectedItem && h.div.key("gallery-actions").class("gallery-actions").children(
           button("Return to target", M.GalleryTarget()).key("gallery-target").attr("disabled", present(!m.atlas)),
-          blendAvailable && h.button.key("gallery-peek").class("eu-btn").attrs({ type: "button", "aria-pressed": yes(m.galleryPeek) })
-            .on("click", M.GalleryPeek()).children(m.galleryPeek && "Show blend" || "Peek at sky"),
+          blendAvailable && pressedButton(h, M.GalleryPeek(), m.galleryPeek, "gallery-peek")
+            .key("gallery-peek").children("Peek at sky"),
           button("Original", M.GalleryOriginalOpen()).key("gallery-original").attrs({
             "data-gallery-original-trigger": selectedItem.id, "aria-haspopup": "dialog",
           }),
@@ -2074,7 +2073,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       selectedItem && m.galleryOriginalOpen && galleryUi?.galleryOriginal(h, { item: selectedItem, close: M.GalleryOriginalClose() }),
       m.phase === "Credits" && h.section.class("credits-page instrument").attr("aria-labelledby", "credits-title").children(
         h.header.children(h.h1.ref(CreditsFocus).attrs({ id: "credits-title", tabindex: "-1" }).children("Credits"),
-          h.a.class("eu-btn").attr("href", `${BASE}#/`).children("AstroGuessr home")),
+          h.a.class("eu-btn").attrs({ href: `${BASE}#/`, "data-variant": "nominal" }).children("AstroGuessr home")),
         h.p.children("AstroGuessr builds on telescope imagery, sky surveys, open software and work from the astronomy community."),
         ...(creditsUi?.creditSections(BASE, { observations: m.catalog, boards }) ?? []).map(section => {
           const entries = section.entries.map(entry => h.li.key(entry.id).children(
@@ -2137,9 +2136,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         .children(h.span.class("pip-corner").attr("aria-hidden", "true"), h.span.class("pip-legend").children(
           h.i.attr("aria-hidden", "true"), preview, h.b.attr("aria-hidden", "true").children("↗"),
         )),
-      flight && h.button.class("eu-btn tool pip-size").attrs({
-        type: "button", title: pipSize, "aria-label": pipSize, "aria-pressed": yes(m.expanded),
-      }).on("click", M.Expand()).children(pipGlyph),
+      flight && actionButton(h, M.Expand(), { className: "tool pip-size" })
+        .attrs({ title: pipSize, "aria-label": pipSize }).children(pipGlyph),
       flight && observation && round && h.div.class("optics-caption").children(
         h.span.class("caption-rule").attr("aria-hidden", "true"),
         h.div.children(h.div.class("caption-channel").children(h.span.class("channel").children("OPTICAL FEED"),
@@ -2275,8 +2273,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             .attrs({ disabled: present(!m.sources.length), "aria-describedby": "source-status" }),
             button("Explore", M.OpenExplore(), "launch-explore"),
             button("Gallery", M.OpenGallery(), "launch-gallery")),
-          h.button.ref(LaunchJournalFocus).class("eu-btn journal-launch").attrs({ type: "button", "aria-label": "ASTRODEX" })
-            .on("click", M.OpenJournal()).children(h.strong.children("ASTRODEX"), h.small.children("Observation journal ↗")),
+          actionButton(h, M.OpenJournal(), { className: "journal-launch" }).ref(LaunchJournalFocus).attr("aria-label", "ASTRODEX")
+            .children(h.strong.children("ASTRODEX"), h.small.children("Observation journal ↗")),
           h.div.class("launch-audio").children(musicControl(h, m.music, false),
             h.a.attrs({ href: `${BASE}music-credits.txt`, target: "_blank", rel: "noopener noreferrer",
               title: "Hymn To The Dawn by Scott Buckley · CC BY 4.0" }).children("Music credits ↗"),
@@ -2430,14 +2428,15 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         !!m.history.length && h.ol.class("report-rounds").attrs({ tabindex: "0", "aria-label": "Recent observation results" }).children(
           ...m.history.map(entry => h.li.children(h.span.children(zero(entry.index + 1)), h.strong.children(entry.name),
             h.output.children(number.format(entry.score))))),
-        h.div.class("report-actions").children(button("New flight", M.Home(), "reselect"),
-          h.button.ref(ReportJournalFocus).class("eu-btn").attr("type", "button").on("click", M.OpenJournal()).children("ASTRODEX")),
+        h.div.class("report-actions").children(button("New flight", M.Home(), "reselect", "primary"),
+          actionButton(h, M.OpenJournal()).ref(ReportJournalFocus).children("ASTRODEX")),
       ),
       m.journalOpen && !reviewing && h.section.class("journal-page").attr("aria-labelledby", "journal-title").children(
         h.div.class("sight-frame journal-frame").attr("aria-hidden", "true").children(h.i, h.i, h.i, h.i),
         h.div.class("journal-shell").children(
           h.div.class("journal-nav").children(
-            h.button.class("identity instrument cockpit-home").attrs({ type: "button", "aria-label": "Home" }).on("click", M.Home()).children(identity()),
+            actionButton(h, M.Home(), { className: "identity instrument cockpit-home", variant: "nominal" })
+              .attr("aria-label", "Home").children(identity()),
             h.span.class("journal-nav-index").children(h.i, "LOCAL OBSERVATION RECORD"),
             m.phase === "Summary" && button("← Flight report", M.CloseJournal(), "journal-home"),
           ),
