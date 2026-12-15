@@ -2395,19 +2395,22 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
               result && button("◇ Your guess", M.Camera({ action: "guess" }), "guess-action"),
               button("⊙ Target", M.Camera({ action: "target" }), "target-action"),
             ),
-            result && button("Science & credits", M.Science(), "science-action-mobile"),
+            result && button("Science & credits", M.Science(), "science-action-mobile")
+              .attrs({ "aria-expanded": yes(m.science), "aria-controls": "result-science" }),
           ),
         ),
         h.div.class("result-actions").children(
           h.button.class("eu-btn result-toggle").attrs({
             type: "button", "aria-controls": "round-result-details", "aria-expanded": yes(m.resultOpen),
           }).on("click", M.ResultDetails()).children(detailLabel),
-          result && button("Science & credits", M.Science(), "science-action"),
+          result && button("Science & credits", M.Science(), "science-action")
+            .attrs({ "aria-expanded": yes(m.science), "aria-controls": "result-science" }),
           reveal && button("Finish flight", M.Finish(), "finish-action"),
           reveal && button("Next observation", M.Next(), "next-action", "primary")),
       ),
-      (reveal || reviewing) && round && result && m.science && h.aside.class("drawer science-drawer instrument").attr("aria-label", "Science and credits").children(
-        h.div.class("drawer-title").children(h.strong.children("Science & credits"), tool("×", "Close science and credits", M.Science())),
+      (reveal || reviewing) && round && result && h.aside.class("drawer science-drawer instrument")
+        .attrs({ id: "result-science", hidden: present(!m.science), "aria-labelledby": "result-science-title" }).children(
+        h.div.class("drawer-title").children(h.strong.attr("id", "result-science-title").children("Science & credits"), tool("×", "Close science and credits", M.Science())),
         h.p.children(round.explanation),
         result.range && h.p.children(`Estimated range ${formatDistance(result.range.guessLy)}. Actual range uncertainty ±${formatDistance(round.uncertaintyLy)}.`),
         h.p.children(`Filters: ${round.filters.join(" · ")}. Color: ${round.colors.join(" · ")}.`),
