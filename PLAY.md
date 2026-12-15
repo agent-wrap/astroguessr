@@ -151,3 +151,10 @@ on the same origin keeps that data; no export or reset is needed. If an old
 bookmark no longer opens, replace the path and keep everything after `#`.
 The former online server and shared leaderboard are no longer used. The game
 does not delete or import that server’s existing SQLite files.
+
+AstroGuessr uses [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/)
+to count anonymous page loads on astroguessr.com without analytics cookies.
+Analytics do not load for EU, UK, or Swiss browser time zones. A browser time
+zone only gives an approximate location. Scores and saved flights stay in your
+browser.
+See the [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
