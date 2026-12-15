@@ -2093,7 +2093,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     ]
     const lockCommit = () => h.div.class("lock-commit").children(
       h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
-      actionButton(h, M.Submit(), { className: "commit", variant: "primary" }).ref(LockFocus)
+      actionButton(h, M.Submit(), { className: "commit", variant: m.tour === 8 && "secondary" || "primary" }).ref(LockFocus)
         .attrs({ disabled: present(!canLock), "aria-describedby": "lock-status" }).children(lockLabel, h.span.attr("aria-hidden", "true").children("↳")),
     )
     const imageTools = () => h.div.class("optic-tools instrument").children(
@@ -2713,7 +2713,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           title: !noVisibleImagery && pendingSky.join(", ") || undefined }).children(
           !noVisibleImagery && skyStatus && (pendingSky.length > 0 || m.detailStatus === "refining") && h.i.attr("aria-hidden", "true"),
           skyStatus && h.span.children(skyStatus)),
-      h.footer.class("survey-credit").attr("aria-label", "Site and map credits").children(
+      (!m.journalOpen || reviewing) && h.footer.class("survey-credit").attr("aria-label", "Site and map credits").children(
         h.a.attrs({ href: "https://factory.com", target: "_blank", rel: "noopener noreferrer" }).children("Made with Droid"),
         h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
           href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
