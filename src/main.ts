@@ -100,7 +100,7 @@ const Model = Schema.Struct({
   })), shareLink: Schema.String, shareNotice: Schema.String, pendingAttempt: Schema.String,
   journalOpen: Schema.Boolean, journalSort: JournalSort, journalGrouped: Schema.Boolean,
   journalReadId: Schema.Int, journalLoading: Schema.Boolean, journalWriteFailed: Schema.Boolean,
-  journal: Schema.NullOr(JournalListing),
+  journal: Schema.NullOr(JournalListing), failedThumbnails: Schema.Array(Schema.String),
   reviewing: Schema.NullOr(JournalEntry), reviewOrigin: Schema.Literals(["Select", "Summary"]),
   journalReviewFailed: Schema.Boolean,
   sources: Schema.Array(TelescopeSource), availableSources: Schema.Array(TelescopeSource),
@@ -151,6 +151,7 @@ export const M = UiSchema.TaggedEnum({
   MusicChanged: { state: MusicState },
   ToggleCamera: {}, ResultDetails: {}, DetailChanged: { status: DetailStatus }, CatalogChanged: { status: CatalogStatus },
   OpenJournal: {}, CloseJournal: {}, GroupJournal: {}, SortJournal: { sort: JournalSort },
+  ThumbnailFailed: { src: Schema.String },
   ReviewAttempt: { attemptId: Schema.String, readId: Schema.optionalKey(Schema.Int) }, BackToJournal: {},
   RouteChanged: {}, RouteFeatureFailed: { hash: Schema.String }, SkyPanelsReady: {}, OpenExplore: {}, ShareScore: {}, ShareExplore: {}, DismissExploreShare: {}, ShareDone: { url: Schema.String, copied: Schema.Boolean },
   ExploreLocate: {}, ClearExploreMarker: {}, FilterSurveys: { filters: SurveyFilters },
@@ -280,6 +281,7 @@ const loadRouteFeature = Command.make("LoadRouteFeature", {
   args: { hash: Schema.String, feature: Schema.Literals(["gallery", "credits"]), catalog: Catalog },
 }, ({ hash, feature, catalog }) => Effect.gen(function*() {
   if (feature === "gallery" && !galleryUi) {
+    yield* Effect.forkDetach(sky.warm.pipe(Effect.ignore))
     const ui = yield* Effect.tryPromise(() => import("./gallery-ui.js"))
     if (!galleryUi) {
       gallery = ui.createGallery(catalog, boards)
@@ -973,7 +975,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     soloSurvey: null, imageryStatuses: {}, surveyHints: {}, backdropStatus: "off", expanded: false, photo: "Loading", photoRequest: 0, photoAttempt: 0,
     detailStatus: "idle", catalogStatus: "off",
     journalOpen: false, journalSort: "newest", journalGrouped: false, journalReadId: 0,
-    journalLoading: false, journal: null,
+    journalLoading: false, journal: null, failedThumbnails: [],
     reviewing: null, reviewOrigin: "Select", journalReviewFailed: false,
     flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
     surveyFilters: defaultSurveyFilters, expandedSurveys: [], exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0],
@@ -1156,6 +1158,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         tour: 0, photo: "Loading", photoAttempt: 0, photoRequest: m.photoRequest + 1, journalOpen: false, reviewing: null, flightId: "",
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources),
       }).run(stopMotion.make(), setLabels.make({ layers: noLayers }), discardPhoto.make(), HtmlCommand.focus(SelectFocus, done))
+    },
+    ThumbnailFailed: ($, { src }) => {
+      if ($.model.failedThumbnails.includes(src)) return $.model
+      return $.evolve({ failedThumbnails: [...$.model.failedThumbnails, src] })
     },
     OpenJournal: $ => {
       const m = $.model
@@ -1821,6 +1827,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     model.phase === "Guessing" && model.started > 0 && Subscription.make("clock", Stream.tick("1 second").pipe(Stream.map(() => M.Tick()))),
   ],
   view: (h, m) => {
+    const thumbnails = { failed: m.failedThumbnails, onError: (src: string) => M.ThumbnailFailed({ src }) }
     const round = current(m), result = m.result
     const reviewing = m.phase === "Review"
     const reveal = m.phase === "Reveal", guessing = m.phase === "Guessing"
@@ -1842,7 +1849,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const entries = m.journal?.entries ?? []
     const journalSummary = summarizeAstrodex(entries)
     const journalList = (rows: readonly JournalEntry[]) => h.ol.class("journal-list").children(
-      ...rows.map(entry => journalUi?.journalCard(h, entry, lightYears, M.ReviewAttempt({ attemptId: entry.attemptId }))),
+      ...rows.map(entry => journalUi?.journalCard(h, entry, lightYears, M.ReviewAttempt({ attemptId: entry.attemptId }), thumbnails)),
     )
     const sourceNames = m.sources.join(" · ")
     const observation = m.mode === "Observation", preview = opposite(m.mode)
@@ -1895,8 +1902,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     })
     const galleryCard = (item: GalleryItem) => h.li.key(item.id).children(
       pressedButton(h, M.GallerySelect({ id: item.id }), item.id === m.galleryId, "gallery-card")
-        .attrs({ "data-gallery-id": item.id, title: `Open ${item.title} in the sky` }).children(
-          galleryUi?.thumbnail(h, item.thumbnail),
+        .attrs({ "data-gallery-id": item.id, title: `Open ${item.title} in the sky`,
+          "aria-label": `${item.title} ${item.round.source}` }).children(
+          galleryUi?.thumbnail(h, item.thumbnail, thumbnails),
           h.span.children(h.strong.children(item.title), h.small.children(item.round.source)),
         ),
     )
@@ -2482,6 +2490,30 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
 }
 
 return Effect.gen(function*() {
+  yield* Effect.acquireRelease(Effect.sync(() => {
+    const lifecycle = new AbortController()
+    let hoverStarted = false
+    function warmOnIntent(event: Event) {
+      if (!(event.target instanceof Element) || !event.target.closest(".launch-play button:enabled")) return
+      if (event instanceof PointerEvent) {
+        if (!event.isPrimary || event.type === "pointerdown" && event.button !== 0) return
+        if (event.type === "pointermove") {
+          if (hoverStarted || event.pointerType !== "mouse" || event.buttons !== 0) return
+          const connection = "connection" in navigator && navigator.connection
+          if (connection && typeof connection === "object") {
+            if ("saveData" in connection && connection.saveData === true) return
+            if ("effectiveType" in connection && connection.effectiveType !== "4g") return
+          }
+          hoverStarted = true
+        }
+      } else if (!(event instanceof KeyboardEvent) || event.repeat || event.key !== "Enter" && event.key !== " ") return
+      Effect.runFork(sky.warm.pipe(Effect.ignore))
+    }
+    for (const type of ["pointermove", "pointerdown", "keydown"]) {
+      app.addEventListener(type, warmOnIntent, { signal: lifecycle.signal })
+    }
+    return lifecycle
+  }), lifecycle => Effect.sync(() => lifecycle.abort()))
   controls = yield* Effect.acquireRelease(
     Effect.sync(() => bindMotionControls(app, sky.current)),
     binding => Effect.sync(binding.destroy),

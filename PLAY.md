@@ -111,8 +111,9 @@ Selecting Roman includes both original release observations and close-ups
 sampled from the published Large Magellanic Cloud and Galactic Center mosaics.
 Only the current clue's overview and needed detail tiles are downloaded.
 The crop is projected to its real sky coordinates using the release astrometry.
-Pin it in Aladin just like any other observation. The range refers to the
-parent galaxy or region, not a distance measured for the crop or its stars.
+In **Guess**, steer the sky frame to the target. Select **Lock Coordinates**
+to lock the frame center. The range refers to the parent galaxy or region,
+not a distance measured for the crop or its stars.
 See the reveal for the image and distance citations.
 
 ## Local data
