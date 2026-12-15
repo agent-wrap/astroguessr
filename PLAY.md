@@ -34,6 +34,8 @@ See the [README](README.md) for setup and credits.
   Hardcore, and Singularity also require a distance estimate and score up to
   10,000 points. Easy is the default. Each search ring fits the full observed
   footprint; Singularity has no ring. The rings never restrict navigation.
+  New Easy and Medium flights leave out star fields with no clear landmark.
+  Hard, Hardcore, Singularity, and the Gallery keep those fields.
   After a reveal, choose **Next observation** or **Finish flight**.
 - Open **ASTRODEX** from launch or the flight report to review completed
   attempts. It stays in this browser, includes repeats, and can sort by date

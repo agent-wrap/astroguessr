@@ -1,7 +1,9 @@
 import { Result, Schema } from "effect"
 import type { Observation } from "./catalog.js"
+import { eligibleClues } from "./clue-eligibility.js"
 import { sampleMosaicRound, type MosaicBoard, type MosaicRound } from "./mosaic.js"
 import { mosaicSkyObservation } from "./mosaic-sky.js"
+import { difficultyLabels, type Difficulty } from "./sky-difficulty.js"
 
 export const TelescopeSource = Schema.Literals(["Hubble", "Webb", "Roman", "Spitzer", "Euclid"])
 export type TelescopeSource = typeof TelescopeSource.Type
@@ -16,6 +18,12 @@ export const normalizeSources = (sources: TelescopeSources): TelescopeSources =>
 export const listSources = (catalog: readonly Observation[], boards: readonly MosaicBoard[]): TelescopeSources =>
   telescopeSources.filter(source => (source === "Roman" && boards.length > 0) ||
     catalog.some(observation => observation.telescope === source))
+
+export function emptySourceNotice(sources: TelescopeSources, eligible: TelescopeSources, difficulty: Difficulty) {
+  const empty = sources.filter(source => !eligible.includes(source))
+  if (!empty.length) return ""
+  return `No ${difficultyLabels[difficulty]} clues from ${empty.join(", ")}. Change the difficulty or telescope selection.`
+}
 
 export type FlightRound =
   | { readonly kind: "catalog"; readonly source: TelescopeSource; readonly observation: Observation }
@@ -61,7 +69,9 @@ function ordered<T extends { readonly id: string }>(items: readonly T[]) {
   })
 }
 
-export function createFlight(catalog: readonly Observation[], boards: readonly MosaicBoard[], seed: string, sources: TelescopeSources) {
+export function createFlight(
+  catalog: readonly Observation[], boards: readonly MosaicBoard[], seed: string, sources: TelescopeSources, difficulty?: Difficulty,
+) {
   const decodedSources = Schema.decodeUnknownResult(TelescopeSources)(sources)
   if (Result.isFailure(decodedSources)) return Result.fail(decodedSources.failure)
   const decodedSeed = Schema.decodeUnknownResult(FlightSeed)(seed)
@@ -69,10 +79,15 @@ export function createFlight(catalog: readonly Observation[], boards: readonly M
   const selected = normalizeSources(decodedSources.success)
   const available = listSources(catalog, boards)
   if (!selected.every(source => available.includes(source))) return Result.fail(new Error("A selected telescope is unavailable."))
+  const pool = eligibleClues(catalog, boards, difficulty)
+  if (difficulty) {
+    const notice = emptySourceNotice(selected, listSources(pool.catalog, pool.boards), difficulty)
+    if (notice) return Result.fail(new Error(notice))
+  }
   const order = shuffled(selected, JSON.stringify([seed, "sources"]))
   const catalogBySource = new Map(telescopeSources.map(source =>
-    [source, ordered(catalog.filter(observation => observation.telescope === source))]))
-  const roman = shuffled(ordered(boards), JSON.stringify([seed, "boards"]))
+    [source, ordered(pool.catalog.filter(observation => observation.telescope === source))]))
+  const roman = shuffled(ordered(pool.boards), JSON.stringify([seed, "boards"]))
   return Result.succeed({
     round(index: number): Result.Result<FlightRound, Error> {
       if (!Number.isSafeInteger(index) || index < 0) return Result.fail(new RangeError("Invalid flight round index."))
