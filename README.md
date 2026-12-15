@@ -27,6 +27,7 @@ npm run preview
 
 Open [localhost:4173/](http://localhost:4173/).
 The game needs internet access for sky imagery, but no game server or API key.
+After a change to the observation images, run `python3 scripts/generate-gallery-thumbnails.py` with Pillow installed.
 
 ## Hosting
 

@@ -6,7 +6,7 @@ base=${1:-http://localhost:5177/astroguessr/}
 export AGENT_BROWSER_SESSION="astroguessr-thumbnails-test-$$"
 trap 'agent-browser close' EXIT
 agent-browser open about:blank
-agent-browser network route '**/frames/*-960.webp' --abort
+agent-browser network route '**/frames/*-gallery.webp' --abort
 agent-browser open "${base}#/gallery"
 
 check_preview() {
@@ -24,7 +24,7 @@ check_preview "$catalog .journal-observation-frame"
 agent-browser click "$catalog"
 agent-browser wait "$catalog[aria-pressed=true]"
 
-agent-browser network route '**/mosaics/large-magellanic-cloud.webp' --abort
+agent-browser network route '**/mosaics/large-magellanic-cloud-gallery.webp' --abort
 agent-browser open "${base}#/gallery"
 agent-browser reload
 agent-browser wait '.gallery-card'
@@ -36,6 +36,7 @@ agent-browser eval '(() => {
 check_preview '.gallery-card[data-test-mosaic] .journal-observation-frame'
 
 agent-browser find role button click --name Home
+agent-browser network route '**/frames/*-960.webp' --abort
 agent-browser storage local set astra-tour-pip 1
 agent-browser reload
 agent-browser find text 'Easy' click --exact

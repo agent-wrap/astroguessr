@@ -1904,7 +1904,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       pressedButton(h, M.GallerySelect({ id: item.id }), item.id === m.galleryId, "gallery-card")
         .attrs({ "data-gallery-id": item.id, title: `Open ${item.title} in the sky`,
           "aria-label": `${item.title} ${item.round.source}` }).children(
-          galleryUi?.thumbnail(h, item.thumbnail, thumbnails),
+          galleryUi?.thumbnail(h, item.thumbnail, thumbnails, true),
           h.span.children(h.strong.children(item.title), h.small.children(item.round.source)),
         ),
     )

@@ -16,14 +16,18 @@ type ThumbnailState<Msg> = {
   readonly onError: (src: string) => Msg
 }
 
-export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail, state: ThumbnailState<Msg>) {
+export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail, state: ThumbnailState<Msg>, gallery = false) {
   const frame = h.span.class("journal-thumbnail journal-observation-frame")
-  if (state.failed.includes(source.src)) return frame.children(h.span.class("journal-sky-status").children("No preview"))
+  let path = source.src
+  if (gallery) path = path.replace(/\.webp$/, "-gallery.webp")
+  else if (source.kind === "image") path = path.replace(/\.webp$/, "-960.webp")
+  if (state.failed.includes(path)) return frame.children(h.span.class("journal-sky-status").children("No preview"))
+  const attrs = {
+    src: `${base}${path}`, loading: "lazy", decoding: "async", alt: "",
+    fetchpriority: gallery && "low" || undefined,
+  }
   if (source.kind === "image") {
-    return frame.children(h.img.attrs({
-      src: `${base}${source.src.replace(".webp", "-960.webp")}`,
-      loading: "lazy", decoding: "async", alt: "",
-    }).on("error", state.onError(source.src)))
+    return frame.children(h.img.attrs(attrs).on("error", state.onError(path)))
   }
   const [width, height] = source.imageSize
   const { x, y, width: cropWidth, height: cropHeight } = source.crop
@@ -33,8 +37,7 @@ export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail, state: 
   ].join(";")
   return frame.children(h.span.class("journal-thumbnail crop-thumbnail").attrs({
     "data-crop": source.cropId, style: `aspect-ratio:${cropWidth}/${cropHeight};--crop-fit-width:${cropWidth / cropHeight * 100}%`,
-  }).children(h.img.attrs({ src: `${base}${source.src}`, style, loading: "lazy", decoding: "async", alt: "" })
-    .on("error", state.onError(source.src))))
+  }).children(h.img.attrs({ ...attrs, style }).on("error", state.onError(path))))
 }
 
 export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears: (ly: number) => string, open: Msg, thumbnails: ThumbnailState<Msg>) {

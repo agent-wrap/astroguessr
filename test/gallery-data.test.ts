@@ -18,6 +18,19 @@ const { observations, boards } = await Effect.runPromise(Effect.gen(function*() 
 
 const gallery = createGallery(observations, boards)
 
+await test("Gallery previews cover every source without loading full-size images", async () => {
+  const sources = new Set(gallery.items.map(item => item.thumbnail.src))
+  let bytes = 0
+  for (const source of sources) {
+    const path = source.replace(/\.webp$/, "-gallery.webp")
+    assert.notEqual(path, source)
+    const image = await readFile(new URL(`../public/${path}`, import.meta.url))
+    assert.equal(image.toString("ascii", 8, 12), "WEBP")
+    bytes += image.length
+  }
+  assert.ok(bytes < 160_000, `Gallery previews total ${bytes} bytes`)
+})
+
 await test("includes every static observation and all Roman rectangles exactly once", () => {
   assert.equal(observations.length, 19)
   assert.equal(gallery.items.length, 167)
