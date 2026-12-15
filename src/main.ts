@@ -2231,7 +2231,10 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const phonePreview = () => actionButton(h, M.Swap(), { className: "phone-preview" }).ref(PipFocus).attrs({
       "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
       "data-tour-target": present(pipGuide), disabled: present(!!m.lockRequest),
-    }).children(observation && "Guess" || "Obs")
+    }).children(observation && "Guess" || [
+      h.span.class("phone-view-label").children("Observation"),
+      h.span.class("phone-view-short").children("Obs"),
+    ])
     const opacityControls = (location: "frame" | "camera") => {
       const id = location === "frame" && (guessing && "guess-observation-blend" || "observation-blend") || "camera-observation-blend"
       const note = guessing && "Guessed placement" || "Aligned observation"
@@ -2287,15 +2290,24 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     }
     const phoneBars = () => [
       h.header.class("phone-top").children(
-        !clear && actionButton(h, M.Home(), { className: "phone-home", variant: "nominal" }).attr("aria-label", "Home")
-          .children(h.img.attrs({ src: `${BASE}astroguessr-mark.svg`, alt: "", width: "24", height: "24" })),
-        !clear && inGallery && h.h1.ref(GalleryFocus).attr("tabindex", "-1").children("Gallery"),
-        !clear && exploring && h.h1.children("Explore"),
-        !clear && flight && h.span.class("phone-telemetry").children(reviewing && "Saved attempt" || `Obs ${zero(m.index + 1)} · ${total(m)} pts`),
-        !clear && phoneControl("tools", "Tools").attr("data-tour-launcher", present(guessing)),
-        !clear && flight && phonePreview(),
-        !m.tour && actionButton(h, M.ClearView(), { className: "phone-clear", variant: "nominal" }).ref(ClearViewFocus)
-          .children(clear && "Restore controls" || "Clear view"),
+        !clear && h.div.class("phone-identity").children(
+          actionButton(h, M.Home(), { className: "phone-home", variant: "nominal" }).attr("aria-label", "Home")
+            .children(h.img.attrs({ src: `${BASE}astroguessr-mark.svg`, alt: "", width: "24", height: "24" })),
+          inGallery && h.h1.ref(GalleryFocus).attr("tabindex", "-1").children("Gallery"),
+          exploring && h.h1.children("Explore"),
+          flight && h.span.class("phone-telemetry").children(
+            reviewing && "Saved attempt" || [
+              h.span.class("phone-flight-count").children(`Obs ${zero(m.index + 1)} · `),
+              `${total(m)} pts`,
+            ],
+          ),
+        ),
+        h.nav.class("phone-nav").attr("aria-label", "Cockpit controls").children(
+          !clear && phoneControl("tools", "Tools").attr("data-tour-launcher", present(guessing)),
+          !clear && flight && phonePreview(),
+          !m.tour && actionButton(h, M.ClearView(), { className: "phone-clear", variant: "nominal" }).ref(ClearViewFocus)
+            .children(clear && "Restore controls" || "Clear view"),
+        ),
       ),
       h.div.class("phone-bottom").children(
         m.tour > 0 && tip(),
