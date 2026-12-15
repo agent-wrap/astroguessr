@@ -11,12 +11,19 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 const number = new Intl.NumberFormat("en-US")
 const base = import.meta.env.BASE_URL
 
-export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail) {
+type ThumbnailState<Msg> = {
+  readonly failed: readonly string[]
+  readonly onError: (src: string) => Msg
+}
+
+export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail, state: ThumbnailState<Msg>) {
+  const frame = h.span.class("journal-thumbnail journal-observation-frame")
+  if (state.failed.includes(source.src)) return frame.children(h.span.class("journal-sky-status").children("No preview"))
   if (source.kind === "image") {
-    return h.span.class("journal-thumbnail").children(h.img.attrs({
+    return frame.children(h.img.attrs({
       src: `${base}${source.src.replace(".webp", "-960.webp")}`,
       loading: "lazy", decoding: "async", alt: "",
-    }))
+    }).on("error", state.onError(source.src)))
   }
   const [width, height] = source.imageSize
   const { x, y, width: cropWidth, height: cropHeight } = source.crop
@@ -24,12 +31,13 @@ export function thumbnail<Msg>(h: Html.H<Msg>, source: JournalThumbnail) {
     `width:${width / cropWidth * 100}%`, `height:${height / cropHeight * 100}%`,
     `left:${-x / cropWidth * 100}%`, `top:${-y / cropHeight * 100}%`,
   ].join(";")
-  return h.span.class("journal-thumbnail journal-observation-frame").children(h.span.class("journal-thumbnail crop-thumbnail").attrs({
+  return frame.children(h.span.class("journal-thumbnail crop-thumbnail").attrs({
     "data-crop": source.cropId, style: `aspect-ratio:${cropWidth}/${cropHeight};--crop-fit-width:${cropWidth / cropHeight * 100}%`,
-  }).children(h.img.attrs({ src: `${base}${source.src}`, style, loading: "lazy", decoding: "async", alt: "" })))
+  }).children(h.img.attrs({ src: `${base}${source.src}`, style, loading: "lazy", decoding: "async", alt: "" })
+    .on("error", state.onError(source.src))))
 }
 
-export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears: (ly: number) => string, open: Msg) {
+export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears: (ly: number) => string, open: Msg, thumbnails: ThumbnailState<Msg>) {
   let rangeMiss = "Exact distance match"
   if (entry.version === 1 && entry.distanceErrorLy > 0) rangeMiss = `${lightYears(entry.distanceErrorLy)} farther`
   if (entry.version === 1 && entry.distanceErrorLy < 0) rangeMiss = `${lightYears(-entry.distanceErrorLy)} nearer`
@@ -54,7 +62,7 @@ export function journalCard<Msg>(h: Html.H<Msg>, entry: JournalEntry, lightYears
       ),
       h.span.class("journal-triptych").attrs({ "data-guess-point": JSON.stringify(entry.guess.point),
         "data-target-point": JSON.stringify(entry.target.point) }).children(
-        h.span.children(h.span.class("journal-feed").children("Observation"), thumbnail(h, entry.thumbnail)),
+        h.span.children(h.span.class("journal-feed").children("Observation"), thumbnail(h, entry.thumbnail, thumbnails)),
         h.span.children(h.span.class("journal-feed").children("Your guess"), sky(true)),
         h.span.children(h.span.class("journal-feed").children("Target"), sky(false)),
       ),

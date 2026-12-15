@@ -1,11 +1,12 @@
 # AstroGuessr
 
-A sky-guessing game with real telescope images. Pin where the telescope was
-pointing, then compare your guess with the observation's true position.
+A sky-guessing game with real telescope images. Aim where the telescope
+pointed, then compare your guess with the observation's true position.
 
 Choose a difficulty and telescope sources, then select **Start**. Switch to
-**Guess**, pin a point in the atlas, and select **Lock Coordinates**. Easy and
-Medium score direction only. Hard, Hardcore, and Singularity also score distance:
+**Guess** and steer the sky frame to the target. Select **Lock Coordinates**
+to lock the frame center. Easy and Medium score direction only.
+Hard, Hardcore, and Singularity also score distance:
 move the range slider, choose a landmark, or select **Use preview** to accept
 the starting distance. **ASTRODEX** keeps a local journal of completed attempts.
 Open **Explore** to roam without a flight and share the current atlas view.
