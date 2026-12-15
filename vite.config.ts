@@ -5,6 +5,18 @@ export default defineConfig(({ command }) => ({
   base: "/astroguessr/",
   resolve: { dedupe: ["effect"] },
   optimizeDeps: { exclude: ["aladin-lite"] },
+  build: {
+    // Aladin 3.9.5 is one upstream JS module, even with its WASM served separately.
+    chunkSizeWarningLimit: 521,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/aladin-lite/dist/") || id.endsWith("/src/aladin-wasm.ts")) return "aladin"
+          return undefined
+        },
+      },
+    },
+  },
   plugins: [{
     name: "aladin-streaming-wasm",
     enforce: "pre",
