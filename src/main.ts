@@ -176,7 +176,7 @@ const tourKey = "astra-tour-pip"
 const sourcesKey = "astra-sources-v1"
 const difficultyKey = "astra-difficulty-v2"
 const legacyDifficultyKey = "astra-difficulty-v1"
-const defaultDifficulty = "Guided"
+const defaultDifficulty = "Easy"
 const number = new Intl.NumberFormat("en-US")
 const distanceNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 })
 function lightYears(ly: number) {
