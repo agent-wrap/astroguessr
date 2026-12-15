@@ -1,6 +1,6 @@
 # AstroGuessr URLs and browser history
 
-AstroGuessr uses fragments under the `/astroguessr/` site path, such as `/astroguessr/#/explore`. The static host serves the same page for every fragment; it needs no route rewrites. If an old `/astraguessr/` bookmark no longer opens, replace the path with `/astroguessr/` and keep the fragment. The app does not install a redirect from the former path.
+The production site is [agent-wrap.github.io/astroguessr/](https://agent-wrap.github.io/astroguessr/). AstroGuessr uses fragment routes, such as `/astroguessr/#/explore`. The static host serves the same page for every fragment and needs no route rewrites. The same build also works at a site root. If you serve it under a directory, configure the host to redirect the directory URL to the version with a trailing slash. If an old bookmark no longer opens after a move, replace its domain and path with the current site URL and keep the fragment. The app does not redirect old paths.
 
 ## Routes
 

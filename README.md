@@ -25,15 +25,16 @@ npm run build
 npm run preview
 ```
 
-Open [localhost:4173/astroguessr/](http://localhost:4173/astroguessr/).
+Open [localhost:4173/](http://localhost:4173/).
 The game needs internet access for sky imagery, but no game server or API key.
 
 ## Hosting
 
 The [Pages workflow](.github/workflows/pages.yml) builds and publishes `dist/`
 on each push to `main`. Set **Settings → Pages → Source** to **GitHub Actions**.
-For another static host, serve `dist/` under `/astroguessr/`. No route rewrites
-are necessary.
+Serve the same `dist/` at the site root or under a directory such as
+`/astroguessr/`. Use the trailing slash in directory URLs. No rebuild or route
+rewrites are necessary when the site path or domain changes.
 
 ## Stack and credits
 
