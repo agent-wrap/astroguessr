@@ -93,7 +93,7 @@ const PhonePane = Schema.Literals(["tools", "camera", "projection", "surveys", "
   "coordinates", "browse", "selection", "share"])
 type PhonePane = typeof PhonePane.Type
 const phoneMedia = window.matchMedia("(max-width: 780px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse)")
-const phoneReset: { phonePane: null; clearView: boolean } = { phonePane: null, clearView: false }
+const phoneReset: { phonePane: null; clearView: boolean; rangeFromLock: boolean } = { phonePane: null, clearView: false, rangeFromLock: false }
 const isToolPane = (pane: PhonePane | null) => pane === "tools" || pane === "camera" || pane === "projection" ||
   pane === "surveys" || pane === "overlays" || pane === "help" || pane === "image"
 const Model = Schema.Struct({
@@ -129,7 +129,7 @@ const Model = Schema.Struct({
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
-  phone: Schema.Boolean, phonePane: Schema.NullOr(PhonePane), clearView: Schema.Boolean,
+  phone: Schema.Boolean, phonePane: Schema.NullOr(PhonePane), clearView: Schema.Boolean, rangeFromLock: Schema.Boolean,
 })
 export type Model = typeof Model.Type
 type Step = Exclude<typeof Tour.Type, 0>
@@ -1018,9 +1018,10 @@ function activePhonePane(m: Model): PhonePane | null {
   if (m.tour === 7) return "range"
   return m.phonePane ?? (m.mode === "Guess" && (m.inspector || m.cameraOpen && "camera") || null)
 }
-const phoneLauncher = (pane: PhonePane) => isToolPane(pane) && PhoneFocus.tools || PhoneFocus[pane]
+const phoneLauncher = (m: Model, pane: PhonePane) => pane === "range" && m.rangeFromLock && LockFocus ||
+  isToolPane(pane) && PhoneFocus.tools || PhoneFocus[pane]
 const closePhonePane = { phonePane: null, inspector: null, cameraOpen: false, hintsOpen: false, science: false,
-  resultOpen: false, shareLink: "", shareNotice: "" } satisfies Partial<Model>
+  resultOpen: false, shareLink: "", shareNotice: "", rangeFromLock: false } satisfies Partial<Model>
 const visibleLayers = (m: Model) => {
   if (m.phase === "Explore" || m.phase === "Gallery") return m.overlays.layers
   if ((m.phase === "Guessing" || m.phase === "Review") && m.mode === "Guess") return m.overlays.layers
@@ -1081,7 +1082,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (inspector || cameraOpen || m.inspector || m.cameraOpen) updateExplore({ inspector, cameraOpen })
       const update = $.evolve({ ...closePhonePane, phonePane: open && pane || null, cameraOpen, inspector, hintsOpen: open && pane === "hints" })
         .run(stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }))
-      if (!open) return update.run(HtmlCommand.focus(phoneLauncher(pane), done))
+      if (!open) return update.run(HtmlCommand.focus(phoneLauncher(m, pane), done))
       if (cameraOpen) return update.run(refreshReadings.make(), HtmlCommand.focus(PhoneSheetFocus, done))
       return m.tour && update || update.run(HtmlCommand.focus(PhoneSheetFocus, done))
     },
@@ -1091,7 +1092,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
       const update = $.evolve(closePhonePane).run(stopMotion.make(), setLabels.make({ layers: visibleLayers(m) }))
       if (outside) return update
-      return update.run(HtmlCommand.focus(phoneLauncher(pane), done))
+      return update.run(HtmlCommand.focus(phoneLauncher(m, pane), done))
     },
     PhoneToolsBack: $ => {
       const m = $.model, pane = activePhonePane(m)
@@ -1687,7 +1688,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         const pane = activePhonePane(m)
         if (pane) {
           if (m.inspector || m.cameraOpen) updateExplore({ inspector: null, cameraOpen: false })
-          return $.evolve(closePhonePane).run(stopMotion.make(), HtmlCommand.focus(phoneLauncher(pane), done))
+          return $.evolve(closePhonePane).run(stopMotion.make(), HtmlCommand.focus(phoneLauncher(m, pane), done))
         }
         if (m.clearView) return $.evolve({ clearView: false }).run(HtmlCommand.focus(ClearViewFocus, done))
       }
@@ -1810,7 +1811,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }
       const distanceRequired = requiresDistance(m.difficulty)
       if (!m.lockDraft && distanceRequired && !m.range.accepted) {
-        return $.evolve({ ...closePhonePane, missingGuess: { range: true }, phonePane: m.phone && "range" || null })
+        return $.evolve({ ...closePhonePane, missingGuess: { range: true }, phonePane: m.phone && "range" || null, rangeFromLock: m.phone })
           .run(HtmlCommand.focus(RangeFocus, done))
       }
       const atlas = sky.current()

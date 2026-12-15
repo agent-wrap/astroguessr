@@ -706,9 +706,10 @@ kbd {
 .gallery-card > .journal-thumbnail { width: 44px; height: 36px; }
 .gallery-card :is(strong, small) { display: block; }
 .gallery-card small, .gallery-source-credit { color: var(--dim); }
+.flight[data-phase="Gallery"] { --gallery-detail-width: min(300px, 31vw); }
 .gallery-detail {
   inset: auto var(--gutter) var(--bottom) auto;
-  width: min(300px, 31vw);
+  width: var(--gallery-detail-width);
   max-height: 56dvh;
   display: flex;
   flex-direction: column;
@@ -726,6 +727,12 @@ kbd {
   background: color-mix(in srgb, var(--mint) 8%, var(--eu-bg));
 }
 .gallery-detail .observation-blend { --result-inset: 0px; }
+@media (min-width: 781px) {
+  .flight[data-phase="Gallery"]:not([data-phone]) .projection-drawer {
+    right: calc(var(--gallery-detail-width) + 8px);
+    max-width: calc(100vw - clamp(240px, 26vw, 320px) - var(--gallery-detail-width) - 2 * var(--gutter) - 16px);
+  }
+}
 .flight[data-phase="Gallery"] .coordinate-ribbon { top: calc(var(--top) + 60px); }
 .flight[data-phase="Gallery"] .pilot { left: auto; right: var(--gutter); }
 .flight[data-phase="Gallery"] .survey-credit { bottom: max(3px, env(safe-area-inset-bottom)); }
