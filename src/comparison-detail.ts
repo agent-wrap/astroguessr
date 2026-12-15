@@ -1,9 +1,9 @@
 import { mosaicTiles, type MosaicBoard, type MosaicTile } from "./mosaic.js"
 
 type Rect = MosaicTile["bounds"]
-export type ComparisonDetailStatus = "preview" | "loading" | "detail"
+export type ComparisonDetailStatus = "preview" | "loading" | "detail" | "native"
 export type ComparisonDetail =
-  | { readonly kind: "mosaic"; readonly board: MosaicBoard; readonly bounds?: Rect }
+  | { readonly kind: "mosaic"; readonly board: MosaicBoard; readonly bounds?: Rect; readonly native?: true }
   | { readonly kind: "image"; readonly src: string; readonly width: number; readonly height: number; readonly bytes: number }
   | { readonly kind: "tiles"; readonly levels: readonly { readonly width: number; readonly height: number; readonly tiles: readonly MosaicTile[] }[] }
 
@@ -133,15 +133,15 @@ export function comparisonTileMesh(data: Float32Array, bounds: Rect) {
   return new Float32Array(vertices)
 }
 
-export function comparisonDetailCache<T>(
-  load: (tile: MosaicTile, signal: AbortSignal) => Promise<T | undefined>,
+export function comparisonDetailCache<T, Tile extends MosaicTile = MosaicTile>(
+  load: (tile: Tile, signal: AbortSignal) => Promise<T | undefined>,
   release: (texture: T) => void,
   changed: () => void,
 ) {
   const active = new Map<string, AbortController>()
   const cached = new Map<string, { readonly texture: T; readonly bytes: number }>()
   const failed = new Set<string>()
-  let desired: readonly MosaicTile[] = []
+  let desired: readonly Tile[] = []
   let bytes = 0
   let wake: ReturnType<typeof setTimeout> | undefined
 
@@ -200,7 +200,7 @@ export function comparisonDetailCache<T>(
     }
   }
 
-  function select(tiles: readonly MosaicTile[]) {
+  function select(tiles: readonly Tile[]) {
     if (tiles.length !== desired.length || tiles.some((tile, i) => tile.url !== desired[i]?.url)) {
       clearTimeout(wake)
       wake = undefined

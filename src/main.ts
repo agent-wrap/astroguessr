@@ -51,7 +51,7 @@ const DetailStatus = Schema.Literals(["idle", "refining", "resolution-limit"]) s
 const CatalogStatus = Schema.Literals(["off", "zoom-in", "loading", "ready", "limited", "empty", "unavailable"]) satisfies Schema.Codec<SimbadStatus>
 const Tour = Schema.Literals([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const Camera = Schema.Literals(["target", "guess", "field", "reset", "reveal", "north"])
-const BlendStatus = Schema.Literals(["loading", "image", "preview", "refining", "detail", "unavailable"])
+const BlendStatus = Schema.Literals(["loading", "image", "preview", "refining", "detail", "native", "unavailable"])
 const BlendPhase = Schema.Literals(["Guessing", "Reveal", "Review"])
 const blendReady = (status: typeof BlendStatus.Type) => status !== "loading" && status !== "unavailable"
 function comparisonStatus(status: import("./sky-comparison.js").ComparisonDetailStatus): typeof BlendStatus.Type {
@@ -62,6 +62,7 @@ function comparisonNotice(status: typeof BlendStatus.Type) {
   if (status === "preview") return "Observation preview"
   if (status === "refining") return "Loading image detail…"
   if (status === "detail") return "Higher detail visible"
+  if (status === "native") return "Roman release detail visible"
   return ""
 }
 const AimPose = Schema.Struct({ center: Coordinate, horizontalFov: Schema.Finite.check(Schema.isGreaterThan(0)),
@@ -872,7 +873,8 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
       if (current()) Queue.offerUnsafe(queue, M.GalleryReady({ request, status }))
     }
     if (!ui) return
-    const registration = yield* Effect.tryPromise(() => ui.loadGalleryRegistration(item))
+    const skyItem = item.kind === "mosaic-window" && gallery?.select(`roman:${item.round.board.id}`) || item
+    const registration = yield* Effect.tryPromise(() => ui.loadGalleryRegistration(skyItem))
     if (!current()) return
     if (registration.status !== "verified") {
       publish("unavailable")
@@ -880,13 +882,12 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
     }
     const renderer = yield* Effect.tryPromise(() => import("./sky-comparison.js"))
     const project = yield* Effect.tryPromise(() => import("./observation-registration.js"))
-    const entry = item.round
+    const entry = skyItem.round
     const source = yield* Effect.tryPromise(async signal => {
       if (entry.kind === "mosaic") {
         const decoded = await loadMosaicImage(entry.board, signal)
         if (Result.isFailure(decoded)) return undefined
-        if (item.kind === "mosaic-board") return decoded.success
-        return renderer.comparisonCrop(decoded.success, entry.crop.bounds)
+        return decoded.success
       }
       const image = new Image()
       image.src = frameSource(entry.observation)
@@ -917,10 +918,7 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
     mounted.layer.setDetailVisible(!originalOpen)
     const updateDetail = (status: import("./sky-comparison.js").ComparisonDetailStatus) => publish(comparisonStatus(status))
     if (entry.kind === "mosaic") {
-      if (item.kind === "mosaic-window") mounted.layer.setDetail({
-        kind: "mosaic", board: entry.board, bounds: entry.crop.bounds,
-      }, updateDetail)
-      else mounted.layer.setDetail({ kind: "mosaic", board: entry.board }, updateDetail)
+      mounted.layer.setDetail({ kind: "mosaic", board: entry.board, native: true }, updateDetail)
     } else {
       const detail = ui.galleryDetail(entry.observation, BASE)
       if (detail) mounted.layer.setDetail(detail, updateDetail)
@@ -2070,8 +2068,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const identity = () => h.img.class("identity-lockup").attrs({
       src: `${BASE}astroguessr-lockup.svg`, alt: "AstroGuessr", width: "1876", height: "280",
     })
+    const listedSelectionId = selectedItem && selectedItem.kind === "mosaic-window" && `roman:${selectedItem.round.board.id}` || m.galleryId
     const galleryCard = (item: GalleryItem) => h.li.key(item.id).children(
-      pressedButton(h, M.GallerySelect({ id: item.id }), item.id === m.galleryId, "gallery-card")
+      pressedButton(h, M.GallerySelect({ id: item.id }), item.id === listedSelectionId, "gallery-card")
         .attrs({ "data-gallery-id": item.id, title: `Open ${item.title} in the sky`,
           "aria-label": `${item.title} ${item.round.source}` }).children(
           galleryUi?.thumbnail(h, item.thumbnail, thumbnails, true),
@@ -2189,7 +2188,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             h.output.attr("for", "gallery-observation-blend").children(`${m.blendOpacity}%`)),
           h.input.attrs({ id: "gallery-observation-blend", type: "range", min: "0", max: "100", step: "1",
             value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation` }),
-          comparisonCopy && h.p.children(comparisonCopy),
+          comparisonCopy && h.p.attr("role", "status").children(comparisonCopy),
         ),
         !blendAvailable && h.p.attr("role", "status").children(
           blendUnavailable && "Aligned comparison unavailable. You can still browse the original image." || "Preparing aligned comparison…"),
@@ -2406,8 +2405,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         h.div.class("gallery-scroll").attrs({ tabindex: "0", role: "region", "aria-label": "Browse Gallery observations" }).children(
           h.h2.children("Featured observations"),
           h.ul.class("gallery-featured").children(...gallery.featured.map(galleryCard)),
-          h.h2.attr("id", "gallery-collection-title").children(`All observations · ${gallery.items.length}`),
-          h.ul.children(...gallery.items.map(galleryCard)),
+          h.h2.attr("id", "gallery-collection-title").children("More observations"),
+          h.ul.children(...gallery.items.filter(item => !gallery?.featured.includes(item)).map(galleryCard)),
         ),
       ),
       inGallery && h.section.class("gallery-detail instrument", phone && "phone-sheet phone-sheet-bottom")

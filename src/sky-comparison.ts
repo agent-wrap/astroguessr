@@ -3,6 +3,7 @@ import type { Point } from "./catalog.js"
 import { comparisonDetailCache, comparisonDetailTiles, comparisonTileMesh, visibleComparison,
   type ComparisonDetail, type ComparisonDetailStatus } from "./comparison-detail.js"
 import type { MosaicTile } from "./mosaic.js"
+import { mountRomanSkyDetail } from "./roman-sky-detail.js"
 export type { ComparisonDetail, ComparisonDetailStatus } from "./comparison-detail.js"
 
 export type ComparisonPlacement = (u: number, v: number) => Point | undefined
@@ -283,10 +284,12 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
   group.dataset["skyComparison"] = purpose
   group.setAttribute("aria-hidden", "true")
   group.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2"
+  const imageStack = doc.createElement("div")
   const canvas = doc.createElement("canvas")
   const svg = doc.createElementNS(ns, "svg")
   const surfaceStyle = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"
-  canvas.style.cssText = `${surfaceStyle};opacity:0;visibility:hidden`
+  imageStack.style.cssText = `${surfaceStyle};opacity:0`
+  canvas.style.cssText = `${surfaceStyle};visibility:hidden`
   svg.style.cssText = surfaceStyle
   function stroke(color: string, width: string) {
     const path = doc.createElementNS(ns, "path")
@@ -306,7 +309,8 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       else path.removeAttribute("d")
     }
   }
-  group.append(canvas, svg)
+  imageStack.append(canvas)
+  group.append(imageStack, svg)
   host.append(group)
 
   let placement: ComparisonPlacement | undefined
@@ -315,12 +319,22 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
   let view: Projection | undefined
   let opacity = 0, uploaded = false, disposed = false, lost = false
   let detail: ComparisonDetail | undefined
+  let roman: ReturnType<typeof mountRomanSkyDetail>
+  let romanFrame: number | undefined
   let detailStatus: ComparisonDetailStatus | undefined
   let onDetail: ((status: ComparisonDetailStatus) => void) | undefined
   let detailVisible = true, primary = true
   const world = new Map<number, Point | undefined>()
   const events = new AbortController()
   const cache = comparisonDetailCache(loadDetail, texture => surface?.release(texture), redraw)
+
+  function queueRomanRedraw() {
+    if (!window || romanFrame !== undefined) return
+    romanFrame = window.requestAnimationFrame(() => {
+      romanFrame = undefined
+      redraw()
+    })
+  }
 
   async function loadDetail(tile: MosaicTile, signal: AbortSignal) {
     const existing = surface
@@ -344,13 +358,14 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     onDetail?.(status)
   }
 
-  function reconcileDetail(mesh: Float32Array, dpr: number) {
+  function reconcileDetail(mesh: Float32Array, width: number, height: number) {
     if (!detail || !detailVisible || !primary || !source || !view || !surface) {
       cache.select([])
+      roman?.pause()
       publish("preview")
       return []
     }
-    const visible = visibleComparison(mesh, view.width * dpr, view.height * dpr)
+    const visible = visibleComparison(mesh, width, height)
     const planned = visible && comparisonDetailTiles(detail, visible, sourceSize(source), surface.textureLimit) || []
     const geometries = new Map<string, Float32Array>()
     const visibleTiles = planned.filter(tile => {
@@ -365,7 +380,9 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       return vertices && [{ vertices, texture }] || []
     })
     const shown = results.some(entry => entry.vertices.length)
-    publish(shown && "detail" || cache.pending() && "loading" || "preview")
+    if (!visible) roman?.pause()
+    const native = visible && roman?.paint(mesh, visible, width, height)
+    publish(native && "native" || shown && "detail" || cache.pending() && "loading" || "preview")
     return results
   }
 
@@ -381,6 +398,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     if (disposed || !view || !placement || !Number.isFinite(view.width) || !Number.isFinite(view.height) ||
         view.width <= 0 || view.height <= 0) {
       cache.select([])
+      roman?.pause()
       canvas.style.visibility = "hidden"
       drawOutline("")
       return
@@ -392,6 +410,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     drawOutline(mesh.outline)
     if (!surface || !texture || mesh.vertices.length === 0) {
       cache.select([])
+      roman?.pause()
       publish("preview")
       canvas.style.visibility = "hidden"
       return
@@ -400,7 +419,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     const w = Math.max(1, Math.round(view.width * dpr)), h = Math.max(1, Math.round(view.height * dpr))
     if (canvas.width !== w) canvas.width = w
     if (canvas.height !== h) canvas.height = h
-    surface.paint(mesh.vertices, w, h, reconcileDetail(mesh.vertices, dpr))
+    surface.paint(mesh.vertices, w, h, reconcileDetail(mesh.vertices, w, h))
     canvas.style.visibility = "visible"
   }
 
@@ -409,6 +428,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     lost = true
     uploaded = false
     cache.clear()
+    roman?.pause()
     surface = undefined
     canvas.style.visibility = "hidden"
   }, { signal: events.signal })
@@ -452,7 +472,14 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
     },
     setDetail(next?: ComparisonDetail, onStatus?: (status: ComparisonDetailStatus) => void) {
       if (disposed || purpose !== "registered") return
-      if (next !== detail) cache.clear()
+      if (next !== detail) {
+        cache.clear()
+        roman?.dispose()
+        roman = undefined
+        if (next?.kind === "mosaic" && next.native && !next.bounds) {
+          roman = mountRomanSkyDetail(imageStack, next.board, queueRomanRedraw)
+        }
+      }
       detail = next
       onDetail = onStatus
       detailStatus = undefined
@@ -469,6 +496,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       primary = visible
       if (!visible) {
         cache.select([])
+        roman?.pause()
         publish("preview")
       }
     },
@@ -479,7 +507,7 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       const entering = opacity === 0 && next > 0
       if (entering && !upload()) return false
       opacity = next
-      canvas.style.opacity = String(next)
+      imageStack.style.opacity = String(next)
       if (entering || next === 0) redraw()
       return true
     },
@@ -488,6 +516,8 @@ export function mountSkyComparison(host: HTMLElement, purpose: "guess" | "regist
       disposed = true
       events.abort()
       cache.clear()
+      roman?.dispose()
+      if (romanFrame !== undefined) window?.cancelAnimationFrame(romanFrame)
       surface?.dispose()
       surface = undefined
       view = undefined
