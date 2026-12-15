@@ -64,6 +64,8 @@ Survey IDs: `dss2`, `panstarrs`, `sdss9`, `2mass`, `allwise`, `fermi`, `erosita`
 
 Each item is a single path segment: `catalog:<observationId>` for a catalog image, `roman:<boardId>` for a Roman mosaic, or `roman:<boardId>:<x>:<y>:<width>:<height>` for a curated Roman window. Window coordinates and size refer to the board image, not the current viewport. The colons can be written literally or URL-escaped. A correctly formed ID must still match a public item in the installed catalog. An unavailable item is not an invalid URL. The link never supplies an image or provider address.
 
+The Gallery lists one card per Roman mosaic. Previous Roman window links still frame the window, but the sky can show the full mosaic. **Original** retains the window crop. Previous catalog links for the two mosaic renditions still open their original catalog selections.
+
 An item link can include `opacity=0` through `opacity=100`, an integer percentage. Omitting it uses 50% for a registered image; zero hides the registered image without changing the selection. A selection without verified registration still opens its sky location and image preview without pretending to overlay it.
 
 An item can also carry the same optional `v=1&s=…` sky state as Explore. Without it, the item opens at its default framing. If present, the versioned sky state restores the camera and public sky controls. Canonical query order is `opacity`, `v`, `s`. Example: `#/gallery/roman:large-magellanic-cloud:5264:373:1248:936?opacity=35`. The list fragment has no query. Links carry no list scroll position, flight data, local journal data, or credentials.

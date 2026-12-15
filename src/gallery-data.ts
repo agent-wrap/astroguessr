@@ -26,6 +26,10 @@ const featuredIds: readonly GalleryId[] = [
   "catalog:4c3c6aa26233", "roman:large-magellanic-cloud", "catalog:euclid-ic342",
   "catalog:703095ee9c26", "catalog:spitzer-m51", "roman:galactic-center",
 ]
+const mosaicCatalogIds = new Map([
+  ["a875e8e469f9", "large-magellanic-cloud"],
+  ["de8cd1f63d53", "galactic-center"],
+])
 
 const sortId = (a: { readonly id: string }, b: { readonly id: string }) => a.id.localeCompare(b.id, "en")
 
@@ -68,7 +72,12 @@ export function createGallery(catalog: readonly Observation[], boards: readonly 
     const item = items.get(id)
     return item && [item] || []
   })
-  return { items: [...items.values()], featured, select: id => items.get(id) }
+  const listed = [...items.values()].filter(item => {
+    if (item.kind === "mosaic-window") return false
+    if (item.kind === "mosaic-board") return true
+    return !items.has(`roman:${mosaicCatalogIds.get(item.round.observation.id)}`)
+  })
+  return { items: listed, featured, select: id => items.get(id) }
 }
 
 export async function loadGalleryRegistration(item: GalleryItem): Promise<RevealRegistration> {

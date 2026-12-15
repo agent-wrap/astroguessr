@@ -99,12 +99,15 @@ See the [README](README.md) for setup and credits.
   **Observation** to see it separately. Use **Details** on compact screens
   for scores and viewpoints.
   Zoom into a Roman result for more detail where local tiles are available.
-- Open **Gallery** to browse all observations, including Roman boards and
-  windows. Selecting a card opens it in the sky; scrolling the list does not
+- Open **Gallery** to browse observations, with one card per Roman mosaic.
+  Older Roman window links still open at the window's sky position and scale.
+  Selecting a card opens it in the sky; scrolling the list does not
   move the camera. **Peek at sky** hides the image without losing its opacity.
   **Return to target** restores the target center without resetting blend or scale.
-  Zoom in to load finer image tiles where available. A preview stays in place
-  while detail loads or when it is unavailable. **Original** opens an image-only
+  Zoom in to load finer image tiles where available. Roman mosaics start with
+  local tiles, then show official STScI detail at higher zoom when available.
+  Local imagery stays visible if STScI tiles are slow or unavailable.
+  **Original** opens an image-only
   view, including for images without verified sky alignment. Pan, zoom or
   choose **Fit** there without changing your sky view. **Close** or `Escape`
   returns to the same selection and blend.
