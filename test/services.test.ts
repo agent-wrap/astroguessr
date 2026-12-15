@@ -98,6 +98,28 @@ await test("two pending sky mounts only install the current request", async () =
   assert.deepEqual(mounted, ["newer"])
 })
 
+await test("sky preparation starts before the view mount frames finish", async () => {
+  const steps: string[] = []
+  const skyLayer = SkySession.layer(() => {
+    steps.push("prepare")
+    return Promise.resolve({
+      startAtlas: () => atlas, boundary: { matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rows: [], names: {} },
+      mountLabels: () => assert.fail("labels are not requested by this installer"),
+    })
+  }, () => {
+    steps.push("frame")
+    return Promise.resolve()
+  }).pipe(Layer.provide(SurveyReader.layer()))
+  await Effect.runPromise(Effect.gen(function*() {
+    const sky = yield* SkySession
+    yield* sky.mount(() => {
+      steps.push("install")
+      return Result.succeed({ atlas, dispose: noop })
+    })
+  }).pipe(Effect.provide(skyLayer)))
+  assert.deepEqual(steps, ["prepare", "frame", "frame", "install"])
+})
+
 await test("a failed sky installer returns its cause and can be retried", async () => {
   await Effect.runPromise(Effect.gen(function*() {
     const sky = yield* SkySession

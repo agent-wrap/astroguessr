@@ -95,10 +95,12 @@ function makeSky(prepare: (signal: AbortSignal) => Promise<PreparedSky>, nextFra
     mount: (install: (driver: SkyDriver) => Result.Result<{ atlas: Atlas; dispose: () => void }, unknown>) => Effect.tryPromise({
       try: async caller => {
         const signal = AbortSignal.any([session.signal, caller])
+        if (signal.aborted) return Result.succeed(false)
         const token = Symbol()
         mounting = token
+        const prepared = warm()
         if (await nextFrame(signal) === false || await nextFrame(signal) === false) return Result.succeed(false)
-        const driver = await warm()
+        const driver = await prepared
         if (signal.aborted || mounting !== token) return Result.succeed(false)
         if (Result.isFailure(driver)) return Result.fail(driver.failure)
         const previous = active
