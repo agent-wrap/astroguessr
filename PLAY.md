@@ -4,6 +4,27 @@ See the [README](README.md) for setup and credits.
 
 ## Controls
 
+### Phone controls
+
+- Use **Image tools** for zoom, Fit, Fill and Source in Observation.
+  Use **Guess** or the preview to switch to the sky. Open **Help** for music or Tutorial.
+- Use the top toolbar to open **Camera**, **Projection**, **Surveys** or **Overlays**.
+  Only one sheet opens at a time. Use **Close**, tap the exposed sky, or press `Escape`.
+  Drag or pinch the exposed sky while a sheet is open.
+- On Hard and above, use **Estimate** to set the distance. Check **Range required** or
+  **Range set** beside it. **Lock Coordinates** stays in the bottom bar.
+- Use **Details** in Reveal or Review for scores, viewpoints, the aligned blend and Science & credits.
+  **Next observation** or **Back to ASTRODEX** stays in the bottom bar.
+- In Explore, use **Go to coordinates** or **Share view** to open a sheet.
+  In Gallery, choose a card in **Browse** to close the list and return to the sky.
+  Use **Sky tools** on narrow phones to switch the toolbar, and **Selection** for the blend and credit.
+  **Original** opens the separate image viewer.
+- Use **Clear view** to hide secondary controls. The aim, required range and Lock action stay available
+  in Guess. The next action stays available in Reveal and Review. Use **Restore controls** or `Escape`
+  to return to the bars. Clear view does not change the camera, blend or survey layers.
+
+### General controls
+
 - Choose **Easy**, **Medium**, **Hard**, **Hardcore**, or **Singularity**, select one or more
   telescope sources (all are selected initially), then select **Start**.
   Easy and Medium score only your sky aim, up to 5,000 points. Hard,

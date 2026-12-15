@@ -61,12 +61,15 @@ export function bindTourSpotlight(app: HTMLElement) {
       left: frame.left - 17, top: frame.top - 17, right: frame.right + 17, bottom: frame.bottom + 17,
     }
     const size = tip.getBoundingClientRect()
-    const { left, top } = placeTourTip(target, size, viewport, keepClear)
-    tip.style.left = `${left}px`
-    tip.style.top = `${top}px`
+    let left = size.left, top = size.top
+    if (!tip.closest("[data-phone]")) {
+      ({ left, top } = placeTourTip(target, size, viewport, keepClear))
+      tip.style.left = `${left}px`
+      tip.style.top = `${top}px`
+    }
     const holes = [target]
     if (frame) {
-      const hud = app.querySelectorAll(".lock-console, .coordinate-ribbon, .utility, .help-tools, .pip-hit, .pip-size")
+      const hud = app.querySelectorAll(".phone-top, .phone-bottom, .lock-console, .coordinate-ribbon, .utility, .help-tools, .pip-hit, .pip-size")
       holes.push(...fitTourSky(frame, viewport, [target, { left, top, right: left + size.width, bottom: top + size.height },
         ...Array.from(hud, item => item.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0)]))
     }
