@@ -167,14 +167,13 @@
 }
 .flight[data-phone] .phone-sheet .result-body { display: block; }
 .flight[data-phone] .phone-sheet .result-copy { display: block; overflow: visible; }
-.flight[data-phone] .phone-sheet .result-header h3 { margin: 4px 0; font-size: 18px; }
 .flight[data-phone] .phone-sheet .observation-blend { grid-template-columns: minmax(0, 1fr); }
 .flight[data-phone] .phone-sheet .observation-blend-head { display: flex; }
 .flight[data-phone] .phone-science summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
 .flight[data-phone] .phone-range :is(.native-range, .range-help summary) { min-height: 44px; }
 .flight[data-phone] .phone-range .eu-slider-ctrl { min-height: 44px; }
 .flight[data-phone] .phone-sheet .gallery-scroll { min-height: 0; }
-.flight[data-phone] .phone-sheet .gallery-detail-copy { padding: 6px 0; }
+.flight[data-phone] .phone-sheet .gallery-detail-copy { min-height: 0; padding: 6px 0; }
 .flight[data-phone] .phone-sheet .gallery-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .flight[data-phone] .view[data-primary="false"],
@@ -235,6 +234,33 @@
 .flight[data-phone][data-tour] .phone-top:has(.phone-identity) .phone-clear { visibility: hidden; }
 
 .phone-launch-actions { display: none; }
+@media (pointer: coarse) {
+  .flight[data-fui] .eu-btn.frame-toggle { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 550px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
+  .flight { --phone-footer-height: calc(44px + env(safe-area-inset-bottom)); }
+  .flight .survey-credit {
+    inset-inline: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+    background: var(--eu-bg);
+  }
+  .flight[data-phone] .survey-credit { inset: auto; }
+  .survey-credit a {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .launch:has(.phone-launch-actions) { bottom: var(--phone-footer-height); }
+  .flight .credits-page { bottom: max(var(--bottom), var(--phone-footer-height)); }
+  .flight .flight-report {
+    top: calc((100% - var(--phone-footer-height)) / 2);
+    max-height: calc(100% - var(--phone-footer-height) - 2 * var(--gutter));
+  }
+}
 @media (max-width: 550px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {
   .launch:has(.phone-launch-actions) {
     display: grid;
@@ -254,7 +280,7 @@
     display: grid;
     justify-items: center;
     gap: 4px;
-    padding: 4px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    padding: 4px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
     background: var(--plate);
     border-top: 1px solid var(--edge-strong);
   }

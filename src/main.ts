@@ -2086,6 +2086,11 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const galleryOriginal = () => selectedItem && button("Original", M.GalleryOriginalOpen()).key("gallery-original").attrs({
       "data-gallery-original-trigger": selectedItem.id, "aria-haspopup": "dialog",
     })
+    const galleryCredit = () => selectedItem && [
+      h.h2.children(selectedItem.title),
+      h.p.class("gallery-source-credit").children(selectedItem.round.observation.credit, " · ",
+        h.a.attrs({ href: selectedItem.round.observation.source, target: "_blank", rel: "noreferrer" }).children("Original source")),
+    ]
     const lockCommit = () => h.div.class("lock-commit").children(
       h.span.attrs({ id: "lock-status", role: "status" }).children(lockCopy),
       actionButton(h, M.Submit(), { className: "commit", variant: "primary" }).ref(LockFocus)
@@ -2235,9 +2240,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         m.routeNotice && h.p.attr("role", "status").children(m.routeNotice),
         !selectedItem && !m.routeNotice && h.p.children("Choose an observation to open it in the sky."),
         selectedItem && h.div.class("gallery-detail-copy").children(
-          h.h2.children(selectedItem.title),
-          h.p.class("gallery-source-credit").children(selectedItem.round.observation.credit, " · ",
-            h.a.attrs({ href: selectedItem.round.observation.source, target: "_blank", rel: "noreferrer" }).children("Original source")),
+          !phone && galleryCredit(),
           blendAvailable && h.div.class("observation-blend").children(
             h.div.class("observation-blend-head").children(h.label.attr("for", "gallery-observation-blend").children("Sky ↔ Observation"),
               h.output.attr("for", "gallery-observation-blend").children(`${m.blendOpacity}%`)),
@@ -2247,6 +2250,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           ),
           !blendAvailable && h.p.attr("role", "status").children(
             blendUnavailable && "Aligned comparison unavailable. You can still browse the original image." || "Preparing aligned comparison…"),
+          phone && galleryCredit(),
           !phone && m.shareLink && sharing("Gallery link"),
         ),
         selectedItem && h.div.key("gallery-actions").class("gallery-actions").children(
@@ -2563,13 +2567,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       (reveal || reviewing) && round && result && h.section.class("result-console instrument", phone && "phone-sheet phone-sheet-bottom")
         .attrs({ "aria-labelledby": "target-title", ...(phone && sheetAttrs("details")), hidden: present(phone && pane !== "details") }).children(
         phone && sheetHeading("details", "Result details"),
-        h.span.class("result-layout-reserve").attr("aria-hidden", "true"),
+        !phone && h.span.class("result-layout-reserve").attr("aria-hidden", "true"),
         h.div.class("result-body", phone && "phone-sheet-body").children(
           !phone && reveal && m.sessionOnly && h.p.class("journal-notice").attr("role", "status")
             .children("Journal storage was unavailable. This attempt was saved for the original browser session only."),
-          h.div.class("result-header").attr("id", "comparison-result-header").children(
+          !phone && h.div.class("result-header").attr("id", "comparison-result-header").children(
             h.span.class("channel").children(reviewing && "ASTRODEX / SAVED ATTEMPT" || "TARGET VERIFIED"),
-            phone && h.h3.children(round.name), !phone && h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
+            h.h1.ref(RevealFocus).attrs({ id: "target-title", tabindex: "-1" }).children(round.name),
             h.p.class("result-points").children(reviewing && "Saved score: " || "Points: ",
               comparison && comparison.points || `Sky ${number.format(result.direction)} / 5,000`),
           ),
