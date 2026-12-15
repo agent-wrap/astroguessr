@@ -2484,7 +2484,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           href: "https://aladin.cds.unistra.fr/AladinLite/", target: "_blank", rel: "noreferrer",
         }).children("Aladin Lite"), h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
           href: `${BASE}#/credits`, target: skyPage && "_blank" || undefined, rel: skyPage && "noopener" || undefined,
-        }).children("Credits")),
+        }).children("Credits"), h.span.attr("aria-hidden", "true").children("·"), h.a.attrs({
+          href: "https://github.com/agent-wrap/astroguessr", target: "_blank", rel: "noopener noreferrer",
+        }).children("Source")),
       guessing && m.tour > 0 && h.div.class("tour-mask").attr("aria-hidden", "true"),
       tip(),
     )

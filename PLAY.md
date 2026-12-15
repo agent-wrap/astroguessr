@@ -78,7 +78,8 @@ See the [README](README.md) for setup and credits.
   **Share view** copies the selection and sky settings. **Credits** lists the
   image sources, licenses, software, data and design references. The
   **Made with Droid** footer link opens Factory in a new tab without
-  changing your current view.
+  changing your current view. The **Source** link opens the AstroGuessr
+  repository on GitHub in a new tab.
 - **Hints** gives up to two optional clues. The guide opens on the
   first visit and points to the **Guess** preview. Use **Previous** and
   **Next** to move between steps, **Finish** to end the guide, or **Skip tour**
