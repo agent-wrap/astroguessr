@@ -281,6 +281,7 @@ const loadRouteFeature = Command.make("LoadRouteFeature", {
   args: { hash: Schema.String, feature: Schema.Literals(["gallery", "credits"]), catalog: Catalog },
 }, ({ hash, feature, catalog }) => Effect.gen(function*() {
   if (feature === "gallery" && !galleryUi) {
+    yield* Effect.forkDetach(sky.warm.pipe(Effect.ignore))
     const ui = yield* Effect.tryPromise(() => import("./gallery-ui.js"))
     if (!galleryUi) {
       gallery = ui.createGallery(catalog, boards)
@@ -2489,6 +2490,30 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
 }
 
 return Effect.gen(function*() {
+  yield* Effect.acquireRelease(Effect.sync(() => {
+    const lifecycle = new AbortController()
+    let hoverStarted = false
+    function warmOnIntent(event: Event) {
+      if (!(event.target instanceof Element) || !event.target.closest(".launch-play button:enabled")) return
+      if (event instanceof PointerEvent) {
+        if (!event.isPrimary || event.type === "pointerdown" && event.button !== 0) return
+        if (event.type === "pointermove") {
+          if (hoverStarted || event.pointerType !== "mouse" || event.buttons !== 0) return
+          const connection = "connection" in navigator && navigator.connection
+          if (connection && typeof connection === "object") {
+            if ("saveData" in connection && connection.saveData === true) return
+            if ("effectiveType" in connection && connection.effectiveType !== "4g") return
+          }
+          hoverStarted = true
+        }
+      } else if (!(event instanceof KeyboardEvent) || event.repeat || event.key !== "Enter" && event.key !== " ") return
+      Effect.runFork(sky.warm.pipe(Effect.ignore))
+    }
+    for (const type of ["pointermove", "pointerdown", "keydown"]) {
+      app.addEventListener(type, warmOnIntent, { signal: lifecycle.signal })
+    }
+    return lifecycle
+  }), lifecycle => Effect.sync(() => lifecycle.abort()))
   controls = yield* Effect.acquireRelease(
     Effect.sync(() => bindMotionControls(app, sky.current)),
     binding => Effect.sync(binding.destroy),
