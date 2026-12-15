@@ -34,10 +34,13 @@ await test("notice links match shipped paths under the host base and core credit
   assert.ok(entries.some(entry => entry.title === "Made with Droid"))
   assert.ok(entries.some(entry => entry.title === "Aladin Lite" && entry.description.includes("LGPL-3.0-or-later")))
   const notices = entries.flatMap(entry => entry.links).filter(link => link.href.startsWith("/custom/"))
-  assert.deepEqual(notices.map(link => link.href), ["/custom/sky-credits.txt", "/custom/music-credits.txt"])
+  assert.deepEqual(notices.map(link => link.href), ["/custom/sky-credits.txt", "/custom/music-credits.txt", "/custom/third-party-licenses.txt"])
+  const terms = new Map([["sky-credits.txt", /creativecommons\.org\/licenses\//], ["music-credits.txt", /creativecommons\.org\/licenses\//],
+    ["third-party-licenses.txt", /GNU LESSER GENERAL PUBLIC LICENSE/]])
   for (const notice of notices) {
-    const text = await readFile(new URL(`../public/${notice.href.slice("/custom/".length)}`, import.meta.url), "utf8")
-    assert.match(text, /creativecommons\.org\/licenses\//)
+    const file = notice.href.slice("/custom/".length)
+    const text = await readFile(new URL(`../public/${file}`, import.meta.url), "utf8")
+    assert.match(text, terms.get(file) ?? /^$/)
   }
 })
 

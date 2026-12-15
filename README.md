@@ -38,3 +38,28 @@ Thank you to the scientists, engineers, and archive teams who publish calibrated
 observations, preserve their metadata, and serve the maps that make this game
 possible. See [full credits, survey terms, and science notes](SCIENCE.md#credits)
 for the missions, archives, all ten surveys, software, artwork, and music.
+
+## License
+
+AstroGuessr's own code is available under the [MIT License](LICENSE). The
+license does not cover the third-party material in this repository and in
+the built site:
+
+- The adapted sky-label data in `src/sky-label-data/` is CC BY-SA 4.0. See the
+  [sky-label notice](public/sky-credits.txt).
+- Observation images, Roman mosaics, launch artwork and music keep their own
+  credits and terms. See the [credits](SCIENCE.md#credits) and the
+  [music notice](public/music-credits.txt).
+- Bundled software and fonts keep their own licenses: Aladin Lite
+  (LGPL-3.0-or-later), Effect and Effect UI (MIT), EVA-UI Modern (MIT), and
+  Geist and Geist Mono (OFL-1.1). The site ships the full texts in
+  [`third-party-licenses.txt`](public/third-party-licenses.txt). After a change
+  to a bundled dependency, run `npm run licenses`; the build fails if the
+  notice is out of date.
+
+AstroGuessr is a non-commercial project. Live sky layers stream from their
+providers under each provider's terms. The default DSS2 layer is CC BY-NC-SA
+4.0, which does not allow for-profit use, and SDSS requires approval from the
+Astrophysical Research Consortium for commercial use. If you host a version
+for commercial use, remove these layers or get permission first. See the
+[survey register](SURVEYS.md#current-layer-register) for each layer's terms.

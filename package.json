@@ -5,11 +5,12 @@
   "engines": { "node": ">=22.19.0" },
   "scripts": {
     "dev": "vite",
-    "build": "npm run lint && npm run check:types && tsx scripts/check-catalog.ts && tsx --test test/supplemental-catalog.test.ts && vite build",
+    "build": "npm run lint && npm run check:types && tsx scripts/check-catalog.ts && tsx scripts/third-party-licenses.ts --check && tsx --test test/supplemental-catalog.test.ts && vite build",
     "lint": "npm run prepare:vendor-types && eslint . --max-warnings 0",
     "prepare:vendor-types": "tsc -p tsconfig.effect-ui.json",
     "typecheck": "npm run prepare:vendor-types && npm run check:types",
     "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.declarations.json",
+    "licenses": "tsx scripts/third-party-licenses.ts",
     "preview": "vite preview",
     "test": "tsx --test test/*.test.ts"
   },

@@ -178,7 +178,11 @@ export function creditSections(base: string, catalog?: CatalogCredits): readonly
         link("Original track and attribution", "https://www.scottbuckley.com.au/library/hymn-to-the-dawn/"), link("CC BY 4.0", ccBy),
         link("Full music attribution", notice("music-credits.txt"))),
     ] },
-    { id: "software", title: "Software and tools", description: "Thank you to the maintainers who make these tools available.", entries: software },
+    { id: "software", title: "Software and tools", description: "Thank you to the maintainers who make these tools available.", entries: [...software,
+      entry("licenses", "Licenses", "AstroGuessr code: MIT. Bundled software and fonts: their own licenses.",
+        "Full license texts for Aladin Lite (LGPL-3.0-or-later with the GNU GPL), Effect, Effect UI, EVA-UI Modern and Vite (MIT), and Geist and Geist Mono (OFL-1.1).",
+        link("Third-party license texts", notice("third-party-licenses.txt")), link("AstroGuessr MIT license", `${repository}/blob/main/LICENSE`)),
+    ] },
     { id: "inspiration", title: "Inspiration", description: "These references inspired interaction design. This credit does not imply that their code or assets were used for these interactions.", entries: [
       entry("wwt", "Foreground and survey blending", "AAS WorldWide Telescope.",
         "Its foreground/survey crossfade inspired the blend. Peeking at the underlying sky without losing the chosen blend is AstroGuessr’s adaptation.",
