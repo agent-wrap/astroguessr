@@ -24,7 +24,7 @@ import { reconstructSavedAttempt } from "./saved-attempt.js"
 import { acceptRangeInput, initialRange, lockedGuess } from "./lock.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
-import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, type FrameBounds } from "./frame-controls.js"
+import { defaultRevealOpacity, frameControlWidth, maxFrameControlWidth, nextObservationOpacity, observationOpacityInput, positionFrameControl, type FrameBounds } from "./frame-controls.js"
 import { CatalogReader } from "./catalog-reader.js"
 import { loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
@@ -554,12 +554,19 @@ function bindFrameControl(atlas: Atlas) {
       frame = 0
       const view = app.querySelector("main")
       const control = view?.querySelector(".flight-frame-control")
-      if (!(view instanceof HTMLElement) || !(control instanceof HTMLElement) || !control.offsetWidth) return
-      const size: Point = [control.offsetWidth, control.offsetHeight]
-      const bounds = atlas.observationFrame()
-      const guessing = view.dataset["phase"] === "Guessing"
-      const fits = !guessing || guessFrameControlFits(view.clientWidth, size[0], control.hasAttribute("data-positioned"), bounds)
-      const placed = fits && positionFrameControl(view.clientWidth, view.clientHeight, size, frameControlBlocks(view), bounds)
+      if (!(view instanceof HTMLElement) || !(control instanceof HTMLElement)) return
+      const comparison = view.dataset["phase"] === "Guessing" && "guess" || "registered"
+      const image = view.querySelector(`[data-sky-comparison="${comparison}"] svg path[d]`)?.getBoundingClientRect()
+      const origin = view.getBoundingClientRect()
+      const bounds: FrameBounds | undefined = image && image.width > 0 &&
+        [image.left - origin.left, image.top - origin.top, image.right - origin.left, image.bottom - origin.top] || undefined
+      const width = frameControlWidth(view.clientWidth, control.hasAttribute("data-positioned"), bounds)
+      if (width !== undefined) {
+        control.style.setProperty("--frame-control-width", `${width}px`)
+        control.toggleAttribute("data-compact", width < 168)
+      }
+      const placed = width !== undefined && positionFrameControl(view.clientWidth, view.clientHeight,
+        [width, control.offsetHeight], frameControlBlocks(view), bounds)
       if (!placed) {
         control.removeAttribute("data-positioned")
         return
@@ -812,7 +819,7 @@ const steer = Command.make("Steer", { args: {
     let controlSize: Point | undefined
     if (control instanceof HTMLElement) {
       // The status message can be shorter than the loaded range and its readout.
-      controlSize = [control.offsetWidth, Math.max(control.offsetHeight, 54)]
+      controlSize = [Math.min(maxFrameControlWidth, view.clientWidth - 16), Math.max(control.offsetHeight, 54)]
     }
     if (atlas === sky.current()) {
       if (action === "target") atlas?.target(blocks, controlSize)

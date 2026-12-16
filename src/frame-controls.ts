@@ -30,13 +30,15 @@ export function projectedFrame(project: (point: Point) => Point | undefined, pla
 
 const intersects = (a: FrameBounds, b: FrameBounds) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 export const frameControlGap = 8
+export const maxFrameControlWidth = 232
 
-export function guessFrameControlFits(viewWidth: number, controlWidth: number, shown: boolean, frame?: FrameBounds) {
-  if (!frame) return false
+export function frameControlWidth(viewWidth: number, shown: boolean, frame?: FrameBounds): number | undefined {
+  if (!frame) return undefined
   const visibleWidth = Math.min(viewWidth, frame[2]) - Math.max(0, frame[0])
-  // Reserve extra room on entry so small projection changes cannot toggle the control at the fit boundary.
-  const entryMargin = !shown && 12 || 0
-  return visibleWidth >= controlWidth + entryMargin
+  const width = Math.floor(Math.min(maxFrameControlWidth, viewWidth - 2 * frameControlGap, visibleWidth))
+  // The compact plate needs room for a 44px input, the percent, and its edges.
+  if (width >= 80 + (!shown && 4 || 0)) return width
+  return undefined
 }
 
 export function positionFrameControl(

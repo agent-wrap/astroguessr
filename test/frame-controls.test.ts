@@ -1,22 +1,26 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, projectedFrame, type FrameBounds } from "../src/frame-controls.js"
+import { defaultRevealOpacity, frameControlWidth, nextObservationOpacity, observationOpacityInput, positionFrameControl, projectedFrame, type FrameBounds } from "../src/frame-controls.js"
 
 await test("projects the image perimeter, not just the four corners", () => {
   assert.deepEqual(projectedFrame(p => p, (u, v) => [100 + u * 80, 200 + v * 40 + 10 * Math.sin(Math.PI * u)]),
     [100, 200, 180, 250])
 })
 
-await test("Guess waits until the visible image can fit the full control with room to spare", () => {
-  const fits = (width: number, shown = false) => guessFrameControlFits(360, 232, shown, [10, 80, 10 + width, 210])
-  assert.equal(guessFrameControlFits(360, 232, false), false)
-  assert.equal(fits(44), false)
-  assert.equal(fits(231, true), false)
-  assert.equal(fits(232, true), true)
-  assert.equal(fits(243), false)
-  assert.equal(fits(244), true)
-  assert.equal(guessFrameControlFits(360, 232, true, [-100, 80, 200, 210]), false)
-  assert.equal(guessFrameControlFits(220, 204, false, [-20, 80, 300, 210]), true)
+await test("caps the whole opacity plate at visible frame width and leaves tiny frames to Camera", () => {
+  const widthAt = (width: number, shown = false) => frameControlWidth(360, shown, [10, 80, 10 + width, 210])
+  assert.equal(frameControlWidth(360, false), undefined)
+  assert.equal(widthAt(44), undefined)
+  assert.equal(widthAt(79.9, true), undefined)
+  assert.equal(widthAt(82, true), 82)
+  assert.equal(widthAt(83), undefined)
+  assert.equal(widthAt(84), 84)
+  assert.equal(widthAt(91.9), 91)
+  assert.equal(widthAt(212.1), 212)
+  assert.equal(widthAt(244), 232)
+  assert.equal(frameControlWidth(360, true, [-100, 80, 110, 210]), 110)
+  assert.equal(frameControlWidth(220, false, [-20, 80, 300, 210]), 204)
+  assert.equal(frameControlWidth(360, true, [400, 80, 500, 210]), undefined)
 })
 
 await test("centers the slider immediately below a visible frame", () => {
