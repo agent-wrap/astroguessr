@@ -25,8 +25,8 @@ const { observations, boards } = await Effect.runPromise(Effect.gen(function*() 
 const gallery = createGalleryWithApodSky(observations, boards)
 
 await test("each APOD date reopens a verified Gallery image with original release provenance", async () => {
-  assert.equal(Object.keys(matches).length, 21)
-  assert.equal(new Set(Object.values(matches).map(match => match.galleryId)).size, 11)
+  assert.equal(Object.keys(matches).length, 23)
+  assert.equal(new Set(Object.values(matches).map(match => match.galleryId)).size, 12)
   assert.equal(matches["2023-01-15"]?.galleryId, "catalog:b1b810dfa3d1")
   assert.equal(matches["2023-12-14"]?.galleryId, "catalog:d0f4c5b788ef")
   assert.deepEqual(matches["2005-04-28"], matches["2008-01-05"])
@@ -36,6 +36,8 @@ await test("each APOD date reopens a verified Gallery image with original releas
   assert.equal(matches["2005-04-25"]?.galleryId, "catalog:e4ac689daa0d")
   assert.deepEqual(matches["2005-04-25"], matches["2007-12-09"])
   assert.deepEqual(matches["2005-04-25"], matches["2018-12-02"])
+  assert.deepEqual(matches["2005-04-25"], matches["2022-09-25"])
+  assert.equal(matches["2026-12-10"]?.galleryId, "roman:galactic-center")
   assert.equal(matches["2022-09-07"], undefined)
   for (const { galleryId, releaseUrl, credit, license } of Object.values(matches)) {
     const item = gallery.select(galleryId)

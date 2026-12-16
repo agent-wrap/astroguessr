@@ -83,6 +83,12 @@
     "credit": "NASA, ESA, CSA, and STScI",
     "license": "CC BY 4.0 (cropped/resized where indicated)"
   },
+  "2022-09-25": {
+    "galleryId": "catalog:e4ac689daa0d",
+    "releaseUrl": "https://esahubble.org/images/heic0506b/",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "license": "CC BY 4.0; resized"
+  },
   "2023-01-15": {
     "galleryId": "catalog:b1b810dfa3d1",
     "releaseUrl": "https://esahubble.org/images/heic0515a/",
@@ -124,5 +130,11 @@
     "releaseUrl": "https://science.nasa.gov/asset/roman/carina-nebula-complex/",
     "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Joseph DePasquale (STScI), Alyssa Pagan (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)",
     "license": "NASA media usage guidelines; resized"
+  },
+  "2026-12-10": {
+    "galleryId": "roman:galactic-center",
+    "releaseUrl": "https://science.nasa.gov/asset/roman/galactic-center/",
+    "credit": "Image: NASA, STScI, Caltech/IPAC; Image Processing: Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)",
+    "license": "NASA media usage guidelines; resized or re-encoded as WebP"
   }
 }
