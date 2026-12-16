@@ -110,6 +110,13 @@ must beat translated controls by at least 50%. See `science/apod-proof.json`.
 To regenerate the set, run `.venv/bin/python science/build_apod.py .cache/apod`.
 The Gallery and revealed observations link to the dated APOD and original release.
 
+The Daily APOD challenge uses the checked-in schedule in `src/daily-apod.ts`.
+Keep active and past schedule periods unchanged. Add a period with a future UTC
+activation date to change the rotation. Pin a verified observation to its actual
+APOD date in that period when it is available before activation. Do not use the
+general archive index as a playable pool. If new clues change regular flight
+pools, preserve the prior version's eligibility so its seeded rounds still open.
+
 Gallery registration uses the same verified footprint and pixel mapping at
 every zoom. The local detail pyramid for 15 catalog images contains 2,852
 WebP tiles (154,080,858 bytes total). The top level preserves the pinned

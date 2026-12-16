@@ -28,6 +28,12 @@ See the [README](README.md) for setup and credits.
 
 ### General controls
 
+- Select **Daily APOD Challenge** for one Medium round per UTC day. Guess
+  the sky position for up to 5,000 points. The browser can reopen your
+  round or result. The archive rotation repeats images. After you lock,
+  the result shows the image's APOD publication date separately from the
+  challenge date.
+
 - Choose **Easy**, **Medium**, **Hard**, **Hardcore**, or **Singularity**, select one or more
   telescope sources (all are selected initially), then select **Start**.
   Easy and Medium score only your sky aim, up to 5,000 points. Hard,
