@@ -91,6 +91,14 @@
 }
 .phone-lock small { color: inherit; font: 11px/13px var(--mono); text-transform: none; }
 .phone-lock .commit small { white-space: normal; }
+.phone-flight-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.flight[data-phone][data-mode="Observation"] .phone-flight-actions > :not(.phone-view-switch) { visibility: hidden; }
+.flight[data-phone] .phone-flight-actions .phone-view-switch { align-self: end; height: 44px; }
+.flight[data-phone] .phone-flight-actions .phone-view-switch:active { transform: none; }
 
 .flight[data-fui][data-phone][data-phase][data-mode] > .phone-sheet {
   grid-area: 2 / 1;
@@ -234,7 +242,7 @@
 .flight[data-phone] .tour-tip .tip-actions[data-guide-target] {
   grid-template-columns: repeat(3, max-content) minmax(0, 1fr);
 }
-.flight[data-fui][data-phone] .tour-tip .tip-actions[data-guide-target] :is(.commit, .phone-guess) {
+.flight[data-fui][data-phone] .tour-tip .tip-actions[data-guide-target] :is(.commit, .phone-view-switch) {
   width: 100%;
   min-width: 44px;
   white-space: normal;
