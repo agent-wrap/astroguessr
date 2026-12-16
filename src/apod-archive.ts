@@ -1,4 +1,5 @@
 import { Effect, Result, Schema } from "effect"
+import { decodeApodImages, decodeApodSky, readApodManifest, type ApodImage } from "./apod-media.js"
 import type { GalleryCollection, GalleryItem } from "./gallery-data.js"
 
 const ApodEntry = Schema.Struct({
@@ -25,8 +26,9 @@ export type ArchiveFilters = Readonly<{
   telescope: string
   objectType: string
   photographer: string
+  viewableOnly?: boolean
 }>
-export type ArchiveField = keyof ArchiveFilters
+export type ArchiveField = Exclude<keyof ArchiveFilters, "viewableOnly">
 export type ArchiveStatus = "idle" | "loading" | "ready" | "unavailable"
 
 export const archivePageSize = 20
@@ -71,10 +73,14 @@ function apodLink(value: unknown): ApodLink | undefined {
   return undefined
 }
 
-type Joined = { readonly entry: Entry; readonly playable: readonly GalleryItem[] }
+export type BrowseImage =
+  | (ApodImage & { readonly kind: "remote"; readonly title: string })
+  | { readonly kind: "catalog"; readonly item: GalleryItem; readonly title: string; readonly apodUrl: string }
+type Joined = { readonly entry: Entry; readonly playable: readonly GalleryItem[]; readonly original: BrowseImage | undefined }
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Mark}/gu, "").toLowerCase()
 
-export function createApodSearch(archive: Archive, gallery: GalleryCollection) {
+export function createApodSearch(archive: Archive, gallery: GalleryCollection,
+  images = decodeApodImages(undefined), sky = decodeApodSky(undefined)) {
   const byDate = new Map<string, Array<{ readonly url: string; readonly item: GalleryItem }>>()
   for (const item of gallery.items) {
     if (item.kind !== "catalog") continue
@@ -88,9 +94,17 @@ export function createApodSearch(archive: Archive, gallery: GalleryCollection) {
     const url = canonicalUrl(entry.url)
     const playable = (byDate.get(entry.date) ?? [])
       .filter(candidate => url === canonicalUrl(candidate.url)).map(candidate => candidate.item)
+    const skyMatch = sky.get(entry.date)
+    const item = skyMatch && gallery.select(skyMatch.galleryId)
+    if (item && skyMatch && item.round.observation.source.replace(/\/$/, "") === skyMatch.releaseUrl.replace(/\/$/, "") &&
+      !playable.some(row => row.id === item.id)) playable.push(item)
+    const image = images.get(entry.date)
+    let original: BrowseImage | undefined
+    if (image && canonicalUrl(image.apodUrl) === url) original = { ...image, kind: "remote", title: entry.title }
+    else if (playable[0]) original = { kind: "catalog", item: playable[0], title: entry.title, apodUrl: entry.url }
     const telescopes = [...(entry.telescopes ?? []), ...playable.map(item => item.round.source)]
     return {
-      entry, playable,
+      entry, playable, original,
       date: entry.date,
       title: fold(entry.title),
       telescope: fold(telescopes.join(" ")),
@@ -98,16 +112,21 @@ export function createApodSearch(archive: Archive, gallery: GalleryCollection) {
       photographer: fold([entry.photographer, entry.credit].join(" ")),
     }
   })
+  const originals = new Map<string, BrowseImage>()
+  for (const row of index) if (row.original) originals.set(row.date, row.original)
   return {
     through: archive.through,
     count: index.length,
+    viewableCount: originals.size,
+    original: (date: string) => originals.get(date),
     find(filters: ArchiveFilters): readonly Joined[] {
       const title = fold(filters.title.trim())
       const date = filters.date.trim()
       const telescope = fold(filters.telescope.trim())
       const objectType = fold(filters.objectType.trim())
       const photographer = fold(filters.photographer.trim())
-      return index.filter(row => row.title.includes(title) && row.date.startsWith(date) &&
+      return index.filter(row => (!filters.viewableOnly || row.original !== undefined) &&
+        row.title.includes(title) && row.date.startsWith(date) &&
         row.telescope.includes(telescope) && row.objectType.includes(objectType) && row.photographer.includes(photographer))
     },
   }
@@ -121,6 +140,9 @@ export function loadApodSearch(base: string, gallery: GalleryCollection) {
     if (!response.ok) return yield* Effect.fail(new Error("The NASA APOD archive is unavailable."))
     const value = yield* Effect.tryPromise((): Promise<unknown> => response.json())
     const archive = yield* Effect.fromResult(decodeApodArchive(value))
-    return createApodSearch(archive, gallery)
+    const [images, sky] = yield* Effect.all([
+      readApodManifest(base, "apod-images.json"), readApodManifest(base, "apod-sky-matches.json"),
+    ], { concurrency: 2 })
+    return createApodSearch(archive, gallery, decodeApodImages(images), decodeApodSky(sky))
   })
 }

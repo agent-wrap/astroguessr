@@ -1,0 +1,474 @@
+{
+  "2023-12-14": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2023-december-14-supernova-remnant-cassiopeia-a/",
+    "imageUrl": "https://cdn.esawebb.org/archives/images/screen/weic2330a.jpg",
+    "releaseUrl": "https://esawebb.org/images/weic2330a/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://esawebb.org/copyright/",
+    "credit": "NASA, ESA, CSA, STScI, D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent)"
+  },
+  "2023-01-26": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2023-january-26-active-galaxy-ngc-1275/",
+    "imageUrl": "https://cdn.esahubble.org/archives/images/screen/heic0817a.jpg",
+    "releaseUrl": "https://esahubble.org/images/heic0817a/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://esahubble.org/copyright/",
+    "credit": "NASA, ESA and Andy Fabian (University of Cambridge, UK)"
+  },
+  "2023-01-15": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2023-january-15-m1-the-crab-nebula-from-hubble/",
+    "imageUrl": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+    "releaseUrl": "https://esahubble.org/images/heic0515a/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://esahubble.org/copyright/",
+    "credit": "NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA/Hubble)"
+  },
+  "2022-07-13": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2022-july-13-webbs-first-deep-field/",
+    "imageUrl": "https://cdn.esawebb.org/archives/images/screen/weic2209a.jpg",
+    "releaseUrl": "https://esawebb.org/images/weic2209a/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://esawebb.org/copyright/",
+    "credit": "NASA, ESA, CSA, and STScI"
+  },
+  "2021-08-10": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2021-august-10-fire-in-space/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2021/august/SpaceFlame_nasa_1100.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2021-august-10-fire-in-space/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2021-05-07": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2021-may-7-mercury-redstone-3-launch/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2021/may/6100884MR3.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2021-may-7-mercury-redstone-3-launch/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2020-05-19": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2020-may-19-posters-of-the-solar-system/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2020/may/SolarSystemPosters_NASA_2130.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2020-may-19-posters-of-the-solar-system/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2019-11-09": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2019-november-9-saturn-the-giant/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2019/november/s67-50903_saturnVlaunch.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2019-november-9-saturn-the-giant/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2018-10-01": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2018-october-1-the-first-rocket-launch-from-cape-canaveral/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2018/october/bumper2_nasa_1500.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2018-october-1-the-first-rocket-launch-from-cape-canaveral/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2018-05-29": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2018-may-29-aurora-and-manicouagan-crater-from-the-space-station/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2018/may/AuroraCrater_ISS_4256.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2018-may-29-aurora-and-manicouagan-crater-from-the-space-station/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2018-04-15": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2018-april-15-space-shuttle-rising/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2018/april/shuttleplume_sts134_2502.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2018-april-15-space-shuttle-rising/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2018-01-31": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2018-january-31-the-first-explorer/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2018/january/explorer1_liftoff.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2018-january-31-the-first-explorer/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2015-08-02": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2015-august-2-apollo-17-at-shorty-crater/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/august/moonshorty_apollo17_1498.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2015-august-2-apollo-17-at-shorty-crater/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 17 Crew, NASA"
+  },
+  "2015-08-01": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2015-august-1-stripping-eso-137-001/",
+    "imageUrl": "https://cdn.esahubble.org/archives/images/screen/heic1404b.jpg",
+    "releaseUrl": "https://esahubble.org/images/heic1404b/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://esahubble.org/copyright/",
+    "credit": "NASA, ESA, CXC"
+  },
+  "2015-05-24": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2015-may-24-space-shuttle-rising/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/may/shuttleplume_sts134_2502.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2015-may-24-space-shuttle-rising/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2014-08-31": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2014-august-31-space-shuttle-and-space-station-photographed-together/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2014/august/shuttleiss_nasa_6048.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2014-august-31-space-shuttle-and-space-station-photographed-together/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2012-06-10": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2012-june-10-two-new-hubble-quality-telescopes-gifted-to-nasa/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2012/june/hubble2_nasa_720.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2012-june-10-two-new-hubble-quality-telescopes-gifted-to-nasa/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2011-11-30": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2011-november-30-curiosity-rover-lifts-off-for-mars/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/november/msllaunch_nasa_3000.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2011-november-30-curiosity-rover-lifts-off-for-mars/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2011-06-08": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2011-june-8-space-shuttle-and-space-station-photographed-together/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/june/shuttleiss_nasa_6048.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2011-june-8-space-shuttle-and-space-station-photographed-together/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2011-05-25": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2011-may-25-space-shuttle-rising/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/may/shuttleplume_sts134_2502.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2011-may-25-space-shuttle-rising/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2011-05-18": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2011-may-18-the-last-launch-of-space-shuttle-endeavour/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/may/endeavourlaunch_nasa_3000.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2011-may-18-the-last-launch-of-space-shuttle-endeavour/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2011-05-05": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2011-may-5-50-years-ago-freedom-7-flies/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/may/freedom7redstone.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2011-may-5-50-years-ago-freedom-7-flies/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2010-09-07": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2010-september-7-space-shuttle-tribute-poster-endeavour/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2010/september/endeavourposter_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2010-september-7-space-shuttle-tribute-poster-endeavour/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2010-02-09": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2010-february-9-night-launch-of-the-space-shuttle-endeavour/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2010/february/sts30nightlaunch_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2010-february-9-night-launch-of-the-space-shuttle-endeavour/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2010-01-17": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2010-january-17-atlantis-to-orbit/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2010/january/atlantis_sts104_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2010-january-17-atlantis-to-orbit/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2009-06-22": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2009-june-22-atlas-5-rocket-launches-to-the-moon/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2009/june/lrolaunch_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2009-june-22-atlas-5-rocket-launches-to-the-moon/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2009-04-01": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2009-april-1-astronauts-head-upgraded-during-spacewalk/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2009/april/astrohead_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2009-april-1-astronauts-head-upgraded-during-spacewalk/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2009-01-19": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2009-january-19-methane-discovered-in-the-atmosphere-of-mars/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2009/january/marsmethane_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2009-january-19-methane-discovered-in-the-atmosphere-of-mars/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2007-08-08": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2007-august-8-phoenix-rises-toward-mars/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2007/august/phoenix_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2007-august-8-phoenix-rises-toward-mars/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2006-09-13": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2006-september-13-atlantis-to-orbit/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2006/september/atlantis_sts115_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2006-september-13-atlantis-to-orbit/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2005-07-27": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2005-july-27-america-returns-to-human-space-flight/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2005/july/shuttle03_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2005-july-27-america-returns-to-human-space-flight/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2004-12-12": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2004-december-12-atlantis-to-orbit/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2004/december/nightlaunch_sts104_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2004-december-12-atlantis-to-orbit/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2004-11-22": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2004-november-22-swift-launches/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2004/november/launch_swift.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2004-november-22-swift-launches/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2003-02-15": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2003-february-15-happy-birthday-jules-verne/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2003/february/moonbound_apollo11_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2003-february-15-happy-birthday-jules-verne/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2003-01-05": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2003-january-5-atlantis-to-orbit/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2003/january/nightlaunch_sts104_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2003-january-5-atlantis-to-orbit/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2001-10-22": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-october-22-the-first-rocket-launch-from-cape-canaveral/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/october/bumper_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-october-22-the-first-rocket-launch-from-cape-canaveral/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2001-08-13": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-august-13-a-piece-of-interplanetary-dust/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/august/ipd_nasa.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-august-13-a-piece-of-interplanetary-dust/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2001-07-31": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-july-31-oceans-under-jupiters-callisto/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/july/callistocrescent_vg1_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-july-31-oceans-under-jupiters-callisto/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Voyager 1 , NASA"
+  },
+  "2001-07-23": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-july-23-atlantis-to-orbit/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/july/nightlaunch_sts104_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-july-23-atlantis-to-orbit/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2001-05-25": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-may-25-saturn-the-giant/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/may/as13_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-may-25-saturn-the-giant/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2001-03-20": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-march-20-discovery-spring/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/march/discovery_sts102_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-march-20-discovery-spring/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "2001-02-17": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2001-february-17-happy-birthday-jules-verne/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2001/february/apollo9_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2001-february-17-happy-birthday-jules-verne/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 9 , NASA"
+  },
+  "2000-06-03": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-2000-june-3-compton-reentry/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2000/june/cgro_reenter_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-2000-june-3-compton-reentry/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "1999-09-18": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1999-september-18-mercury-astronauts-and-a-redstone/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1999/september/merc_astronaut_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1999-september-18-mercury-astronauts-and-a-redstone/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "1999-07-27": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1999-july-27-chandra-x-ray-telescope/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1999/july/chandra_columbia_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1999-july-27-chandra-x-ray-telescope/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "1999-07-20": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1999-july-20-moon-rocket/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1999/july/saturnv_nasa_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1999-july-20-moon-rocket/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "1998-12-13": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-december-13-blasting-off-from-the-moon/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/december/apollo16_blastoff_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-december-13-blasting-off-from-the-moon/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 16, NASA"
+  },
+  "1998-10-31": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-october-31-bats-and-the-barren-moon/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/october/craters_ap17_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-october-31-bats-and-the-barren-moon/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 17, NASA"
+  },
+  "1998-05-19": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-may-19-apollo-11-onto-a-new-world/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/may/ladder_a11_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-may-19-apollo-11-onto-a-new-world/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 11, NASA"
+  },
+  "1998-04-04": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-april-04-mercury-astronauts-and-a-redstone/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/april/merc_astronaut_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-april-04-mercury-astronauts-and-a-redstone/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "1998-03-27": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-march-27-lunar-dust-and-duct-tape/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/march/dustdt_apollo17_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-march-27-lunar-dust-and-duct-tape/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 17, NASA"
+  },
+  "1998-02-06": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-february-06-happy-birthday-jules-verne/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/february/apollo9_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-february-06-happy-birthday-jules-verne/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 9, NASA"
+  },
+  "1998-01-18": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-january-18-saturn-rings-and-two-moons/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/january/saturn_vg2_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-january-18-saturn-rings-and-two-moons/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Voyager 2, NASA"
+  },
+  "1998-01-03": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-january-03-the-barren-moon/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/january/copernicus_ap17_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-january-03-the-barren-moon/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 17, NASA"
+  },
+  "1998-01-01": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1998-january-01-the-largest-rock-known/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1998/january/earth_vg1.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1998-january-01-the-largest-rock-known/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Voyager 1, NASA"
+  },
+  "1996-11-10": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1996-november-10-columbia-launches/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1996/november/columbia_jan96_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1996-november-10-columbia-launches/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA"
+  },
+  "1996-08-19": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1996-august-19-welcome-to-planet-earth/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1996/august/earth_1_apollo17_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1996-august-19-welcome-to-planet-earth/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 17 Crew, NASA"
+  },
+  "1996-07-21": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1996-july-21-the-eagle-soars/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1996/july/lm_apollo11_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1996-july-21-the-eagle-soars/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 11, NASA"
+  },
+  "1996-06-20": {
+    "apodUrl": "https://science.nasa.gov/image-article/apod-1996-june-20-apollo-sunrise/",
+    "imageUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/1996/june/sunrise_apollo_big.jpg?w=2048&h=2048&fit=clip",
+    "releaseUrl": "https://science.nasa.gov/image-article/apod-1996-june-20-apollo-sunrise/",
+    "license": "NASA media usage",
+    "licenseUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "Apollo 12 Crew, NASA"
+  }
+}

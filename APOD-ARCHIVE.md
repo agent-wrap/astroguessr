@@ -6,11 +6,21 @@ to search by telescope, object type, photographer or credit. Date accepts
 `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Results show the newest entries first.
 
 Each row links to its [official NASA Science](https://science.nasa.gov/apod/archive/)
-entry. External-only rows do not show an image or start a flight. A verified
-observation appears as a Gallery action on the same row, not as a second archive
-row. The join checks the APOD publication date and the canonical NASA article URL
-in the playable catalog. The APOD credit does not replace the credit or license
-for the playable release.
+entry. **View image** opens an approved release. **View on sky** opens a
+verified Gallery observation, not a flight. An external-only row has only the
+NASA link. **Viewable images only** filters the same list and shows the total
+number of viewable dates, not the number of distinct images.
+
+The image viewer requests the image only after you open it. Use the zoom
+buttons, the scroll wheel, or pinch to zoom. Drag or press the arrow keys to
+pan. Select **Fit** to reset the view. Select **Back to results** or press
+Escape to return to the same results. These actions leave the Gallery address
+and browser history unchanged.
+
+The original catalog join checks the APOD date and article URL. The separate
+sky match index can add verified Gallery IDs. An unavailable sky index leaves
+the catalog joins in place. The APOD credit does not replace the credit or
+license for the image release.
 
 ## Refresh the local index
 
@@ -61,10 +71,31 @@ returned entry, not a failed request or a claim that NASA never published it.
 - The photographer field requires an explicit photography attribution in the
   credit. The photographer or credit filter can also find names in the original
   APOD credit without presenting them as photographers.
-- A copyright notice and unverified image rights both mean **External only**
-  unless the joined catalog gives a separate verified Gallery observation.
-  Missing copyright does not grant permission. See the [NASA media usage
-  guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).
+- Missing copyright does not grant permission. The image manifest requires
+  affirmative evidence: a strict NASA agency or mission attribution without
+  a separate claimant, or a match to an official release with reuse terms.
+
+## Refresh the image eligibility report
+
+```sh
+python3 scripts/cache-apod-media.py --all --max-requests 500 --plan
+python3 scripts/cache-apod-media.py --all --max-requests 500
+python3 scripts/build-apod-images.py
+```
+
+The metadata cache contains no images. It compares dates with the indexed APOD
+dates and uses the archive audit to resolve the known source duplicate. It
+stops on a rate limit, failed request, or unexpected date. The image build
+works offline and records its decision counts and evidence in
+`science/apod-image-coverage.json`.
+
+The [APOD permission policy](https://science.nasa.gov/apod/apod-about/) explains
+what its image credits mean. The strict NASA rule checks the actual credit
+and rights fields, not the NASA host or an empty copyright line. It excludes
+unattributed images, agency names beside a separate contributor, unsupported
+media, and generic placeholder assets. Matched ESA releases use the exact
+screen JPEG and credit from their official release pages. The image viewer
+keeps the source and license visible. It sends no referrer on remote requests.
 
 ## Focused checks
 

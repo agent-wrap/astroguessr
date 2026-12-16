@@ -136,8 +136,10 @@ const Model = Schema.Struct({
   blendStatus: BlendStatus, blendOpacity: Schema.Number, lastBlendOpacity: Schema.Number, observationOn: Schema.Boolean, frameVisible: Schema.Boolean,
   galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
   galleryArchiveOpen: Schema.Boolean, galleryArchiveStatus: ArchiveStatus, galleryArchivePage: Schema.Int,
+  galleryArchiveImage: Schema.String,
   galleryArchiveFilters: Schema.Struct({
     title: Schema.String, date: Schema.String, telescope: Schema.String, objectType: Schema.String, photographer: Schema.String,
+    viewableOnly: Schema.optionalKey(Schema.Boolean),
   }),
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
@@ -161,6 +163,7 @@ export const M = UiSchema.TaggedEnum({
   GalleryArchiveLoaded: { status: ArchiveStatus },
   GalleryArchiveFilter: { field: ArchiveField, value: Schema.String }, GalleryArchiveClear: {},
   GalleryArchivePage: { page: Schema.Int },
+  GalleryArchiveViewable: {}, GalleryArchiveImage: { date: Schema.String }, GalleryArchiveCloseImage: {},
   GalleryOriginalOpen: {}, GalleryOriginalClose: {},
   GalleryReady: { request: Schema.Number, status: BlendStatus },
   GalleryOpacity: { request: Schema.Number, value: Schema.Number }, ShareGallery: {},
@@ -347,7 +350,7 @@ const loadRouteFeature = Command.make("LoadRouteFeature", {
     const ui = yield* Effect.tryPromise(() => import("./gallery-ui.js"))
     if (!galleryUi) {
       gallery = ui.createGallery(catalog, boards)
-      stopGalleryOriginal = ui.bindGalleryOriginal(app, BASE, id => gallery?.select(id))
+      stopGalleryOriginal = ui.bindGalleryOriginal(app, BASE, id => gallery?.select(id), date => galleryArchive?.original(date))
       galleryUi = ui
     }
   }
@@ -1156,7 +1159,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
     surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0], horizonStatus: "off",
     galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false,
-    galleryArchiveOpen: false, galleryArchiveStatus: "idle", galleryArchivePage: 0, galleryArchiveFilters: emptyArchiveFilters,
+    galleryArchiveOpen: false, galleryArchiveStatus: "idle", galleryArchivePage: 0, galleryArchiveImage: "", galleryArchiveFilters: emptyArchiveFilters,
     music: "Off", skyPanelsReady: false, phone: phoneMedia.matches,
     }).run(load.make())
   },
@@ -1230,7 +1233,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         difficulty: savedDifficulty(), sources: savedSources(m.availableSources), seed: newSeed(),
         atlas: !!sky.current(), atlasError: false, overlays: wantedOverlays, soloSurvey,
         surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", horizonStatus: "off",
-        galactic: false, galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false } satisfies Partial<Model>
+        galactic: false, galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false,
+        galleryArchiveImage: "" } satisfies Partial<Model>
       const cleanup = [stopMotion.make(), discardPhoto.make(), setLabels.make({ layers: noLayers })]
       const unavailable = "This flight page isn’t available in this browser."
       if (location.kind === "invalid") return $.evolve({ ...leaving, routeNotice: "This AstroGuessr address is invalid." })
@@ -1512,6 +1516,20 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     }),
     GalleryArchiveClear: $ => $.evolve({ galleryArchiveFilters: emptyArchiveFilters, galleryArchivePage: 0 }),
     GalleryArchivePage: ($, { page }) => $.evolve({ galleryArchivePage: Math.max(0, page) }),
+    GalleryArchiveViewable: $ => $.evolve({
+      galleryArchiveFilters: { ...$.model.galleryArchiveFilters, viewableOnly: !$.model.galleryArchiveFilters.viewableOnly },
+      galleryArchivePage: 0,
+    }),
+    GalleryArchiveImage: ($, { date }) => {
+      const m = $.model
+      if (m.phase !== "Gallery" || !m.galleryArchiveOpen || m.galleryArchiveImage || m.galleryOriginalOpen ||
+        !galleryArchive?.original(date)) return m
+      return $.evolve({ galleryArchiveImage: date }).run(stopMotion.make(), setGalleryOriginalVisible.make({ visible: true }))
+    },
+    GalleryArchiveCloseImage: $ => {
+      if (!$.model.galleryArchiveImage) return $.model
+      return $.evolve({ galleryArchiveImage: "" }).run(setGalleryOriginalVisible.make({ visible: false }))
+    },
     GallerySelect: ($, { id }) => {
       const m = $.model
       if (m.phase !== "Gallery" || !exploreView) return m
@@ -2173,6 +2191,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const toolPane = isToolPane(pane) && pane || "tools"
     const clear = phone && m.clearView
     const selectedItem = inGallery && gallery?.select(m.galleryId)
+    const archiveImage = inGallery && galleryArchive?.original(m.galleryArchiveImage)
     const exploreCoordinates = sexagesimal(m.exploreCenter)
     const allSources = m.sources.length === m.availableSources.length
     const startNotice = m.phase === "Select" && launchIssue(m) || ""
@@ -2604,6 +2623,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             retry: M.GalleryArchiveRetry(), clear: M.GalleryArchiveClear(),
             filter: (field, value) => M.GalleryArchiveFilter({ field, value }), page: page => M.GalleryArchivePage({ page }),
             select: item => M.GallerySelect({ id: item.id }),
+            view: date => M.GalleryArchiveImage({ date }), toggleViewable: M.GalleryArchiveViewable(),
           }),
           !m.galleryArchiveOpen && [
             h.h2.children("Featured observations"),
@@ -2620,6 +2640,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         !phone && galleryDetails(),
       ),
       selectedItem && m.galleryOriginalOpen && galleryUi?.galleryOriginal(h, { item: selectedItem, close: M.GalleryOriginalClose() }),
+      archiveImage && galleryUi?.apodOriginal(h, m.galleryArchiveImage, archiveImage, M.GalleryArchiveCloseImage()),
       m.phase === "Credits" && h.section.class("credits-page instrument").attr("aria-labelledby", "credits-title").children(
         h.header.children(h.h1.ref(CreditsFocus).attrs({ id: "credits-title", tabindex: "-1" }).children("Credits"),
           h.a.class("eu-btn").attrs({ href: `${BASE}#/`, "data-variant": "nominal" }).children("AstroGuessr home")),

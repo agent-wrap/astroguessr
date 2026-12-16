@@ -1,0 +1,334 @@
+{
+  "archiveDates": 11498,
+  "viewableDates": 59,
+  "uniqueImageUrls": 59,
+  "counts": {
+    "NASA-credit": 40,
+    "NASA-mission-credit": 14,
+    "metadata-not-fetched": 9966,
+    "no-confirmed-rights-or-release": 1440,
+    "not-still-image": 8,
+    "unsupported-asset": 25,
+    "verified-provider-release": 5
+  },
+  "nasaApodPolicy": "https://science.nasa.gov/apod/apod-about/",
+  "topUnresolvedCredits": {
+    "Anglo-Australian Telescope photograph by David Malin Copyright: Anglo-Australian Telescope Board": 35,
+    "Galileo Project, JPL, NASA": 27,
+    "IMP Team, JPL, NASA": 14,
+    "Mars Global Surveyor Project, MSSS, JPL, NASA": 9,
+    "Hubble Heritage Team (AURA/ STScI/ NASA)": 7,
+    "Photograph made from plates taken with the UK Schmidt Telescope. Color photography by David Malin. Copyright: Anglo-Australian Telescope Board": 7,
+    "MOC Team, MGS, NASA": 6,
+    "The Surveyor Project, NASA": 6,
+    "MGS Project, JPL, NASA": 6,
+    "Voyager Project, JPL, and NASA": 6,
+    "The Electronic Universe Project": 6,
+    "NASA, Kennedy Space Center": 6,
+    "NASA, Hubble Space Telescope": 6,
+    "Mariner 10, NASA": 5,
+    "B. Balick (U. Washington) et al., WFPC2, HST, NASA": 5
+  },
+  "proof": {
+    "2023-12-14": {
+      "sourceId": 1231286,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/december/CasA_nircam_4096.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD and the release identify the same NIRCam Cassiopeia A composite and processors. The game catalog also carries the verified match."
+    },
+    "2023-01-26": {
+      "sourceId": 1230592,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/january/ngc1275_heic0817a.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names ESA release heic0817a and NGC 1275 explicitly."
+    },
+    "2023-01-15": {
+      "sourceId": 1230566,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/january/CrabNebula_Hubble_3864.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD and the release attribute this Hubble composite to Hester and Loll. The game catalog also carries the verified match."
+    },
+    "2022-07-13": {
+      "sourceId": 1234271,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/july/STScI-SMACS0723_webb.png",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset identifies STScI's SMACS 0723 NIRCam first deep field. The ESA release shows the same NIRCam composite."
+    },
+    "2021-08-10": {
+      "sourceId": 1233578,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/august/SpaceFlame_nasa_1100.jpg",
+      "method": "NASA-credit"
+    },
+    "2021-05-07": {
+      "sourceId": 1233388,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/may/6100884MR3.jpg",
+      "method": "NASA-credit"
+    },
+    "2020-05-19": {
+      "sourceId": 1232061,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/may/SolarSystemPosters_NASA_2130.jpg",
+      "method": "NASA-credit"
+    },
+    "2019-11-09": {
+      "sourceId": 1237629,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/november/s67-50903_saturnVlaunch.jpg",
+      "method": "NASA-credit"
+    },
+    "2018-10-01": {
+      "sourceId": 1236110,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/october/bumper2_nasa_1500.jpg",
+      "method": "NASA-credit"
+    },
+    "2018-05-29": {
+      "sourceId": 1235647,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/may/AuroraCrater_ISS_4256.jpg",
+      "method": "NASA-credit"
+    },
+    "2018-04-15": {
+      "sourceId": 1235485,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/april/shuttleplume_sts134_2502.jpg",
+      "method": "NASA-credit"
+    },
+    "2018-01-31": {
+      "sourceId": 1235225,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/january/explorer1_liftoff.jpg",
+      "method": "NASA-credit"
+    },
+    "2015-08-02": {
+      "sourceId": 1236214,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/august/moonshorty_apollo17_1498.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2015-08-01": {
+      "sourceId": 1236205,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/august/heic1404b1920.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset filename identifies release heic1404b. The release identifies the same Hubble and Chandra composite."
+    },
+    "2015-05-24": {
+      "sourceId": 1235904,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/may/shuttleplume_sts134_2502.jpg",
+      "method": "NASA-credit"
+    },
+    "2014-08-31": {
+      "sourceId": 1247577,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/august/shuttleiss_nasa_6048.jpg",
+      "method": "NASA-credit"
+    },
+    "2012-06-10": {
+      "sourceId": 1243226,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/june/hubble2_nasa_720.jpg",
+      "method": "NASA-credit"
+    },
+    "2011-11-30": {
+      "sourceId": 1241046,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/november/msllaunch_nasa_3000.jpg",
+      "method": "NASA-credit"
+    },
+    "2011-06-08": {
+      "sourceId": 1240322,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/june/shuttleiss_nasa_6048.jpg",
+      "method": "NASA-credit"
+    },
+    "2011-05-25": {
+      "sourceId": 1240267,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/may/shuttleplume_sts134_2502.jpg",
+      "method": "NASA-credit"
+    },
+    "2011-05-18": {
+      "sourceId": 1240240,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/may/endeavourlaunch_nasa_3000.jpg",
+      "method": "NASA-credit"
+    },
+    "2011-05-05": {
+      "sourceId": 1240180,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/may/freedom7redstone.jpg",
+      "method": "NASA-credit"
+    },
+    "2010-09-07": {
+      "sourceId": 1239629,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/september/endeavourposter_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2010-02-09": {
+      "sourceId": 1239190,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/february/sts30nightlaunch_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2010-01-17": {
+      "sourceId": 1239146,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/january/atlantis_sts104_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2009-06-22": {
+      "sourceId": 1238723,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/june/lrolaunch_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2009-04-01": {
+      "sourceId": 1238557,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/april/astrohead_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2009-01-19": {
+      "sourceId": 1243371,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/january/marsmethane_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2007-08-08": {
+      "sourceId": 1241398,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/august/phoenix_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2006-09-13": {
+      "sourceId": 1240393,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/september/atlantis_sts115_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2005-07-27": {
+      "sourceId": 1246414,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/july/shuttle03_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2004-12-12": {
+      "sourceId": 1245049,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/december/nightlaunch_sts104_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2004-11-22": {
+      "sourceId": 1244891,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/november/launch_swift.jpg",
+      "method": "NASA-credit"
+    },
+    "2003-02-15": {
+      "sourceId": 1248726,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/february/moonbound_apollo11_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2003-01-05": {
+      "sourceId": 1248553,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/january/nightlaunch_sts104_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-10-22": {
+      "sourceId": 1246821,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/october/bumper_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-08-13": {
+      "sourceId": 1246272,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/august/ipd_nasa.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-07-31": {
+      "sourceId": 1246184,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/july/callistocrescent_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-07-23": {
+      "sourceId": 1246147,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/july/nightlaunch_sts104_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-05-25": {
+      "sourceId": 1245722,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/may/as13_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-03-20": {
+      "sourceId": 1245071,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/march/discovery_sts102_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-02-17": {
+      "sourceId": 1244810,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/february/apollo9_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-06-03": {
+      "sourceId": 1346355,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/june/cgro_reenter_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1999-09-18": {
+      "sourceId": 1250781,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/september/merc_astronaut_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1999-07-27": {
+      "sourceId": 1250653,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/july/chandra_columbia_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1999-07-20": {
+      "sourceId": 1250636,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/july/saturnv_nasa_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1998-12-13": {
+      "sourceId": 1250084,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/december/apollo16_blastoff_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-10-31": {
+      "sourceId": 1249964,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/october/craters_ap17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-05-19": {
+      "sourceId": 1249120,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/may/ladder_a11_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-04-04": {
+      "sourceId": 1248825,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/april/merc_astronaut_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1998-03-27": {
+      "sourceId": 1248766,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/march/dustdt_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-02-06": {
+      "sourceId": 1253730,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/february/apollo9_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-01-18": {
+      "sourceId": 1253630,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/january/saturn_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-01-03": {
+      "sourceId": 1253531,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/january/copernicus_ap17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-01-01": {
+      "sourceId": 1253527,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/january/earth_vg1.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1996-11-10": {
+      "sourceId": 1253970,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/november/columbia_jan96_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1996-08-19": {
+      "sourceId": 1253689,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/august/earth_1_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1996-07-21": {
+      "sourceId": 1253554,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/july/lm_apollo11_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1996-06-20": {
+      "sourceId": 1253386,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/june/sunrise_apollo_big.jpg",
+      "method": "NASA-mission-credit"
+    }
+  }
+}

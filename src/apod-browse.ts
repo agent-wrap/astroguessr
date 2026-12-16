@@ -16,7 +16,8 @@ function searchRows(search: ApodSearch, filters: ArchiveFilters) {
   if (last?.search === search) {
     const before = last.filters
     if (before.title === filters.title && before.date === filters.date && before.telescope === filters.telescope &&
-      before.objectType === filters.objectType && before.photographer === filters.photographer) return last.rows
+      before.objectType === filters.objectType && before.photographer === filters.photographer &&
+      before.viewableOnly === filters.viewableOnly) return last.rows
   }
   const rows = search.find(filters)
   last = { search, filters, rows }
@@ -36,6 +37,8 @@ export function apodBrowse<Msg>(h: Html.H<Msg>, state: Browse, search: ApodSearc
   filter: (field: ArchiveField, value: string) => NoInfer<Msg>
   page: (page: number) => NoInfer<Msg>
   select: (item: GalleryItem) => NoInfer<Msg>
+  view: (date: string) => NoInfer<Msg>
+  toggleViewable: NoInfer<Msg>
 }) {
   const archiveLink = h.a.attrs({ href: nasaArchiveUrl, target: "_blank", rel: "noopener noreferrer" })
     .children("NASA’s APOD archive ↗")
@@ -56,7 +59,7 @@ export function apodBrowse<Msg>(h: Html.H<Msg>, state: Browse, search: ApodSearc
     h.label.class("apod-filter").children(label,
       h.input.attrs({ type: "search", ...(extra ?? {}) }).value(state.filters[name])
         .on("input", ({ value }) => messages.filter(name, value)))
-  const active = Object.values(state.filters).some(value => value !== "")
+  const active = Object.values(state.filters).some(value => typeof value === "string" && value !== "" || value === true)
   let resultCopy = "No APOD entries match these filters."
   if (!search.count) resultCopy = "There are no entries in this APOD index."
   else if (matches.length) {
@@ -67,6 +70,8 @@ export function apodBrowse<Msg>(h: Html.H<Msg>, state: Browse, search: ApodSearc
     h.h2.attr("id", "gallery-collection-title").children("NASA APOD archive"),
     h.p.children(number.format(search.count), " entries through ", search.through, ". ", archiveLink, "."),
     h.div.class("apod-filters").attrs({ role: "search", "aria-label": "Search NASA APOD" }).children(
+      pressedButton(h, messages.toggleViewable, state.filters.viewableOnly === true)
+        .children(`Viewable images only (${number.format(search.viewableCount)})`),
       field("title", "Title"),
       field("date", "Date", { maxlength: "10", "aria-describedby": "apod-date-hint" }),
       h.small.attr("id", "apod-date-hint").children("Year, year-month or YYYY-MM-DD."),
@@ -84,16 +89,19 @@ export function apodBrowse<Msg>(h: Html.H<Msg>, state: Browse, search: ApodSearc
       pageButton(h, "Previous", page === 0, messages.page(page - 1)),
       pageButton(h, "Next", page + 1 === pages, messages.page(page + 1)),
     ),
-    rows.length > 0 && h.ul.class("apod-results").children(...rows.map(({ entry, playable }) =>
+    rows.length > 0 && h.ul.class("apod-results").children(...rows.map(({ entry, playable, original }) =>
       h.li.key(entry.date).children(
         h.time.attr("datetime", entry.date).children(entry.date),
-        h.a.attrs({ href: entry.url, target: "_blank", rel: "noopener noreferrer",
-          "aria-label": `${entry.title} on NASA APOD (opens in a new tab)` }).children(entry.title, " ↗"),
+        h.strong.children(entry.title),
         entry.credit && h.small.children("APOD credit: ", entry.credit),
-        playable.length === 0 && h.small.children("External only · ",
-          entry.rights === "copyright-notice" && "Copyright notice" || "Image rights unverified"),
+        !original && playable.length === 0 && h.small.children("External only · ",
+          entry.rights === "copyright-notice" && "Copyright notice" || "No approved image"),
+        original && actionButton(h, messages.view(entry.date), { variant: "secondary" })
+          .attrs({ "aria-label": `View image: ${entry.title}`, "data-apod-original-trigger": entry.date }).children("View image"),
         ...playable.map(item => actionButton(h, messages.select(item), { variant: "nominal" }).key(item.id)
-          .attr("aria-label", `View verified observation: ${item.title}`).children("View in Gallery: ", item.title)),
+          .attr("aria-label", `View on sky: ${item.title}`).children("View on sky")),
+        h.a.attrs({ href: entry.url, target: "_blank", rel: "noopener noreferrer",
+          "aria-label": `${entry.title} on NASA APOD (opens in a new tab)` }).children("NASA source ↗"),
       ))),
   )
 }

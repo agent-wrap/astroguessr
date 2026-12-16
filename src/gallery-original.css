@@ -103,7 +103,7 @@
 
 @media (max-height: 450px) {
   .gallery-original-head, .gallery-original-foot { padding: 5px 8px; }
-  .gallery-original-credit-inline { display: none; }
+  .gallery-original:not([data-apod-image]) .gallery-original-credit-inline { display: none; }
   .gallery-original-credit-compact { display: inline; margin-inline-start: 10px; }
   .gallery-original-credit-compact summary { cursor: pointer; display: inline list-item; }
   .gallery-original-help {

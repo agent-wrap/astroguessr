@@ -1,0 +1,37 @@
+{
+  "2015-08-01": {
+    "asset": "heic1404b1920.jpg",
+    "release": "https://esahubble.org/images/heic1404b/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic1404b.jpg",
+    "credit": "NASA, ESA, CXC",
+    "match": "The APOD asset filename identifies release heic1404b. The release identifies the same Hubble and Chandra composite."
+  },
+  "2022-07-13": {
+    "asset": "STScI-SMACS0723_webb.png",
+    "release": "https://esawebb.org/images/weic2209a/",
+    "image": "https://cdn.esawebb.org/archives/images/screen/weic2209a.jpg",
+    "credit": "NASA, ESA, CSA, and STScI",
+    "match": "The APOD asset identifies STScI's SMACS 0723 NIRCam first deep field. The ESA release shows the same NIRCam composite."
+  },
+  "2023-01-15": {
+    "asset": "CrabNebula_Hubble_3864.jpg",
+    "release": "https://esahubble.org/images/heic0515a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+    "credit": "NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA/Hubble)",
+    "match": "APOD and the release attribute this Hubble composite to Hester and Loll. The game catalog also carries the verified match."
+  },
+  "2023-01-26": {
+    "asset": "ngc1275_heic0817a.jpg",
+    "release": "https://esahubble.org/images/heic0817a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic0817a.jpg",
+    "credit": "NASA, ESA and Andy Fabian (University of Cambridge, UK)",
+    "match": "The APOD asset names ESA release heic0817a and NGC 1275 explicitly."
+  },
+  "2023-12-14": {
+    "asset": "CasA_nircam_4096.jpg",
+    "release": "https://esawebb.org/images/weic2330a/",
+    "image": "https://cdn.esawebb.org/archives/images/screen/weic2330a.jpg",
+    "credit": "NASA, ESA, CSA, STScI, D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent)",
+    "match": "APOD and the release identify the same NIRCam Cassiopeia A composite and processors. The game catalog also carries the verified match."
+  }
+}

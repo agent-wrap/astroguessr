@@ -1,4 +1,5 @@
 import type { Html } from "@effect/ui/html"
+import type { BrowseImage } from "./apod-archive.js"
 import type { GalleryItem } from "./gallery-data.js"
 import { galleryDetail } from "./gallery-detail.js"
 import { mosaicTiles, type MosaicRound, type MosaicTile } from "./mosaic.js"
@@ -21,23 +22,45 @@ export function galleryOriginal<Msg>(h: Html.H<Msg>, { item, close }: {
   readonly close: NoInfer<Msg>
 }) {
   const { credit, license, source } = item.round.observation
+  return originalDialog(h, { key: item.id, title: item.title, kicker: `Original · ${item.round.source}`, credit, license, source, close })
+}
+
+export function apodOriginal<Msg>(h: Html.H<Msg>, date: string, image: BrowseImage, close: NoInfer<Msg>) {
+  if (image.kind === "catalog") {
+    const { credit, license, source } = image.item.round.observation
+    return originalDialog(h, { key: `apod:${date}`, title: image.title, kicker: "NASA APOD · Licensed release",
+      credit, license, source, apodUrl: image.apodUrl, close })
+  }
+  return originalDialog(h, { key: `apod:${date}`, title: image.title, kicker: "NASA APOD · Image",
+    credit: image.credit, license: image.license, source: image.releaseUrl, licenseUrl: image.licenseUrl,
+    apodUrl: image.apodUrl, close })
+}
+
+function originalDialog<Msg>(h: Html.H<Msg>, { key, title, kicker, source, credit, license, licenseUrl, apodUrl, close }: {
+  key: string; title: string; kicker: string; source: string; credit: string; license: string;
+  licenseUrl?: string; apodUrl?: string; close: NoInfer<Msg>;
+}) {
   const control = (label: string, text: string, action: string) => h.button.class("eu-btn gallery-original-control").attrs({
     type: "button", "data-variant": "secondary", "aria-label": label, title: label, "data-original-action": action,
   }).children(text)
-  return h.dialog.key(item.id).class("gallery-original").attrs({
-    "data-gallery-original": item.id, "aria-labelledby": "gallery-original-title",
+  const credits = () => h.span.children(credit, " · ", licenseUrl && h.a.attrs({
+    href: licenseUrl, target: "_blank", rel: "noopener noreferrer",
+  }).children(license) || license)
+  return h.dialog.key(key).class("gallery-original").attrs({
+    "data-gallery-original": key, "aria-labelledby": "gallery-original-title",
+    ...(apodUrl && { "data-apod-image": "" }),
   }).children(
     h.div.class("gallery-original-shell").children(
       h.header.class("gallery-original-head").children(
         h.div.children(
-          h.p.class("gallery-original-kicker").children("Original · ", item.round.source),
-          h.h2.attr("id", "gallery-original-title").children(item.title),
+          h.p.class("gallery-original-kicker").children(kicker),
+          h.h2.attr("id", "gallery-original-title").children(title),
         ),
         actionButton(h, close, { className: "gallery-original-close" })
-          .attrs({ "data-original-close": "", autofocus: "" }).children("Close"),
+          .attrs({ "data-original-close": "", autofocus: "" }).children(apodUrl && "Back to results" || "Close"),
       ),
       h.canvas.class("gallery-original-image").attrs({
-        tabindex: "0", "aria-label": `Image of ${item.title}`, "aria-describedby": "gallery-original-help",
+        tabindex: "0", "aria-label": `Image of ${title}`, "aria-describedby": "gallery-original-help",
       }).children("The observation image needs Canvas 2D."),
       h.footer.class("gallery-original-foot").children(
         h.div.class("gallery-original-toolbar").attrs({ role: "group", "aria-label": "Image controls" }).children(
@@ -45,13 +68,16 @@ export function galleryOriginal<Msg>(h: Html.H<Msg>, { item, close }: {
           h.span.class("gallery-original-zoom").children("Fit"),
         ),
         h.div.class("gallery-original-meta").children(
-          h.p.class("gallery-original-status").attrs({ role: "status" }).children("Loading preview…"),
+          h.p.class("gallery-original-status").attrs({ role: "status" }).children(apodUrl && "Loading image…" || "Loading preview…"),
           h.div.class("gallery-original-credit").children(
             h.a.attrs({ href: source, target: "_blank", rel: "noopener noreferrer" }).children("Image source"),
-            h.span.class("gallery-original-credit-inline").children(" · ", credit, " · ", license),
-            h.details.class("gallery-original-credit-compact").children(
+            apodUrl && source !== apodUrl && h.span.children(" · ", h.a.attrs({
+              href: apodUrl, target: "_blank", rel: "noopener noreferrer",
+            }).children("NASA source")),
+            h.span.class("gallery-original-credit-inline").children(" · ", credits()),
+            !apodUrl && h.details.class("gallery-original-credit-compact").children(
               h.summary.children("Credits & license"),
-              h.p.children(credit, " · ", license),
+              h.p.children(credits()),
             ),
           ),
         ),
@@ -112,6 +138,10 @@ function originalSource(item: GalleryItem, base: string) {
   }
 }
 
+function apodSource(image: Extract<BrowseImage, { kind: "remote" }>): ReturnType<typeof originalSource> {
+  return { crop: whole, aspect: 0, width: 0, preview: image.imageUrl, eagerDetail: false, plan: () => [] }
+}
+
 type LoadState = "loading" | "ready" | "failed"
 type TileRequest = {
   readonly tile: Tile
@@ -119,7 +149,7 @@ type TileRequest = {
   state: LoadState
 }
 
-function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, view: Window) {
+function present(dialog: HTMLDialogElement, source: ReturnType<typeof originalSource>, view: Window, external: boolean) {
   const imageCanvas = dialog.querySelector("canvas")
   const status = dialog.querySelector(".gallery-original-status")
   const zoom = dialog.querySelector(".gallery-original-zoom")
@@ -130,7 +160,7 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
   const canvas = imageCanvas
   const listeners = new AbortController(), { signal } = listeners
   const context = canvas.getContext("2d", { alpha: false })
-  const source = originalSource(item, base), { crop } = source
+  const { crop } = source
   const doc = dialog.ownerDocument
   const preview = doc.createElement("img")
   const requests = new Map<string, TileRequest>()
@@ -145,6 +175,7 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
   function limits() {
     fit = Math.min(width / crop.width, height / (crop.height * aspect))
     // Native tile coverage may require zooming beyond 1:1 on a large or high-DPI display.
+    if (external) return Math.max(fit * 4, Math.min(fit * 8, nativeWidth / dpr))
     return Math.max(fit, nativeWidth / dpr * Math.max(1, width * dpr / 768, height * dpr / 768))
   }
   function within(value: number, low: number, high: number, half: number) {
@@ -260,7 +291,7 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
     ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr)
     const visible = aspect && scale && viewport()
     if (!visible) {
-      if (previewState === "failed") report("Image unavailable")
+      if (previewState === "failed") report(external && "Image unavailable. Open the image source." || "Image unavailable")
       return
     }
     const yScale = scale * aspect
@@ -298,7 +329,8 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
     } else if (ready) {
       report(`Partial detail · ${detailSize} in loaded regions${failure && " · some tiles unavailable" || ""}`)
     } else if (previewState === "ready") {
-      report(`Preview · ${previewSize}${failure && " · detail unavailable" || loading && " · checking detail…" || ""}`)
+      if (external) report(previewSize)
+      else report(`Preview · ${previewSize}${failure && " · detail unavailable" || loading && " · checking detail…" || ""}`)
     } else if (previewState === "loading" || loading) {
       report("Loading image…")
     } else {
@@ -404,6 +436,7 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
       if (signal.aborted) return
       previewState = "ready"
       if (!aspect) aspect = preview.naturalHeight / preview.naturalWidth
+      if (external) nativeWidth = preview.naturalWidth
       resize()
     }
     preview.onerror = () => {
@@ -413,6 +446,7 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
       refresh()
     }
     preview.decoding = "async"
+    if (external) preview.referrerPolicy = "no-referrer"
     preview.src = source.preview
   } else report("Image viewer unavailable")
 
@@ -431,7 +465,8 @@ function present(dialog: HTMLDialogElement, item: GalleryItem, base: string, vie
   }
 }
 
-export function bindGalleryOriginal(root: HTMLElement, base: string, select: (id: string) => GalleryItem | undefined) {
+export function bindGalleryOriginal(root: HTMLElement, base: string, select: (id: string) => GalleryItem | undefined,
+  apod: (date: string) => BrowseImage | undefined) {
   const view = root.ownerDocument.defaultView
   if (!view) return () => {}
   const triggerSelector = "[data-gallery-original-trigger]"
@@ -444,6 +479,12 @@ export function bindGalleryOriginal(root: HTMLElement, base: string, select: (id
     active = undefined
     dispose()
     if (!restoreFocus) return
+    if (id.startsWith("apod:")) {
+      for (const trigger of root.querySelectorAll<HTMLButtonElement>("[data-apod-original-trigger]")) {
+        if (trigger.dataset["apodOriginalTrigger"] === id.slice(5)) trigger.focus({ preventScroll: true })
+      }
+      return
+    }
     const current = root.querySelector(triggerSelector)
     // Rendering the blend controls can reuse the original button node for Peek.
     if (current instanceof HTMLButtonElement && !current.disabled &&
@@ -454,9 +495,17 @@ export function bindGalleryOriginal(root: HTMLElement, base: string, select: (id
     if (dialog === active?.dialog) return
     close(!dialog)
     if (!(dialog instanceof HTMLDialogElement) || !view) return
-    const item = select(dialog.dataset["galleryOriginal"] ?? "")
-    if (!item) return
-    active = { dialog, id: item.id, dispose: present(dialog, item, base, view) }
+    const id = dialog.dataset["galleryOriginal"] ?? ""
+    if (id.startsWith("apod:")) {
+      const image = apod(id.slice(5))
+      if (image?.kind === "remote") active = { dialog, id, dispose: present(dialog, apodSource(image), view, true) }
+      if (image?.kind === "catalog") {
+        active = { dialog, id, dispose: present(dialog, originalSource(image.item, base), view, false) }
+      }
+    } else {
+      const item = select(id)
+      if (item) active = { dialog, id: item.id, dispose: present(dialog, originalSource(item, base), view, false) }
+    }
   }
   const observer = new MutationObserver(sync)
   observer.observe(root, { childList: true, subtree: true })

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises"
 import test from "node:test"
 import { Effect, Result } from "effect"
 import { createApodSearch, decodeApodArchive, loadApodSearch } from "../src/apod-archive.js"
+import { decodeApodImages, decodeApodSky } from "../src/apod-media.js"
 import { CatalogReader } from "../src/catalog-reader.js"
 import { createGallery } from "../src/gallery-data.js"
 
@@ -57,16 +58,58 @@ await test("joins by date and canonical URL, filters by known metadata, and keep
   assert.equal(search.find({ ...filters, photographer: "unknown" }).length, 0)
 })
 
-await test("loads only the base-scoped metadata file and returns a typed failure when unavailable", async t => {
+await test("loads only base-scoped manifests and keeps the archive when an optional manifest fails", async t => {
   const gallery = createGallery([], [])
-  const fetch = t.mock.method(globalThis, "fetch", (_input: RequestInfo | URL) =>
-    Promise.resolve(new Response(JSON.stringify(file), { headers: { "Content-Type": "application/json" } })))
+  const fetch = t.mock.method(globalThis, "fetch", (input: RequestInfo | URL) =>
+    Promise.resolve(new Response(JSON.stringify(file), { status: input === "/astroguessr/apod-archive.json" && 200 || 404 })))
   const result = await Effect.runPromise(loadApodSearch("/astroguessr/", gallery))
   assert.equal(result.count, 3)
-  assert.equal(fetch.mock.callCount(), 1)
-  assert.equal(fetch.mock.calls[0]?.arguments[0], "/astroguessr/apod-archive.json")
+  assert.deepEqual(new Set(fetch.mock.calls.map(call => call.arguments[0])), new Set([
+    "/astroguessr/apod-archive.json", "/astroguessr/apod-images.json", "/astroguessr/apod-sky-matches.json",
+  ]))
   fetch.mock.mockImplementation(() => Promise.resolve(new Response("not found", { status: 404 })))
   await assert.rejects(Effect.runPromise(loadApodSearch("/astroguessr/", gallery)), /unavailable/)
+})
+
+await test("viewable filters include safe remote originals and a distinct verified sky fallback", () => {
+  const base = observations[0]
+  assert.ok(base)
+  const gallery = createGallery([{ ...base, id: "abcdef012345" }], [])
+  const decoded = decodeApodArchive(file)
+  assert.ok(Result.isSuccess(decoded))
+  const verified = {
+    apodUrl: `${nasa}example-moon/`, imageUrl: "https://cdn.esawebb.org/archives/images/screen/weic2209a.jpg",
+    releaseUrl: "https://esawebb.org/images/weic2209a/", license: "CC BY 4.0",
+    licenseUrl: "https://esawebb.org/copyright/", credit: "NASA, ESA, CSA, and STScI",
+  }
+  const images = decodeApodImages({
+    "2022-07-15": verified,
+    "2022-07-14": { ...verified, imageUrl: "https://example.com/weic2209a.jpg" },
+    "1995-06-16": { ...verified, imageUrl: "https://cdn.esawebb.org/archives/images/screen/other.jpg" },
+  })
+  assert.equal(images.size, 1)
+  const sky = decodeApodSky({
+    "2022-07-14": { galleryId: "catalog:abcdef012345", releaseUrl: base.source, credit: base.credit, license: base.license },
+  })
+  const search = createApodSearch(decoded.success, gallery, images, sky)
+  assert.equal(search.viewableCount, 2)
+  assert.equal(search.original("2022-07-15")?.kind, "remote")
+  assert.equal(search.original("2022-07-14")?.kind, "catalog")
+  assert.equal(search.original("1995-06-16"), undefined)
+  assert.deepEqual(search.find({ ...filters, viewableOnly: true }).map(row => row.entry.date), ["2022-07-15", "2022-07-14"])
+})
+
+await test("all shipped external image records pass the browser allowlist and match the archive dates", async () => {
+  const data: unknown = JSON.parse(await readFile(new URL("../public/apod-images.json", import.meta.url), "utf8"))
+  const archiveData: unknown = JSON.parse(await readFile(new URL("../public/apod-archive.json", import.meta.url), "utf8"))
+  const decoded = decodeApodArchive(archiveData)
+  assert.ok(Result.isSuccess(decoded))
+  const images = decodeApodImages(data)
+  assert.ok(typeof data === "object" && data !== null && !Array.isArray(data))
+  assert.equal(images.size, Object.keys(data).length)
+  const search = createApodSearch(decoded.success, createGallery([], []), images)
+  assert.equal(search.viewableCount, images.size)
+  assert.ok(images.size > 2)
 })
 
 await test("the shipped index includes the earliest APOD and agrees with the coverage report", async () => {
