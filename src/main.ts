@@ -15,6 +15,7 @@ import { astrodexScoreHash, summarizeAstrodex } from "./astrodex-summary.js"
 import { defaultExploreView, encodeExploreView, type ExploreCamera, type ExploreView } from "./explore-view.js"
 import { horizonSession, HorizonStatus } from "./horizon-session.js"
 import type { GalleryCollection, GalleryItem } from "./gallery-data.js"
+import type { ApodSearch, ArchiveFilters } from "./apod-archive.js"
 import { parseGalleryId, type GalleryId } from "./gallery-id.js"
 import { defaultSurveyFilters, SurveyFilters } from "./survey-filters.js"
 import { skySurveys, type SkyImageryBackdropStatus } from "./imagery-layers.js"
@@ -101,6 +102,9 @@ const phoneMedia = window.matchMedia("(max-width: 780px), (max-width: 960px) and
 const phoneReset: { phonePane: null; clearView: boolean; rangeFromLock: boolean } = { phonePane: null, clearView: false, rangeFromLock: false }
 const isToolPane = (pane: PhonePane | null) => pane === "tools" || pane === "camera" || pane === "projection" ||
   pane === "surveys" || pane === "overlays" || pane === "help" || pane === "image"
+const ArchiveField = Schema.Literals(["title", "date", "telescope", "objectType", "photographer"])
+const ArchiveStatus = Schema.Literals(["idle", "loading", "ready", "unavailable"])
+const emptyArchiveFilters: ArchiveFilters = { title: "", date: "", telescope: "", objectType: "", photographer: "" }
 const Model = Schema.Struct({
   phase: Schema.Literals(["Loading", "Select", "Guessing", "Reveal", "Review", "Summary", "SharedScore", "Explore", "Gallery", "Credits", "Error"]),
   mode: Mode, error: Schema.String, atlas: Schema.Boolean, atlasError: Schema.Boolean,
@@ -131,6 +135,10 @@ const Model = Schema.Struct({
   photo: Schema.Literals(["Loading", "Ready", "Error"]), photoRequest: Schema.Number, photoAttempt: Schema.Number,
   blendStatus: BlendStatus, blendOpacity: Schema.Number, lastBlendOpacity: Schema.Number, observationOn: Schema.Boolean, frameVisible: Schema.Boolean,
   galleryId: Schema.String, galleryPeek: Schema.Boolean, galleryShelfOpen: Schema.Boolean, galleryOriginalOpen: Schema.Boolean,
+  galleryArchiveOpen: Schema.Boolean, galleryArchiveStatus: ArchiveStatus, galleryArchivePage: Schema.Int,
+  galleryArchiveFilters: Schema.Struct({
+    title: Schema.String, date: Schema.String, telescope: Schema.String, objectType: Schema.String, photographer: Schema.String,
+  }),
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
   detailStatus: DetailStatus, catalogStatus: CatalogStatus,
@@ -149,6 +157,10 @@ export const M = UiSchema.TaggedEnum({
     focus: Schema.Literals(["none", "toggle", "launcher"]) },
   ToggleObservationBlend: {}, ToggleObservationFrame: {},
   OpenGallery: {}, GallerySelect: { id: Schema.String }, GalleryTarget: {}, GalleryPeek: {}, GalleryShelf: {},
+  GalleryArchive: { open: Schema.Boolean }, GalleryArchiveRetry: {},
+  GalleryArchiveLoaded: { status: ArchiveStatus },
+  GalleryArchiveFilter: { field: ArchiveField, value: Schema.String }, GalleryArchiveClear: {},
+  GalleryArchivePage: { page: Schema.Int },
   GalleryOriginalOpen: {}, GalleryOriginalClose: {},
   GalleryReady: { request: Schema.Number, status: BlendStatus },
   GalleryOpacity: { request: Schema.Number, value: Schema.Number }, ShareGallery: {},
@@ -240,6 +252,7 @@ let exploreHash = ""
 let skyPanels: typeof import("./sky-panels.js") | undefined
 let gallery: GalleryCollection | undefined
 let galleryUi: typeof import("./gallery-ui.js") | undefined
+let galleryArchive: ApodSearch | undefined
 let creditsUi: typeof import("./credits.js") | undefined
 let journalUi: typeof import("./journal-view.js") | undefined
 let stopGalleryOriginal: (() => void) | undefined
@@ -341,6 +354,11 @@ const loadRouteFeature = Command.make("LoadRouteFeature", {
   if (feature === "credits") creditsUi = yield* Effect.tryPromise(() => import("./credits.js"))
   return window.location.hash === hash && M.RouteChanged() || M.Done()
 }).pipe(Effect.catch(() => Effect.succeed(M.RouteFeatureFailed({ hash })))))
+const loadGalleryArchive = Command.make("LoadGalleryArchive", {}, () => Effect.gen(function*() {
+  if (!galleryUi || !gallery) return M.GalleryArchiveLoaded({ status: "unavailable" })
+  galleryArchive = yield* galleryUi.loadApodSearch(BASE, gallery)
+  return M.GalleryArchiveLoaded({ status: "ready" })
+}).pipe(Effect.catch(() => Effect.succeed(M.GalleryArchiveLoaded({ status: "unavailable" })))))
 const readAttempt = Command.make("ReadAttempt", { args: { attemptId: Schema.String, readId: Schema.Int } }, args =>
   Effect.succeed(M.ReviewAttempt(args)))
 const copyLink = Command.make("CopyLink", { args: { url: Schema.String } }, ({ url }) => Effect.tryPromise({
@@ -1138,6 +1156,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     flightId: "", routeNotice: "", sharedScore: null, shareLink: "", shareNotice: "", pendingAttempt: "",
     surveyFilters: defaultSurveyFilters, exploreMarker: null, exploreLocationError: "", exploreCenter: [0, 0], horizonStatus: "off",
     galleryId: "", galleryPeek: false, galleryShelfOpen: true, galleryOriginalOpen: false,
+    galleryArchiveOpen: false, galleryArchiveStatus: "idle", galleryArchivePage: 0, galleryArchiveFilters: emptyArchiveFilters,
     music: "Off", skyPanelsReady: false, phone: phoneMedia.matches,
     }).run(load.make())
   },
@@ -1475,6 +1494,24 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       return $.run(readLocation.make())
     },
     GalleryShelf: $ => $.evolve({ galleryShelfOpen: !$.model.galleryShelfOpen }),
+    GalleryArchive: ($, { open }) => {
+      const m = $.model
+      if (m.phase !== "Gallery") return m
+      if (open && m.galleryArchiveStatus === "idle") {
+        return $.evolve({ galleryArchiveOpen: true, galleryArchiveStatus: "loading" }).run(loadGalleryArchive.make())
+      }
+      return $.evolve({ galleryArchiveOpen: open })
+    },
+    GalleryArchiveRetry: $ => {
+      if ($.model.phase !== "Gallery" || !$.model.galleryArchiveOpen || $.model.galleryArchiveStatus !== "unavailable") return $.model
+      return $.evolve({ galleryArchiveStatus: "loading" }).run(loadGalleryArchive.make())
+    },
+    GalleryArchiveLoaded: ($, { status }) => $.evolve({ galleryArchiveStatus: status }),
+    GalleryArchiveFilter: ($, { field, value }) => $.evolve({
+      galleryArchiveFilters: { ...$.model.galleryArchiveFilters, [field]: value }, galleryArchivePage: 0,
+    }),
+    GalleryArchiveClear: $ => $.evolve({ galleryArchiveFilters: emptyArchiveFilters, galleryArchivePage: 0 }),
+    GalleryArchivePage: ($, { page }) => $.evolve({ galleryArchivePage: Math.max(0, page) }),
     GallerySelect: ($, { id }) => {
       const m = $.model
       if (m.phase !== "Gallery" || !exploreView) return m
@@ -2560,10 +2597,20 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           "data-phone-pane": phone && "browse" || undefined, hidden: present(phone && pane !== "browse") }).children(
         phone && sheetHeading("browse", "Browse Gallery"),
         h.div.class("gallery-scroll").attrs({ tabindex: "0", role: "region", "aria-label": "Browse Gallery observations" }).children(
-          h.h2.children("Featured observations"),
-          h.ul.class("gallery-featured").children(...gallery.featured.map(galleryCard)),
-          h.h2.attr("id", "gallery-collection-title").children("More observations"),
-          h.ul.children(...gallery.items.filter(item => !gallery?.featured.includes(item)).map(galleryCard)),
+          galleryUi?.apodBrowseSwitch(h, m.galleryArchiveOpen, open => M.GalleryArchive({ open })),
+          m.galleryArchiveOpen && galleryUi?.apodBrowse(h, {
+            status: m.galleryArchiveStatus, filters: m.galleryArchiveFilters, page: m.galleryArchivePage,
+          }, galleryArchive, {
+            retry: M.GalleryArchiveRetry(), clear: M.GalleryArchiveClear(),
+            filter: (field, value) => M.GalleryArchiveFilter({ field, value }), page: page => M.GalleryArchivePage({ page }),
+            select: item => M.GallerySelect({ id: item.id }),
+          }),
+          !m.galleryArchiveOpen && [
+            h.h2.children("Featured observations"),
+            h.ul.class("gallery-featured").children(...gallery.featured.map(galleryCard)),
+            h.h2.attr("id", "gallery-collection-title").children("More observations"),
+            h.ul.children(...gallery.items.filter(item => !gallery?.featured.includes(item)).map(galleryCard)),
+          ],
         ),
       ),
       inGallery && h.section.class("gallery-detail instrument", phone && "phone-sheet phone-sheet-bottom")

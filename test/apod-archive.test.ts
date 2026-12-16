@@ -1,0 +1,90 @@
+import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { readFile } from "node:fs/promises"
+import test from "node:test"
+import { Effect, Result } from "effect"
+import { createApodSearch, decodeApodArchive, loadApodSearch } from "../src/apod-archive.js"
+import { CatalogReader } from "../src/catalog-reader.js"
+import { createGallery } from "../src/gallery-data.js"
+
+const { observations } = await Effect.runPromise(Effect.gen(function*() {
+  const reader = yield* CatalogReader
+  return yield* reader.load
+}).pipe(Effect.provide(CatalogReader.layer(async file => {
+  const data: unknown = JSON.parse(await readFile(new URL(`../public/${file}`, import.meta.url), "utf8"))
+  return data
+}, path => `./${path}`))))
+
+const nasa = "https://science.nasa.gov/image-article/"
+const file = {
+  version: 1, through: "2022-07-15", entries: [
+    { date: "2022-07-15", title: "Lunar photograph", url: `${nasa}example-moon/`, rights: "copyright-notice",
+      credit: "Marcín Example", objectTypes: ["Moon"] },
+    { date: "2022-07-14", title: "Southern Ring Nebula", url: `${nasa}example-nebula/`, rights: "unverified", objectTypes: ["Nebula"] },
+    { date: "1995-06-16", title: "Neutron Star Earth", url: `${nasa}example-star/`, rights: "unverified", objectTypes: ["Star"] },
+  ],
+}
+const filters = { title: "", date: "", telescope: "", objectType: "", photographer: "" }
+
+await test("rejects invalid dates, duplicate dates and links outside the NASA archive", () => {
+  const row = file.entries[0]
+  assert.ok(row)
+  assert.ok(Result.isFailure(decodeApodArchive({ ...file, entries: [...file.entries, row] })))
+  for (const bad of [{ date: "2022-02-29" }, { date: "2022-07-16" }, { url: "https://example.com/image-article/test/" },
+    { url: "https://science.nasa.gov/apod/" }, { url: `${nasa}test/?photo=another` }, { rights: "public-domain" }]) {
+    assert.ok(Result.isFailure(decodeApodArchive({ ...file, entries: [{ ...row, ...bad }] })), JSON.stringify(bad))
+  }
+})
+
+await test("joins by date and canonical URL, filters by known metadata, and keeps unmatched records external", () => {
+  const base = observations[0]
+  assert.ok(base)
+  const playable = [
+    { ...base, id: "0123456789ab", telescope: "Webb", apod: { date: "2022-07-14", url: `${nasa}example-nebula`, credit: "NASA" } },
+    { ...base, id: "111111111111", telescope: "Hubble", apod: { date: "2022-07-14", url: `${nasa}not-the-same/`, credit: "NASA" } },
+  ]
+  const gallery = createGallery(playable, [])
+  const decoded = decodeApodArchive(file)
+  assert.ok(Result.isSuccess(decoded))
+  const search = createApodSearch(decoded.success, gallery)
+  assert.deepEqual(search.find(filters).map(row => row.entry.date), ["2022-07-15", "2022-07-14", "1995-06-16"])
+  assert.equal(search.find({ ...filters, date: "2022-07" }).length, 2)
+  assert.deepEqual(search.find({ ...filters, title: "southern", date: "2022-07-14", telescope: "WEBB", objectType: "nebula" })
+    .map(row => row.playable.map(item => item.id)), [["catalog:0123456789ab"]])
+  assert.equal(search.find({ ...filters, telescope: "Hubble" }).length, 0)
+  assert.deepEqual(search.find({ ...filters, photographer: "marcin", objectType: "moon" })
+    .map(row => [row.entry.rights, row.playable.length]), [["copyright-notice", 0]])
+  assert.equal(search.find({ ...filters, photographer: "unknown" }).length, 0)
+})
+
+await test("loads only the base-scoped metadata file and returns a typed failure when unavailable", async t => {
+  const gallery = createGallery([], [])
+  const fetch = t.mock.method(globalThis, "fetch", (_input: RequestInfo | URL) =>
+    Promise.resolve(new Response(JSON.stringify(file), { headers: { "Content-Type": "application/json" } })))
+  const result = await Effect.runPromise(loadApodSearch("/astroguessr/", gallery))
+  assert.equal(result.count, 3)
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(fetch.mock.calls[0]?.arguments[0], "/astroguessr/apod-archive.json")
+  fetch.mock.mockImplementation(() => Promise.resolve(new Response("not found", { status: 404 })))
+  await assert.rejects(Effect.runPromise(loadApodSearch("/astroguessr/", gallery)), /unavailable/)
+})
+
+await test("the shipped index includes the earliest APOD and agrees with the coverage report", async () => {
+  const bytes = await readFile(new URL("../public/apod-archive.json", import.meta.url))
+  const raw: unknown = JSON.parse(bytes.toString("utf8"))
+  const digest = createHash("sha256").update(bytes).digest("hex")
+  const report: unknown = JSON.parse(await readFile(new URL("../science/apod-archive-coverage.json", import.meta.url), "utf8"))
+  const decoded = decodeApodArchive(raw)
+  assert.ok(Result.isSuccess(decoded))
+  const { entries, through } = decoded.success
+  assert.equal(entries.at(-1)?.title, "Neutron Star Earth")
+  assert.equal(entries.at(-1)?.date, "1995-06-16")
+  assert.equal(entries.find(row => row.date === "2022-07-14")?.title, "Webb's Southern Ring Nebula")
+  assert.ok(typeof report === "object" && report !== null && "entries" in report && "through" in report &&
+    "sha256" in report && "bytes" in report && "unresolvedRequestWindows" in report)
+  assert.equal(report.entries, entries.length)
+  assert.equal(report.through, through)
+  assert.equal(report.sha256, digest)
+  assert.equal(report.bytes, bytes.length)
+  assert.equal(report.unresolvedRequestWindows, 0)
+})
