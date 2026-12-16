@@ -995,7 +995,8 @@ kbd {
   z-index: 9;
   left: var(--frame-control-x, 50%);
   top: var(--frame-control-y, 65%);
-  width: min(232px, calc(100% - 16px));
+  box-sizing: border-box;
+  width: var(--frame-control-width, 80px);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 4ch;
   align-items: center;
@@ -1006,6 +1007,12 @@ kbd {
   font: 11px/16px var(--mono);
 }
 .flight-frame-control[data-positioned] { visibility: visible; }
+.flight-frame-control[data-compact] {
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  gap: 3px;
+  padding-inline: 2px;
+}
+.flight-frame-control[data-compact] label { display: none; }
 .flight-frame-control[data-tour-frame-control] { z-index: 31; }
 .flight-frame-control label { color: var(--dim); }
 .flight-frame-control output { color: var(--mint); text-align: end; font-variant-numeric: tabular-nums; }

@@ -24,7 +24,7 @@ import { reconstructSavedAttempt } from "./saved-attempt.js"
 import { acceptRangeInput, initialRange, lockedGuess } from "./lock.js"
 import { BrowserPreferences } from "./browser-preferences.js"
 import { AudioBinding, ClueView, nextBrowserFrame, SkySession } from "./browser-services.js"
-import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, type FrameBounds } from "./frame-controls.js"
+import { defaultRevealOpacity, frameControlWidth, maxFrameControlWidth, nextObservationOpacity, observationOpacityInput, positionFrameControl, type FrameBounds } from "./frame-controls.js"
 import { CatalogReader } from "./catalog-reader.js"
 import { loadMosaicImage, type MosaicBoard } from "./mosaic.js"
 import { bindMotionControls } from "./motion-controls.js"
@@ -174,7 +174,7 @@ export const M = UiSchema.TaggedEnum({
   SurveyOpacity: { id: SurveyId, value: Opacity }, GridOpacity: { value: Opacity },
   ImageryChanged: { statuses: ImageryStatuses }, BackdropChanged: { status: BackdropStatus }, Escape: {},
   SurveyHintsChanged: { hints: SurveyHints },
-  Mode: { mode: Mode }, Swap: {}, Frame: {}, ExploreMarker: { point: Coordinate },
+  Mode: { mode: Mode }, Swap: { keepFocus: Schema.optionalKey(Schema.Boolean) }, Frame: {}, ExploreMarker: { point: Coordinate },
   Range: { value: Schema.Number }, SetRange: {},
   Zoom: { scale: Schema.Number }, Camera: { action: Camera },
   Fit: { fill: Schema.Boolean }, Science: {},
@@ -517,8 +517,9 @@ const saveSources = Command.make("SaveSources", { args: { sources: Schema.Array(
     return M.Done()
   }))
 
-const canAttemptLock = (m: Model) => m.phase === "Guessing" && m.mode === "Guess" &&
+const lockIsReady = (m: Model) => m.phase === "Guessing" &&
   !m.lockRequest && (m.lockDraft !== null || m.result !== null || m.atlas && m.photo === "Ready")
+const canAttemptLock = (m: Model) => m.mode === "Guess" && lockIsReady(m)
 
 function frameSource(round: Observation, attempt = 0) {
   const source = `${BASE}${round.image}`
@@ -557,12 +558,19 @@ function bindFrameControl(atlas: Atlas) {
       frame = 0
       const view = app.querySelector("main")
       const control = view?.querySelector(".flight-frame-control")
-      if (!(view instanceof HTMLElement) || !(control instanceof HTMLElement) || !control.offsetWidth) return
-      const size: Point = [control.offsetWidth, control.offsetHeight]
-      const bounds = atlas.observationFrame()
-      const guessing = view.dataset["phase"] === "Guessing"
-      const fits = !guessing || guessFrameControlFits(view.clientWidth, size[0], control.hasAttribute("data-positioned"), bounds)
-      const placed = fits && positionFrameControl(view.clientWidth, view.clientHeight, size, frameControlBlocks(view), bounds)
+      if (!(view instanceof HTMLElement) || !(control instanceof HTMLElement)) return
+      const comparison = view.dataset["phase"] === "Guessing" && "guess" || "registered"
+      const image = view.querySelector(`[data-sky-comparison="${comparison}"] svg path[d]`)?.getBoundingClientRect()
+      const origin = view.getBoundingClientRect()
+      const bounds: FrameBounds | undefined = image && image.width > 0 &&
+        [image.left - origin.left, image.top - origin.top, image.right - origin.left, image.bottom - origin.top] || undefined
+      const width = frameControlWidth(view.clientWidth, control.hasAttribute("data-positioned"), bounds)
+      if (width !== undefined) {
+        control.style.setProperty("--frame-control-width", `${width}px`)
+        control.toggleAttribute("data-compact", width < 168)
+      }
+      const placed = width !== undefined && positionFrameControl(view.clientWidth, view.clientHeight,
+        [width, control.offsetHeight], frameControlBlocks(view), bounds)
       if (!placed) {
         control.removeAttribute("data-positioned")
         return
@@ -815,7 +823,7 @@ const steer = Command.make("Steer", { args: {
     let controlSize: Point | undefined
     if (control instanceof HTMLElement) {
       // The status message can be shorter than the loaded range and its readout.
-      controlSize = [control.offsetWidth, Math.max(control.offsetHeight, 54)]
+      controlSize = [Math.min(maxFrameControlWidth, view.clientWidth - 16), Math.max(control.offsetHeight, 54)]
     }
     if (atlas === sky.current()) {
       if (action === "target") atlas?.target(blocks, controlSize)
@@ -1760,7 +1768,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       if (mode === "Guess") return update.run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
       return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
     },
-    Swap: $ => {
+    Swap: ($, { keepFocus }) => {
       const m = $.model
       if (!isFlight($.model) || $.model.lockRequest) return $.model
       const mode = opposite($.model.mode)
@@ -1769,8 +1777,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       const layerCommand = setLabels.make({ layers: visibleLayers({ ...$.model, mode }) })
       if (mode === "Guess" && $.model.tour === 1) return $.evolve({ mode, inspector: null, tour: 2 })
         .run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(HintFocus, done))
-      if (mode === "Guess") return update.run(stopMotion.make(), layerCommand, refreshReadings.make(), HtmlCommand.focus(SkyFocus, done))
-      return update.run(stopMotion.make(), layerCommand, HtmlCommand.focus(OpticFocus, done))
+      const focusSwitch = keepFocus && HtmlCommand.focus(PipFocus, done)
+      if (mode === "Guess") return update.run(stopMotion.make(), layerCommand, refreshReadings.make(), focusSwitch || HtmlCommand.focus(SkyFocus, done))
+      return update.run(stopMotion.make(), layerCommand, focusSwitch || HtmlCommand.focus(OpticFocus, done))
     },
     ToggleInspector: ($, { inspector }) => {
       const next = $.model.inspector !== inspector && inspector || null
@@ -2164,7 +2173,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       }),
       Stream.map(event => {
         if (event.key === "Escape") return M.Escape()
-        return M.Swap()
+        return M.Swap({})
       }),
     )),
     model.phase === "Guessing" && model.started > 0 && Subscription.make("clock", Stream.tick("1 second").pipe(Stream.map(() => M.Tick()))),
@@ -2221,7 +2230,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     else if (m.backdropStatus === "ready") skyStatus = "Temporary DSS2 backdrop"
     const pipGuide = observation && guessing && m.tour === 1
     const rangeSet = m.range.accepted
-    const canLock = canAttemptLock(m)
+    const lockReady = lockIsReady(m)
     const lockInputsDisabled = !!(m.lockDraft || m.result)
     const fieldStatus = (set: boolean, missing: boolean) => {
       if (set) return "provided"
@@ -2293,7 +2302,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             .attr("disabled", present(step === 1)).children("Previous"),
           actionButton(h, M.TourStep({ direction: "next" }), { variant: "primary" }).ref(GuideNext).attr("data-tour-next", "").children(next),
           actionButton(h, M.TourEnd(), { className: "tip-skip", variant: "nominal" }).children("Skip tour"),
-          phone && pipGuide && phoneGuess(true),
+          phone && pipGuide && phoneViewSwitch(true),
           phone && step === 8 && h.div.attr("data-tour-target", "").children(lockCommit()),
         ),
       )
@@ -2390,7 +2399,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     const lockCommit = () => h.div.class("lock-commit").children(
       h.span.class(phone && "visually-hidden").attrs({ id: "lock-status", role: "status" }).children(lockCopy),
       actionButton(h, M.Submit(), { className: "commit", variant: m.tour === 8 && "secondary" || "primary" }).ref(LockFocus)
-        .attrs({ disabled: present(!canLock), "aria-describedby": "lock-status" }).children(lockLabel, phone && !m.lockRequest && (m.journalWriteFailed || m.lockDraft || !canLock) &&
+        .attrs({ disabled: present(observation || !lockReady), "aria-describedby": "lock-status" }).children(lockLabel, phone && !m.lockRequest && (m.journalWriteFailed || m.lockDraft || !lockReady) &&
           h.small.children(m.journalWriteFailed && "Save failed" || m.lockDraft && "Guess locked" ||
             (!m.atlas && "Waiting for atlas" || m.photo !== "Ready" && "Waiting for image" || lockCopy)),
         !phone && h.span.attr("aria-hidden", "true").children("↳")),
@@ -2405,18 +2414,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       pressedButton(h, M.Mode({ mode: "Observation" }), observation).attr("disabled", present(!!m.lockRequest)).children("Observation"),
       pressedButton(h, M.Mode({ mode: "Guess" }), !observation).attr("disabled", present(!!m.lockRequest)).children("Guess"),
     )
-    const phonePreview = () => actionButton(h, M.Swap(), { className: "phone-preview" }).ref(PipFocus).attrs({
+    const phonePreview = () => actionButton(h, M.Swap({}), { className: "phone-preview" }).ref(PipFocus).attrs({
       "aria-label": `Switch to ${preview}`, disabled: present(!!m.lockRequest),
     }).children(observation && "Guess" || [
       h.span.class("phone-view-label").children("Observation"),
       h.span.class("phone-view-short").children("Obs"),
     ])
-    const phoneGuess = (guide = false) => actionButton(h, M.Swap(), {
-      className: "phone-guess", variant: guide && "secondary" || "primary",
-    }).ref(PipFocus).attrs({
-      "aria-label": "Switch to Guess", "aria-describedby": guide && "guide-1" || undefined,
+    const phoneViewSwitch = (guide = false) => actionButton(h, M.Swap({ keepFocus: !guide }), {
+      className: "phone-view-switch", variant: observation && !guide && "primary" || "secondary",
+    }).key("phone-view-switch").ref(PipFocus).attrs({
+      "aria-label": `Switch to ${preview}`, "aria-describedby": guide && "guide-1" || undefined,
       "data-tour-target": present(guide), disabled: present(!!m.lockRequest),
-    }).children("Guess")
+    }).children(preview)
     const opacityControls = (location: "frame" | "camera") => {
       const frame = location === "frame"
       let id = "camera-observation-blend"
@@ -2498,18 +2507,18 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
           !clear && phoneControl("tools", "Tools").attr("data-tour-launcher", present(guessing)),
           !clear && guessing && (observation || m.tour === 2) && phoneControl("hints", "Hints", M.PhoneOpen({ pane: "hints" }), `${2 - m.hint} left`)
             .attrs({ "data-tour-target": present(m.tour === 2 && pane !== "hints"), "aria-describedby": m.tour === 2 && "guide-2" || undefined }),
-          !clear && flight && !(guessing && (observation || m.tour === 2)) && phonePreview(),
+          !clear && (reveal || reviewing) && phonePreview(),
           !m.tour && actionButton(h, M.ClearView(), { className: "phone-clear", variant: "nominal" }).ref(ClearViewFocus)
             .children(clear && "Restore controls" || "Clear view"),
         ),
       ),
       h.div.class("phone-bottom").children(
         m.tour > 0 && tip(),
-        !m.tour && guessing && !observation && h.div.class("phone-actions phone-lock").children(
-            distanceRequired && phoneControl("range", "Estimate", M.PhoneOpen({ pane: "range" }), rangeSet && "Range set" || "Range required"),
-            lockCommit(),
-          ),
-        guessing && observation && !m.tour && h.div.class("phone-actions").children(phoneGuess()),
+        !m.tour && guessing && h.div.class("phone-actions phone-lock phone-flight-actions").children(
+          distanceRequired && phoneControl("range", "Estimate", M.PhoneOpen({ pane: "range" }), rangeSet && "Range set" || "Range required"),
+          lockCommit(),
+          phoneViewSwitch(),
+        ),
         (reveal || reviewing) && h.div.class("phone-actions").children(
           !clear && phoneControl("details", "Details"),
           reveal && !dailyDay && button("Next observation", M.Next(), "phone-next", "primary"),
@@ -2713,7 +2722,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         type: "button", "aria-label": `Switch to ${preview}`, "aria-describedby": pipGuide && "guide-1" || undefined,
         "data-tour-target": present(pipGuide),
         disabled: present(!!m.lockRequest),
-      }).on("click", M.Swap())
+      }).on("click", M.Swap({}))
         .children(h.span.class("pip-corner").attr("aria-hidden", "true"), h.span.class("pip-legend").children(
           h.i.attr("aria-hidden", "true"), preview, h.b.attr("aria-hidden", "true").children("↗"),
         )),
