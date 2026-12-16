@@ -1,0 +1,53 @@
+{
+  "source": "https://science.nasa.gov/wp-json/wp/v2/apod-basic",
+  "firstRequested": "1995-06-16",
+  "through": "2026-12-16",
+  "validatedWindows": 461,
+  "unresolvedRequestWindows": 0,
+  "calendarDays": 11507,
+  "entries": 11498,
+  "firstIndexed": "1995-06-16",
+  "lastIndexed": "2026-12-16",
+  "missingDates": [
+    "1995-06-17",
+    "1995-06-18",
+    "1995-06-19",
+    "2000-06-30",
+    "2004-12-29",
+    "2007-07-13",
+    "2018-04-01",
+    "2020-06-10",
+    "2020-11-30"
+  ],
+  "duplicateDates": 0,
+  "sourceDuplicateDates": [
+    {
+      "date": "2007-07-16",
+      "selected": {
+        "sourceId": 1241349,
+        "title": "Manhattanhenge: A New York Sunset",
+        "url": "https://science.nasa.gov/image-article/apod-2007-july-16-manhattanhenge-a-new-york-sunset/"
+      },
+      "alternates": [
+        {
+          "sourceId": 1241351,
+          "title": "The Lagoon Nebula in Gas, Dust, and Stars",
+          "url": "https://science.nasa.gov/image-article/apod-2007-july-16-the-lagoon-nebula-in-gas-dust-and-stars/"
+        }
+      ]
+    }
+  ],
+  "duplicatePermalinks": {},
+  "metadataCoverage": {
+    "credit": 11462,
+    "photographer": 4,
+    "telescopes": 1477,
+    "objectTypes": 6678
+  },
+  "rights": {
+    "copyright-notice": 6446,
+    "unverified": 5052
+  },
+  "bytes": 2922892,
+  "sha256": "88183fcf02267783285a209566c47b8dd487601a817bfd45e329c50635ff6faa"
+}

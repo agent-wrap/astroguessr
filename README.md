@@ -10,6 +10,7 @@ Hard, Hardcore, and Singularity also score distance:
 move the range slider, choose a landmark, or select **Use preview** to accept
 the starting distance. **ASTRODEX** keeps a local journal of completed attempts.
 Open **Explore** to roam without a flight and share the current atlas view.
+Open **Gallery** and select **NASA APOD** to search the [APOD archive](APOD-ARCHIVE.md).
 See the [player guide](PLAY.md) for controls and scoring, and the
 [URL and history contract](URLS.md) for what links preserve.
 
