@@ -1,0 +1,642 @@
+{
+  "matches": [
+    {
+      "date": "2005-04-28",
+      "galleryId": "catalog:feff3d9ab322",
+      "article": "https://science.nasa.gov/image-article/apod-2005-april-28-m51-cosmic-whirlpool/",
+      "release": "https://esahubble.org/images/heic0506a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/april/m51_hst_lgx.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2005/april/m51_hst_lgx.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "626f7d6ba30d186a87b834c089b449e3b77c8defce4fe85ab7edf2078e3633e2",
+      "apodPreviewSha256": "8aee62f70f9dc85c5373980cb41dc8c9115a706e352a9cde9d1db3f7ed437814",
+      "releaseSize": [
+        1280,
+        888
+      ],
+      "apodPreviewSize": [
+        640,
+        444
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.998154,
+        "minimumDetailCorrelation": 0.960215
+      }
+    },
+    {
+      "date": "2006-11-11",
+      "galleryId": "catalog:feff3d9ab322",
+      "article": "https://science.nasa.gov/image-article/apod-2006-november-11-m51-cosmic-whirlpool/",
+      "release": "https://esahubble.org/images/heic0506a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/november/m51_hst_lgx.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2006/november/m51_hst_lgx.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "626f7d6ba30d186a87b834c089b449e3b77c8defce4fe85ab7edf2078e3633e2",
+      "apodPreviewSha256": "8aee62f70f9dc85c5373980cb41dc8c9115a706e352a9cde9d1db3f7ed437814",
+      "releaseSize": [
+        1280,
+        888
+      ],
+      "apodPreviewSize": [
+        640,
+        444
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.998154,
+        "minimumDetailCorrelation": 0.960215
+      }
+    },
+    {
+      "date": "2008-01-05",
+      "galleryId": "catalog:feff3d9ab322",
+      "article": "https://science.nasa.gov/image-article/apod-2008-january-5-m51-cosmic-whirlpool/",
+      "release": "https://esahubble.org/images/heic0506a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2008/january/m51_hst_lgx.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2008/january/m51_hst_lgx.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "626f7d6ba30d186a87b834c089b449e3b77c8defce4fe85ab7edf2078e3633e2",
+      "apodPreviewSha256": "8aee62f70f9dc85c5373980cb41dc8c9115a706e352a9cde9d1db3f7ed437814",
+      "releaseSize": [
+        1280,
+        888
+      ],
+      "apodPreviewSize": [
+        640,
+        444
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.998154,
+        "minimumDetailCorrelation": 0.960215
+      }
+    },
+    {
+      "date": "2009-10-25",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2009-october-25-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/october/crabmosaic_hst_big.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2009/october/crabmosaic_hst_big.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "49d70bc26dbb05f7964ecd1db41f28488869b843b55857800d9433c292c840f3",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.986967,
+        "minimumDetailCorrelation": 0.987727
+      }
+    },
+    {
+      "date": "2015-04-25",
+      "galleryId": "catalog:60889484d1ae",
+      "article": "https://science.nasa.gov/image-article/apod-2015-april-25-cluster-and-starforming-region-westerlund-2/",
+      "release": "https://esahubble.org/images/heic1509a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/april/westerlund2_hst.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/april/westerlund2_hst.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic1509a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "89c271d9683794f9aa3f256ae718a1b036928a634cd846e81855a6b64dc462df",
+      "apodPreviewSha256": "54cf1e1666c460a7e8175d6676500271cd09ac5b72a01e95beeec64e479703fb",
+      "releaseSize": [
+        1280,
+        959
+      ],
+      "apodPreviewSize": [
+        640,
+        479
+      ],
+      "evidence": {
+        "aspectError": 0.001044,
+        "rgbCorrelation": 0.997037,
+        "minimumDetailCorrelation": 0.98812
+      }
+    },
+    {
+      "date": "2015-08-16",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2015-august-16-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/august/crab_hubble_3864.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/august/crab_hubble_3864.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "7777518c37d63b35f40141a3f6586bd12cbd85ba5e67298547573f9de22d0774",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.997278,
+        "minimumDetailCorrelation": 0.982238
+      }
+    },
+    {
+      "date": "2018-09-09",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2018-september-9-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/september/CrabNebula_Hubble_3864.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2018/september/CrabNebula_Hubble_3864.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "2f1a1b9fc38b5a0fef4b81adf3647c4f1a6fe4b4535ad0568fa066c74d4c2407",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.997431,
+        "minimumDetailCorrelation": 0.988708
+      }
+    },
+    {
+      "date": "2020-09-06",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2020-september-6-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/september/CrabNebula_Hubble_3864.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2020/september/CrabNebula_Hubble_3864.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "2f1a1b9fc38b5a0fef4b81adf3647c4f1a6fe4b4535ad0568fa066c74d4c2407",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.997431,
+        "minimumDetailCorrelation": 0.988708
+      }
+    },
+    {
+      "date": "2022-07-14",
+      "galleryId": "catalog:5738dca561d4",
+      "article": "https://science.nasa.gov/image-article/apod-2022-july-14-webbs-southern-ring-nebula/",
+      "release": "https://esawebb.org/images/weic2207b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/july/STScI-WebbSouthernRing.png",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2022/july/STScI-WebbSouthernRing.png?w=640&fit=clip",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2207b.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "83086139de7693bbad0ff0f34ed03d0b83d615b3c7eaa4d42fc25d2b36169d4e",
+      "apodPreviewSha256": "836003057662557c2b6c556b349a31b93f000eedcecfd0a0640e2c8bd7655265",
+      "releaseSize": [
+        1280,
+        1192
+      ],
+      "apodPreviewSize": [
+        640,
+        596
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.999711,
+        "minimumDetailCorrelation": 0.996183
+      }
+    },
+    {
+      "date": "2022-09-05",
+      "galleryId": "catalog:4c3c6aa26233",
+      "article": "https://science.nasa.gov/image-article/apod-2022-september-5-carina-cliffs-from-the-webb-space-telescope/",
+      "release": "https://esawebb.org/images/weic2205a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/september/CarinaCliffs_Webb_2000.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2022/september/CarinaCliffs_Webb_2000.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2205a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "e81782e0e673274464bc43c31545006212afcfec827f230e233d89f707a1c772",
+      "apodPreviewSha256": "1449f0b65b37c60dbbfee77def90a23f6ab75057b4b3cf146e9c88a078acf473",
+      "releaseSize": [
+        1280,
+        741
+      ],
+      "apodPreviewSize": [
+        512,
+        296
+      ],
+      "evidence": {
+        "aspectError": 0.001351,
+        "rgbCorrelation": 0.994981,
+        "minimumDetailCorrelation": 0.962378
+      }
+    },
+    {
+      "date": "2023-01-15",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2023-january-15-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/january/CrabNebula_Hubble_3864.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2023/january/CrabNebula_Hubble_3864.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "5a270bf5f68bae830c22395215d0fb6de8b6739bfee6630b6c6777692ccaa9a5",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.997459,
+        "minimumDetailCorrelation": 0.988833
+      }
+    },
+    {
+      "date": "2023-01-26",
+      "galleryId": "catalog:5588ea1403ba",
+      "article": "https://science.nasa.gov/image-article/apod-2023-january-26-active-galaxy-ngc-1275/",
+      "release": "https://esahubble.org/images/heic0817a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/january/ngc1275_heic0817a.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2023/january/ngc1275_heic0817a.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0817a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "64160097120f32177d511113c55f54b48b4adc041601979a26596b70216e3a0d",
+      "apodPreviewSha256": "e603077106a08492c0a5553a2d1db887e6568c288ffe270263cb305648ac339f",
+      "releaseSize": [
+        1280,
+        992
+      ],
+      "apodPreviewSize": [
+        640,
+        496
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.99848,
+        "minimumDetailCorrelation": 0.968477
+      }
+    },
+    {
+      "date": "2023-11-09",
+      "galleryId": "catalog:9ed9d03ccd61",
+      "article": "https://science.nasa.gov/image-article/apod-2023-november-9-m1-the-crab-nebula/",
+      "release": "https://esawebb.org/images/weic2326a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/november/M1_webb1024.png",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2023/november/M1_webb1024.png?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2326a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "7d7a244454b17e5b11b0c49f2561a8729b43ced7afc6cfc44d479072dd340a09",
+      "apodPreviewSha256": "a47e1993efd2c146ae38c911de3266d218aa2ec33f31a62b7579f61b4aa7b627",
+      "releaseSize": [
+        1280,
+        1115
+      ],
+      "apodPreviewSize": [
+        512,
+        446
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.999695,
+        "minimumDetailCorrelation": 0.997058
+      }
+    },
+    {
+      "date": "2023-12-14",
+      "galleryId": "catalog:d0f4c5b788ef",
+      "article": "https://science.nasa.gov/image-article/apod-2023-december-14-supernova-remnant-cassiopeia-a/",
+      "release": "https://esawebb.org/images/weic2330a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/december/CasA_nircam_4096.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2023/december/CasA_nircam_4096.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2330a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "5176a8a850fc828ce5871a207fd95f9d6e74272848ff24bd2a372e4d016e9e32",
+      "apodPreviewSha256": "461a9c18c0846f8e3caff76f7f343a875d10c2b07579feb170722272bc0743e0",
+      "releaseSize": [
+        1280,
+        1466
+      ],
+      "apodPreviewSize": [
+        640,
+        733
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.996838,
+        "minimumDetailCorrelation": 0.995928
+      }
+    },
+    {
+      "date": "2025-01-17",
+      "galleryId": "catalog:d0f4c5b788ef",
+      "article": "https://science.nasa.gov/image-article/apod-2025-january-17-supernova-remnant-cassiopeia-a/",
+      "release": "https://esawebb.org/images/weic2330a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/january/CasA_nircam_4096.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2025/january/CasA_nircam_4096.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2330a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "5176a8a850fc828ce5871a207fd95f9d6e74272848ff24bd2a372e4d016e9e32",
+      "apodPreviewSha256": "461a9c18c0846f8e3caff76f7f343a875d10c2b07579feb170722272bc0743e0",
+      "releaseSize": [
+        1280,
+        1466
+      ],
+      "apodPreviewSize": [
+        640,
+        733
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.996838,
+        "minimumDetailCorrelation": 0.995928
+      }
+    },
+    {
+      "date": "2026-02-06",
+      "galleryId": "catalog:d0f4c5b788ef",
+      "article": "https://science.nasa.gov/image-article/apod-2026-february-6-supernova-remnant-cassiopeia-a/",
+      "release": "https://esawebb.org/images/weic2330a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/february/CasA_nircam_4096.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/february/CasA_nircam_4096.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2330a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "5176a8a850fc828ce5871a207fd95f9d6e74272848ff24bd2a372e4d016e9e32",
+      "apodPreviewSha256": "461a9c18c0846f8e3caff76f7f343a875d10c2b07579feb170722272bc0743e0",
+      "releaseSize": [
+        1280,
+        1466
+      ],
+      "apodPreviewSize": [
+        640,
+        733
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.996838,
+        "minimumDetailCorrelation": 0.995928
+      }
+    },
+    {
+      "date": "2026-12-08",
+      "galleryId": "catalog:64405c0691d6",
+      "article": "https://science.nasa.gov/image-article/apod-2026-december-8-carina-nebula-complex-from-roman-space-telescope/",
+      "release": "https://science.nasa.gov/asset/roman/carina-nebula-complex/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/Carina_Roman_2000.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/Carina_Roman_2000.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "public/frames/64405c0691d6.webp",
+      "releaseRights": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "releasePreviewSha256": "2bd5faac1139f4c5c9248f30d335b18237b4de41860f2a75c6b052eb44696eaa",
+      "apodPreviewSha256": "909d3a0ba69b444d2c8a43bb411546ec7a20c17c5d165539fdc9b6c9614bb8e2",
+      "releaseSize": [
+        1600,
+        994
+      ],
+      "apodPreviewSize": [
+        512,
+        318
+      ],
+      "evidence": {
+        "aspectError": 0.000252,
+        "rgbCorrelation": 0.995672,
+        "minimumDetailCorrelation": 0.959489
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "date": "2005-12-02",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2005-december-2-crab-nebula-mosaic-from-hst/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/december/crabmosaic_hst_f.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2005/december/crabmosaic_hst_f.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "878f687430cc6f0b9373b91fe2391cc324ce44247d4d644617cf662292b86f2f",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        512
+      ],
+      "evidence": {
+        "aspectError": 0.25,
+        "rgbCorrelation": 0.774076,
+        "minimumDetailCorrelation": -0.005453
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
+      "date": "2008-02-17",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2008-february-17-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2008/february/crabmosaic_hst_big.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2008/february/crabmosaic_hst_big.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "d315f2a723d0531d441dc612646482bff0646e56a5e61a5a4b1270a52d5c59df",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        640,
+        800
+      ],
+      "evidence": {
+        "aspectError": 0.2,
+        "rgbCorrelation": 0.750176,
+        "minimumDetailCorrelation": 9e-06
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
+      "date": "2008-08-22",
+      "galleryId": "catalog:5588ea1403ba",
+      "article": "https://science.nasa.gov/image-article/apod-2008-august-22-active-galaxy-ngc-1275/",
+      "release": "https://esahubble.org/images/heic0817a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2008/august/ngc1275_web59.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2008/august/ngc1275_web59.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0817a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "64160097120f32177d511113c55f54b48b4adc041601979a26596b70216e3a0d",
+      "apodPreviewSha256": "5ee0eb50dbcebe00f2cc935b08e0d2532e07229d5b5da04d3a01e430b6407468",
+      "releaseSize": [
+        1280,
+        992
+      ],
+      "apodPreviewSize": [
+        512,
+        397
+      ],
+      "evidence": {
+        "aspectError": 0.000504,
+        "rgbCorrelation": 0.997719,
+        "minimumDetailCorrelation": 0.948267
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
+      "date": "2011-12-25",
+      "galleryId": "catalog:b1b810dfa3d1",
+      "article": "https://science.nasa.gov/image-article/apod-2011-december-25-m1-the-crab-nebula-from-hubble/",
+      "release": "https://esahubble.org/images/heic0515a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/december/m1_hst_2400.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/december/m1_hst_2400.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0515a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "9b9162b9a679c04fe9224dd3338691fa1eb56599e111ebd750f6eafe9d028bdc",
+      "apodPreviewSha256": "a33bd14a84fcf35c08d7c07814f0f34012750bd1f3cd042f235aab82b8433b53",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        512,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.2,
+        "rgbCorrelation": 0.750779,
+        "minimumDetailCorrelation": 2e-06
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
+      "date": "2015-01-07",
+      "galleryId": "catalog:f2e6bb924a13",
+      "article": "https://science.nasa.gov/image-article/apod-2015-january-7-hubble-25th-anniversary-pillars-of-creation/",
+      "release": "https://esahubble.org/images/heic1501a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic1501a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "285e1f921b1fc258f48532e83dcfd30a7f9bcc704e1af9b0fa2c6468e31bc39d",
+      "apodPreviewSha256": "6162525034ffbd02fb4a9f7480045bb2cb61ab11913422a6197114c374ce1a62",
+      "releaseSize": [
+        1280,
+        1335
+      ],
+      "apodPreviewSize": [
+        640,
+        668
+      ],
+      "evidence": {
+        "aspectError": 0.000749,
+        "rgbCorrelation": 0.997008,
+        "minimumDetailCorrelation": 0.990863
+      },
+      "excludedBecause": "The licensed release matches, but Gallery has no verified overlay for this raster."
+    },
+    {
+      "date": "2016-04-22",
+      "galleryId": "catalog:703095ee9c26",
+      "article": "https://science.nasa.gov/image-article/apod-2016-april-22-ngc-7635-the-bubble-nebula/",
+      "release": "https://esahubble.org/images/heic1608a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/april/ngc7635bubble_hubble26.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2016/april/ngc7635bubble_hubble26.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic1608a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "e32591c59897579b808351b60927cd79bcee350573919cbba12b5b1704ad3406",
+      "apodPreviewSha256": "800e2081d363b93274f989efced1f31d2a98db2aff0047f7d38112ea6ff43f98",
+      "releaseSize": [
+        1280,
+        1216
+      ],
+      "apodPreviewSize": [
+        640,
+        608
+      ],
+      "evidence": {
+        "aspectError": 0.0,
+        "rgbCorrelation": 0.923819,
+        "minimumDetailCorrelation": 0.944659
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
+      "date": "2022-09-07",
+      "galleryId": "catalog:79b8e5f5f4c6",
+      "article": "https://science.nasa.gov/image-article/apod-2022-september-7-tarantula-stars-r136-from-webb/",
+      "release": "https://esawebb.org/images/weic2212a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/september/TarantulaNearIr_Webb_960.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2022/september/TarantulaNearIr_Webb_960.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2212a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "1b68bc784c7d68b7b4e42b72763aa4c27160c30bb743bd2692a9057e1df85707",
+      "apodPreviewSha256": "33581da133ddab54c080de27e34f711f5279436902458306c075bfda3cfb34cb",
+      "releaseSize": [
+        1280,
+        740
+      ],
+      "apodPreviewSize": [
+        640,
+        485
+      ],
+      "evidence": {
+        "aspectError": 0.237113,
+        "rgbCorrelation": 0.399849,
+        "minimumDetailCorrelation": -0.014889
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
+      "date": "2022-10-20",
+      "galleryId": "catalog:087d11dda9a8",
+      "article": "https://science.nasa.gov/image-article/apod-2022-october-20-pillars-of-creation/",
+      "release": "https://esawebb.org/images/weic2216a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/october/stsci-pillarsofcreation.png",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2022/october/stsci-pillarsofcreation.png?w=384&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esawebb.org/archives/images/screen/weic2216a.jpg",
+      "releaseRights": "https://esawebb.org/copyright/",
+      "releasePreviewSha256": "6ca9cbfda29e7db094e100bce9d7b4cdb01ff7896248c02742539262fca101ad",
+      "apodPreviewSha256": "9d74cde49ba57356d4317a7ab699fb4cdf3c5591da48342cb00540e37d8569dc",
+      "releaseSize": [
+        1280,
+        1280
+      ],
+      "apodPreviewSize": [
+        384,
+        665
+      ],
+      "evidence": {
+        "aspectError": 0.422556,
+        "rgbCorrelation": 0.40416,
+        "minimumDetailCorrelation": -0.006718
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    }
+  ],
+  "indexedDates": 11498,
+  "repeatedTitleGroups": 1729,
+  "datesInRepeatedTitleGroups": 5114
+}

@@ -1,0 +1,123 @@
+[
+  {
+    "id": "feff3d9ab322",
+    "image": "frames/feff3d9ab322.webp",
+    "imageWidth": 1280,
+    "compactWidth": 960,
+    "name": "Whirlpool Galaxy \u00b7 Hubble",
+    "telescope": "Hubble",
+    "instrument": "ACS",
+    "center": [
+      202.4680636026993,
+      47.21316769141323
+    ],
+    "footprint": [
+      [
+        202.5454012097645,
+        47.131664344213334
+      ],
+      [
+        202.55345696722637,
+        47.29093077428406
+      ],
+      [
+        202.3904879902206,
+        47.29461883913948
+      ],
+      [
+        202.38292040493386,
+        47.13534134928943
+      ]
+    ],
+    "fovDeg": [
+      0.15936048699975436,
+      0.11059568729833044
+    ],
+    "imageUpPositionAngleDeg": 91.90814304,
+    "distanceLy": 31000000,
+    "uncertaintyLy": 6000000,
+    "distanceSource": "https://esahubble.org/images/heic0506a/",
+    "distanceCitation": "Published approximate distance; the game uses a conservative scoring tolerance.",
+    "difficultyDeg": 12,
+    "filters": [
+      "F435W",
+      "F555W",
+      "F658N",
+      "F814W"
+    ],
+    "colors": [
+      "Visible-light color composite"
+    ],
+    "credit": "NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)",
+    "license": "CC BY 4.0; resized",
+    "source": "https://esahubble.org/images/heic0506a/",
+    "hint": "",
+    "explanation": "Hubble shows the spiral arms of M51 and its companion NGC 5195.",
+    "constellation": "Canes Venatici",
+    "astrometry": "Release AVM; checked against Gaia DR3 image peaks and SIMBAD.",
+    "apod": {
+      "url": "https://science.nasa.gov/image-article/apod-2005-april-28-m51-cosmic-whirlpool/",
+      "date": "2005-04-28",
+      "credit": "S. Beckwith (STScI), Hubble Heritage Team (STScI/AURA), ESA, NASA"
+    }
+  },
+  {
+    "id": "9ed9d03ccd61",
+    "image": "frames/9ed9d03ccd61.webp",
+    "imageWidth": 1280,
+    "compactWidth": 960,
+    "name": "Crab Nebula \u00b7 Webb",
+    "telescope": "Webb",
+    "instrument": "NIRCam / MIRI",
+    "center": [
+      83.63572244796494,
+      22.016666350721454
+    ],
+    "footprint": [
+      [
+        83.68648804734175,
+        22.05459696878958
+      ],
+      [
+        83.5881964572886,
+        22.058047299726855
+      ],
+      [
+        83.58498402631622,
+        21.978720108856717
+      ],
+      [
+        83.6832206826323,
+        21.975271709016926
+      ]
+    ],
+    "fovDeg": [
+      0.09116347364187996,
+      0.07938309923335668
+    ],
+    "imageUpPositionAngleDeg": 2.16842639,
+    "distanceLy": 6500,
+    "uncertaintyLy": 1600,
+    "distanceSource": "https://esawebb.org/images/weic2326a/",
+    "distanceCitation": "Published approximate distance; the game uses a conservative scoring tolerance.",
+    "difficultyDeg": 12,
+    "filters": [
+      "Near- and mid-infrared composite"
+    ],
+    "colors": [
+      "Colors map infrared filters"
+    ],
+    "credit": "NASA, ESA, CSA, STScI, T. Temim (Princeton University)",
+    "license": "CC BY 4.0; resized",
+    "source": "https://esawebb.org/images/weic2326a/",
+    "hint": "",
+    "explanation": "Webb shows the shell of ejecta and the diffuse glow of the pulsar wind nebula.",
+    "constellation": "Taurus",
+    "astrometry": "Release AVM; checked against Gaia DR3 image peaks and SIMBAD.",
+    "apod": {
+      "url": "https://science.nasa.gov/image-article/apod-2023-november-9-m1-the-crab-nebula/",
+      "date": "2023-11-09",
+      "credit": "NASA, ESA, CSA, STScI; Tea Temim (Princeton University)"
+    }
+  }
+]

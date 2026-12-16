@@ -1,0 +1,32 @@
+{
+  "feff3d9ab322": {
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+51&output.format=ASCII",
+    "target": "M 51",
+    "point": [
+      202.46957499999996,
+      47.19525833333333
+    ],
+    "asset": "https://cdn.esahubble.org/archives/images/screen/heic0506a.jpg",
+    "assetSha256": "626f7d6ba30d186a87b834c089b449e3b77c8defce4fe85ab7edf2078e3633e2",
+    "rights": "https://esahubble.org/copyright/",
+    "maxAvmRescaleErrorArcsec": 0.0,
+    "gaiaMatches": 184,
+    "gaiaShiftedMax": 113,
+    "gaiaMedianPixels": 0.742
+  },
+  "9ed9d03ccd61": {
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=M+1&output.format=ASCII",
+    "target": "M 1",
+    "point": [
+      83.6325,
+      22.0175
+    ],
+    "asset": "https://cdn.esawebb.org/archives/images/screen/weic2326a.jpg",
+    "assetSha256": "7d7a244454b17e5b11b0c49f2561a8729b43ced7afc6cfc44d479072dd340a09",
+    "rights": "https://esawebb.org/copyright/",
+    "maxAvmRescaleErrorArcsec": 0.0,
+    "gaiaMatches": 170,
+    "gaiaShiftedMax": 80,
+    "gaiaMedianPixels": 0.925
+  }
+}
