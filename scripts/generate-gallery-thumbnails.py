@@ -15,7 +15,7 @@ def generate(path, size):
         image.save(source.with_name(f"{source.stem}-gallery.webp"), "WEBP", quality=72)
 
 
-for name in ("rounds.json", "supplemental-rounds.json"):
+for name in ("rounds.json", "supplemental-rounds.json", "apod-rounds.json"):
     for observation in json.loads((PUBLIC / name).read_text()):
         generate(observation["image"], 112)
 

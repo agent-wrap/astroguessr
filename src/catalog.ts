@@ -2,6 +2,16 @@ import { Result, Schema } from "effect"
 
 export const Coordinate = Schema.Tuple([Schema.Number, Schema.Number])
 export type Point = typeof Coordinate.Type
+export const ApodDate = Schema.String.check(Schema.makeFilter(value => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const day = new Date(value)
+  return Number.isFinite(day.valueOf()) && day.toISOString().slice(0, 10) === value
+}))
+export const ApodCredit = Schema.Struct({
+  url: Schema.String.check(Schema.isPattern(/^https:\/\/science\.nasa\.gov\/image-article\/apod-(?:apod-)?[a-z0-9-]+\/$/)),
+  date: ApodDate,
+  credit: Schema.NonEmptyString,
+})
 export const Round = Schema.Struct({
   id: Schema.String, name: Schema.String, image: Schema.String,
   imageWidth: Schema.Int, compactWidth: Schema.Int,
@@ -14,6 +24,7 @@ export const Round = Schema.Struct({
   credit: Schema.String, license: Schema.String, source: Schema.String,
   hint: Schema.String, constellation: Schema.String, explanation: Schema.String,
   astrometry: Schema.String,
+  apod: Schema.optionalKey(ApodCredit),
 })
 export type Observation = typeof Round.Type
 export const Catalog = Schema.Array(Round)

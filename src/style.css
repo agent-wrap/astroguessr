@@ -1187,6 +1187,14 @@ kbd {
 .launch-option[data-difficulty="Singularity"] i { width: 20px; height: 20px; border-style: dashed; }
 .launch-option strong { font-weight: 650; white-space: nowrap; }
 .launch-play { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 12px; }
+.daily-launch { margin-top: 8px; }
+.flight[data-fui][data-fui][data-fui] .daily-launch > .eu-btn {
+  width: 100%;
+  min-height: 44px;
+  font: var(--action-font);
+  letter-spacing: var(--action-tracking);
+}
+.daily-launch p { margin: 4px 0 0; font-size: 13px; color: var(--dim); }
 .flight[data-fui][data-fui][data-fui] .launch-play > .eu-btn { width: 100%; min-height: 44px; padding-inline: 12px; }
 .flight[data-fui][data-fui][data-fui] :is(.launch-play, .explore-head) > :is(h1, .eu-btn) {
   font: var(--action-font);

@@ -132,6 +132,7 @@ export function creditSections(base: string, catalog?: CatalogCredits): readonly
   const observations = catalog?.observations.map(item => entry(`observation-${item.id}`, item.name, item.credit,
     `${item.telescope} · ${item.instrument}. ${item.license} Distance reference: ${item.distanceCitation}`,
     ...httpsLink("Original observation", item.source), ...httpsLink("Distance source", item.distanceSource),
+    ...httpsLink(item.apod && `Featured on APOD · ${item.apod.date}` || "APOD", item.apod?.url ?? ""),
     ...observationTerms(item))) ?? []
   const mosaics = catalog?.boards.map(board => entry(`mosaic-${board.id}`, `${board.title} (Roman mosaic)`,
     board.credit, `${board.license}. In-game clues use registered cutouts from this release.`,
