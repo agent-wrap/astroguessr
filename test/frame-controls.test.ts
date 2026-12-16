@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, projectedFrame } from "../src/frame-controls.js"
+import { defaultRevealOpacity, guessFrameControlFits, nextObservationOpacity, observationOpacityInput, positionFrameControl, projectedFrame, type FrameBounds } from "../src/frame-controls.js"
 
 await test("projects the image perimeter, not just the four corners", () => {
   assert.deepEqual(projectedFrame(p => p, (u, v) => [100 + u * 80, 200 + v * 40 + 10 * Math.sin(Math.PI * u)]),
@@ -45,6 +45,19 @@ await test("places the slider below a centered target in the clear area beside D
   assert.deepEqual(positionFrameControl(740, 360, [232, 68],
     [[0, 0, 740, 56], [0, 56, 244, 360], [0, 305, 740, 360]], [318, 128, 422, 218]),
   { position: [254, 226], attached: true })
+})
+
+await test("aligns a wide-screen Gallery control between Browse and Selection", () => {
+  assert.deepEqual(positionFrameControl(1280, 800, [232, 54],
+    [[15, 75, 340, 780], [960, 440, 1260, 780]], [410, 225, 870, 575]),
+  { position: [524, 583], attached: true })
+})
+
+await test("keeps a compact Gallery control reachable when Selection covers its attachment point", () => {
+  const frame: FrameBounds = [77, 285, 313, 594]
+  assert.deepEqual(positionFrameControl(390, 844, [232, 54],
+    [[0, 0, 390, 56], [0, 581, 390, 844]], frame),
+  { position: [79, 223], attached: false })
 })
 
 await test("turning the image off keeps its prior value for the next activation", () => {

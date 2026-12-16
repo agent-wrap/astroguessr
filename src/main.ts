@@ -509,13 +509,13 @@ const load = Command.make("Load", {}, () => reader.load.pipe(
   }),
   Effect.catch(error => Effect.succeed(M.Failed({ error: error.message }))),
 ))
-const occlusionSelector = ".phone-top, .phone-bottom, .phone-sheet, .pip-hit, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .explore-share, .gallery-shelf, .gallery-detail, .utility > *, .help-tools > *, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip, .survey-credit"
+const occlusionSelector = ".phone-top, .phone-bottom, .phone-sheet, .pip-hit, .pilot, .coordinate-ribbon, .flight-head > *, .explore-head, .explore-location, .explore-share, .gallery-head, .gallery-shelf, .gallery-detail, .utility > *, .help-tools > *, .drawer, .field-label, .lock-console, .result-console, .science-drawer, .aim, .photo-status, .tour-tip, .survey-credit"
 function frameControlBlocks(view: HTMLElement, includeReserve = false): FrameBounds[] {
   const origin = view.getBoundingClientRect()
   const blocks: FrameBounds[] = []
   for (const panel of view.querySelectorAll(occlusionSelector + (includeReserve && ", .result-layout-reserve" || ""))) {
     const r = panel.getBoundingClientRect()
-    if (r.width && r.height) blocks.push([r.left - origin.left - 6, r.top - origin.top - 6,
+    if (r.width && r.height && getComputedStyle(panel).visibility === "visible") blocks.push([r.left - origin.left - 6, r.top - origin.top - 6,
       r.right - origin.left + 6, r.bottom - origin.top + 6])
   }
   return blocks
@@ -549,7 +549,7 @@ function bindFrameControl(atlas: Atlas) {
   const stop = atlas.subscribeProjection(refresh)
   const changes = new MutationObserver(refresh)
   changes.observe(app, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ["hidden", "data-mode", "data-phase", "data-clear-view", "data-result-open", "data-camera-open", "data-tour"] })
+    attributeFilter: ["hidden", "data-mode", "data-phase", "data-clear-view", "data-result-open", "data-camera-open", "data-gallery-shelf-open", "data-tour"] })
   window.addEventListener("resize", refresh)
   return () => {
     stop()
@@ -787,7 +787,7 @@ const steer = Command.make("Steer", { args: {
     let controlSize: Point | undefined
     if (control instanceof HTMLElement) {
       // The status message can be shorter than the loaded range and its readout.
-      controlSize = [control.offsetWidth, Math.max(control.offsetHeight, 76)]
+      controlSize = [control.offsetWidth, Math.max(control.offsetHeight, 54)]
     }
     if (atlas === sky.current()) {
       if (action === "target") atlas?.target(blocks, controlSize)
@@ -964,13 +964,13 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
       return undefined
     })
     if (!current()) return
-    const mounted = source && atlas.mountRegistered(renderer.mountSkyComparison)
+    const mounted = source && atlas.mountRegistered(renderer.mountSkyComparison,
+      (u, v) => project.projectObservationUv(registration.transform, u, v))
     if (!mounted) {
       publish("unavailable")
       return
     }
     yield* Effect.addFinalizer(() => Effect.sync(mounted.dispose))
-    mounted.layer.setPlacement((u, v) => project.projectObservationUv(registration.transform, u, v))
     if (!mounted.layer.setSource(source) || !mounted.layer.setOpacity(initialOpacity / 100)) {
       mounted.dispose()
       publish("unavailable")
@@ -997,11 +997,14 @@ function galleryComparison(id: string, request: number, initialOpacity: number) 
     yield* Effect.addFinalizer(() => Effect.sync(() => listener.abort()))
     app.addEventListener("input", event => {
       const field = event.target
-      if (!event.isTrusted || !(field instanceof HTMLInputElement) || field.id !== "gallery-observation-blend") return
+      if (!event.isTrusted || !(field instanceof HTMLInputElement) || !field.hasAttribute("data-gallery-blend")) return
       const value = field.valueAsNumber
       if (!Number.isFinite(value)) return
-      mounted.layer.setDetailVisible(!originalOpen)
-      if (apply(value)) Queue.offerUnsafe(queue, M.GalleryOpacity({ request, value }))
+      if (value <= 0) mounted.layer.setDetailVisible(false)
+      if (apply(value)) {
+        if (value > 0) mounted.layer.setDetailVisible(!originalOpen)
+        Queue.offerUnsafe(queue, M.GalleryOpacity({ request, value }))
+      }
     }, { capture: true, signal: listener.signal })
     events.addEventListener("gallery-blend", event => {
       if (!(event instanceof CustomEvent) || typeof event.detail !== "number" || !current()) return
@@ -2275,13 +2278,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       !selectedItem && !m.routeNotice && h.p.children("Choose an observation to open it in the sky."),
       selectedItem && h.div.class("gallery-detail-copy").children(
         !phone && galleryCredit(),
-        blendAvailable && h.div.class("observation-blend").children(
-          h.div.class("observation-blend-head").children(h.label.attr("for", "gallery-observation-blend").children("Sky ↔ Observation"),
-            h.output.attr("for", "gallery-observation-blend").children(`${m.blendOpacity}%`)),
-          h.input.attrs({ id: "gallery-observation-blend", type: "range", min: "0", max: "100", step: "1",
-            value: String(m.blendOpacity), "aria-valuetext": `${m.blendOpacity}% observation` }),
-          comparisonCopy && h.p.attr("role", "status").children(comparisonCopy),
-        ),
+        blendAvailable && comparisonCopy && h.p.class("gallery-comparison-status").attr("role", "status").children(comparisonCopy),
         !blendAvailable && h.p.attr("role", "status").children(
           blendUnavailable && "Aligned comparison unavailable. You can still browse the original image." || "Preparing aligned comparison…"),
         phone && galleryCredit(),
@@ -2290,7 +2287,7 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       selectedItem && h.div.key("gallery-actions").class("gallery-actions").children(
         button("Return to target", M.GalleryTarget()).key("gallery-target").attr("disabled", present(!m.atlas)),
         blendAvailable && pressedButton(h, M.GalleryPeek(), m.galleryPeek, "gallery-peek")
-          .key("gallery-peek").children("Peek at sky"),
+          .key("gallery-peek").children(m.galleryPeek && "Restore image" || "Peek at sky"),
         !phone && galleryOriginal(),
         phone && actionButton(h, M.ShareGallery()).ref(ShareViewFocus).children("Share view"),
       ),
@@ -2328,23 +2325,32 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
       "data-tour-target": present(guide), disabled: present(!!m.lockRequest),
     }).children("Guess")
     const opacityControls = (location: "frame" | "camera") => {
-      const id = location === "frame" && (guessing && "guess-observation-blend" || "observation-blend") || "camera-observation-blend"
+      const frame = location === "frame"
+      let id = "camera-observation-blend"
+      if (inGallery) id = frame && "gallery-observation-blend" || "camera-gallery-observation-blend"
+      else if (frame) id = guessing && "guess-observation-blend" || "observation-blend"
       const note = guessing && "Guessed placement" || "Aligned observation"
+      let opacity = m.blendOpacity
+      if (inGallery && m.galleryPeek) opacity = 0
       return [
-        h.div.class("pilot-label").children(
+        !frame && h.div.class("pilot-label").children(
           h.label.attr("for", id).children(note),
-          h.output.attr("for", id).children(`${m.blendOpacity}%`),
+          h.output.attr("for", id).children(`${opacity}%`),
         ),
-        h.input.attrs({ id, type: "range", min: "0", max: "100", step: "1", "data-flight-blend": "",
+        frame && h.label.attr("for", id).children(guessing && "Guess opacity" || "Opacity"),
+        h.input.attrs({ id, type: "range", min: "0", max: "100", step: "1",
+          "data-flight-blend": present(!inGallery), "data-gallery-blend": present(inGallery),
           "aria-label": `Observation opacity ${location === "camera" && "in Camera" || "below the frame"}`,
-          "aria-valuetext": `${m.blendOpacity}% · ${note}`,
-          disabled: present(!blendAvailable || guessing && lockInputsDisabled) }).value(String(m.blendOpacity)),
+          "aria-valuetext": `${opacity}% · ${note}`,
+          disabled: present(!blendAvailable || guessing && lockInputsDisabled) }).value(String(opacity)),
+        frame && h.output.attr("for", id).children(`${opacity}%`),
       ]
     }
     const frameNotice = () => h.p.attr("role", "status").children(
       guessing && (blendUnavailable && "Frame image unavailable." || "Preparing the clue image…") ||
       (blendUnavailable && "Aligned image unavailable. Switch to Observation to see the image." || "Preparing the aligned image…"))
     const cameraControls = () => [
+      inGallery && selectedItem && blendAvailable && h.div.class("pilot-group pilot-observation").children(...opacityControls("camera")),
       flight && h.div.class("pilot-group pilot-observation").children(
         controlGroup(h, "Observation display", "pilot-row").children(
           pressedButton(h, M.ToggleObservationBlend(), m.observationOn && blendAvailable)
@@ -2466,12 +2472,13 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
         skyPage && !m.atlas && h.div.class("atlas-signal").attr("role", "status").children(h.i, h.span.children(surveyLabel)),
       ),
       h.div.class("edge-shade").attr("aria-hidden", "true"),
-      flight && m.observationOn && !observation && !clear && h.div.class("flight-frame-control instrument").attrs({
-        "data-tour-frame-control": present(m.tour === 3),
-      }).children(
-        blendAvailable && opacityControls("frame"),
-        !blendAvailable && frameNotice(),
-      ),
+      ((flight && m.observationOn && !observation || inGallery && selectedItem && blendAvailable && !m.galleryOriginalOpen) && !clear) &&
+        h.div.class("flight-frame-control instrument").attrs({
+          "data-tour-frame-control": present(m.tour === 3),
+        }).children(
+          blendAvailable && opacityControls("frame"),
+          !blendAvailable && frameNotice(),
+        ),
       phone && phoneBars(),
       phone && h.section.class("phone-sheet phone-sheet-top phone-tool-sheet instrument")
         .attrs({ ...sheetAttrs(toolPane), hidden: present(!isToolPane(pane)), "data-tour-target": present(m.tour === 3) }).children(

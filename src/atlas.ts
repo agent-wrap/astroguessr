@@ -517,7 +517,7 @@ export function startAtlas(
   }
 
   function observationFrame() {
-    if (!round) return
+    if (!round) return registeredPlacement && projectedFrame(overlay.project, registeredPlacement)
     if (!revealed) {
       updateField()
       return fieldPlacement && projectedFrame(overlay.project, fieldPlacement)

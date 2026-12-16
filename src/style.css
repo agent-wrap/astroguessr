@@ -615,18 +615,6 @@ kbd {
 .result-header { padding: 10px var(--result-inset) 6px; flex: none; }
 .result-copy { min-height: 0; padding: 2px var(--result-inset) 8px; overflow: auto; overscroll-behavior: contain; }
 .result-copy:focus-visible { outline-offset: -2px; }
-.observation-blend {
-  display: grid;
-  flex: none;
-  gap: 3px;
-  padding: 5px var(--result-inset);
-  border-top: 1px solid var(--edge);
-  font: 12px/16px var(--eva-telop);
-}
-.observation-blend-head { display: flex; justify-content: space-between; gap: 4px; }
-.observation-blend output { color: var(--mint); font: 11px/16px var(--mono); }
-.observation-blend input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
-.observation-blend p { color: var(--dim); }
 .view[data-primary="false"] [data-sky-comparison] { display: none; }
 .result-header h1 { margin: 4px 0 8px; font-size: clamp(22px, 2.6vw, 35px); font-weight: 600; letter-spacing: -.055em; line-height: 1; }
 .result-comparison { display: grid; gap: 5px; }
@@ -726,7 +714,7 @@ kbd {
   border-color: var(--mint);
   background: color-mix(in srgb, var(--mint) 8%, var(--eu-bg));
 }
-.gallery-detail .observation-blend { --result-inset: 0px; }
+.gallery-detail .gallery-comparison-status { margin: 0; color: var(--dim); }
 @media (min-width: 781px) {
   .flight[data-phase="Gallery"]:not([data-phone]) .projection-drawer {
     right: calc(var(--gallery-detail-width) + 8px);
@@ -735,6 +723,8 @@ kbd {
 }
 .flight[data-phase="Gallery"] .coordinate-ribbon { top: calc(var(--top) + 60px); }
 .flight[data-phase="Gallery"] .pilot { left: auto; right: var(--gutter); }
+.flight[data-fui][data-phase="Gallery"] .camera-toggle { display: inline-flex !important; pointer-events: auto; }
+.flight[data-phase="Gallery"][data-camera-open="false"] .pilot { display: none; }
 @media (min-width: 961px) and (max-height: 720px) {
   .flight[data-phase="Gallery"]:not([data-phone]) .pilot {
     right: calc(var(--gutter) + var(--gallery-detail-width) + 8px);
@@ -787,12 +777,6 @@ kbd {
     width: calc(100% - 2 * var(--gutter));
     max-height: min(24dvh, calc(29dvh - var(--bottom) - 24px));
   }
-  .gallery-detail .observation-blend {
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center; gap: 7px; padding-block: 0;
-  }
-  .gallery-detail .observation-blend-head { display: grid; line-height: 14px; }
-  .gallery-detail .observation-blend p { grid-column: 1 / -1; margin: 0 0 4px; }
   .flight[data-gallery-shelf-open="false"] .gallery-detail { bottom: var(--bottom); max-height: 36dvh; }
 }
 @media (max-width: 960px) and (max-height: 480px) and (orientation: landscape) {
@@ -1012,14 +996,22 @@ kbd {
   left: var(--frame-control-x, 50%);
   top: var(--frame-control-y, 65%);
   width: min(232px, calc(100% - 16px));
-  padding: 4px 8px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
   border: 1px solid var(--edge);
   visibility: hidden;
+  font: 11px/16px var(--mono);
 }
 .flight-frame-control[data-positioned] { visibility: visible; }
 .flight-frame-control[data-tour-frame-control] { z-index: 31; }
-.flight-frame-control input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
-.flight-frame-control p { margin: 4px 0 8px; color: var(--dim); font: 13px/18px var(--eva-telop); }
+.flight-frame-control label { color: var(--dim); }
+.flight-frame-control output { color: var(--mint); text-align: end; font-variant-numeric: tabular-nums; }
+.flight-frame-control input, .pilot-observation input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--mint); }
+.flight-frame-control input:focus-visible { outline: 2px solid var(--mint); outline-offset: 0; }
+.flight-frame-control p { grid-column: 1 / -1; margin: 4px 0; color: var(--dim); font: 13px/18px var(--eva-telop); }
 .flight[data-fui][data-phase="Guessing"] .camera-toggle { display: inline-flex !important; pointer-events: auto; }
 .flight[data-phase="Guessing"][data-camera-open="false"] .pilot { display: none; }
 .flight[data-fui] .pilot button[data-sky-motion] { touch-action: none; }

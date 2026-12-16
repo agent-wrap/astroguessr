@@ -169,8 +169,6 @@
 .flight[data-phone] .phone-sheet .result-body { display: block; }
 .flight[data-phone] .phone-sheet .result-copy { display: block; overflow: visible; }
 .flight[data-phone] .phone-sheet .observation-blend { grid-template-columns: minmax(0, 1fr); }
-.flight[data-phone] .phone-sheet .observation-blend-head { display: flex; }
-.flight[data-phone] .phone-sheet :is(.observation-blend, .pilot-observation) input[type="range"] { min-height: 44px; }
 .flight[data-phone] .phone-sheet :is(.phone-science, .result-diagram) summary {
   display: list-item;
   align-content: center;
