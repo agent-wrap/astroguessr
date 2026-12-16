@@ -351,6 +351,31 @@
       }
     },
     {
+      "date": "2022-09-25",
+      "galleryId": "catalog:e4ac689daa0d",
+      "article": "https://science.nasa.gov/image-article/apod-2022-september-25-the-fairy-of-eagle-nebula/",
+      "release": "https://esahubble.org/images/heic0506b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/september/FairyPillar_Hubble_3857.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2022/september/FairyPillar_Hubble_3857.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+      "apodPreviewSha256": "6e1dcedd4acccdf80db057e3dbb86d6237835b869e9a616f1168b5ee642754e9",
+      "releaseSize": [
+        1280,
+        2590
+      ],
+      "apodPreviewSize": [
+        512,
+        1037
+      ],
+      "evidence": {
+        "aspectError": 0.000964,
+        "rgbCorrelation": 0.995191,
+        "minimumDetailCorrelation": 0.958457
+      }
+    },
+    {
       "date": "2023-01-15",
       "galleryId": "catalog:b1b810dfa3d1",
       "article": "https://science.nasa.gov/image-article/apod-2023-january-15-m1-the-crab-nebula-from-hubble/",
@@ -523,6 +548,31 @@
         "aspectError": 0.000252,
         "rgbCorrelation": 0.995672,
         "minimumDetailCorrelation": 0.959489
+      }
+    },
+    {
+      "date": "2026-12-10",
+      "galleryId": "roman:galactic-center",
+      "article": "https://science.nasa.gov/image-article/apod-2026-december-10-toward-the-galactic-center-with-roman/",
+      "release": "https://science.nasa.gov/asset/roman/galactic-center/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/STScI-01M91239P2E7R443PXVB8R7Y3H.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/STScI-01M91239P2E7R443PXVB8R7Y3H.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "public/mosaics/galactic-center-gallery.webp",
+      "releaseRights": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "releasePreviewSha256": "09cbbe24a2b5350c351e94b5009f32263e58b18bf81dcb97c00973b670686fde",
+      "apodPreviewSha256": "61351440627fe6e6c100cef553f1968dd2c39d385447bd0662b5b2026c1eb60e",
+      "releaseSize": [
+        579,
+        640
+      ],
+      "apodPreviewSize": [
+        512,
+        566
+      ],
+      "evidence": {
+        "aspectError": 0.000104,
+        "rgbCorrelation": 0.996106,
+        "minimumDetailCorrelation": 0.960097
       }
     }
   ],

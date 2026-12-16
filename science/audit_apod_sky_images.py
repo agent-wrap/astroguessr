@@ -28,10 +28,12 @@ CANDIDATES = {
     "weic2205a": ("4c3c6aa26233", "2022-09-05"),
     "weic2326a": ("9ed9d03ccd61", "2023-11-09"),
     "64405c0691d6": ("64405c0691d6", "2026-12-08"),
-    "heic0506b": ("e4ac689daa0d", "2005-04-25 2007-12-09 2011-08-21 2013-09-29 2018-12-02"),
+    "heic0506b": ("e4ac689daa0d", "2005-04-25 2007-12-09 2011-08-21 2013-09-29 2018-12-02 2022-09-25"),
+    "galactic-center": ("roman:galactic-center", "2026-12-10"),
 }
 JPEG_512 = {"2005-04-25", "2007-12-09", "2008-08-22", "2011-08-21", "2011-12-25",
-            "2013-09-29", "2018-12-02", "2022-09-05", "2023-11-09", "2026-12-08"}
+            "2013-09-29", "2018-12-02", "2022-09-05", "2022-09-25", "2023-11-09",
+            "2026-12-08", "2026-12-10"}
 
 
 def preview_url(hd, day):
@@ -78,8 +80,13 @@ def audit(metadata, preview_paths):
     releases = gallery_releases()
     result = {"matches": [], "excluded": []}
     for asset, (ident, dates) in CANDIDATES.items():
-        release_path = next((path / f"{asset}.jpg" for path in preview_paths if (path / f"{asset}.jpg").is_file()),
-                            ROOT / f"public/frames/{asset}.webp")
+        if ident.startswith("roman:"):
+            gallery_id = ident
+            release_path = ROOT / f"public/mosaics/{asset}-gallery.webp"
+        else:
+            gallery_id = f"catalog:{ident}"
+            release_path = next((path / f"{asset}.jpg" for path in preview_paths if (path / f"{asset}.jpg").is_file()),
+                                ROOT / f"public/frames/{asset}.webp")
         release = raster(release_path)
         for day in dates.split():
             row = json.loads((metadata / f"{day}.json").read_text())
@@ -89,12 +96,11 @@ def audit(metadata, preview_paths):
             preview_path = next(path / f"{day}.jpg" for path in preview_paths if (path / f"{day}.jpg").is_file())
             preview = raster(preview_path)
             accepted, measurements = compare(release, preview)
-            gallery_id = f"catalog:{ident}"
             release_url = releases[gallery_id]["releaseUrl"]
             source_host = urlsplit(release_url).hostname
             release_preview = (f"https://cdn.{source_host}/archives/images/screen/{asset}.jpg"
                                if source_host in ("esawebb.org", "esahubble.org") else
-                               f"public/frames/{asset}.webp")
+                               str(release_path.relative_to(ROOT)))
             rights = (f"https://{source_host}/copyright/"
                       if source_host in ("esawebb.org", "esahubble.org") else
                       "https://www.nasa.gov/nasa-brand-center/images-and-media/")

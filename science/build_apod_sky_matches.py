@@ -20,6 +20,10 @@ def gallery_releases():
             releases[f"catalog:{row['id']}"] = {
                 "releaseUrl": row["source"], "credit": row["credit"], "license": row["license"],
             }
+    for row in read("public/mosaics/boards.json")["boards"]:
+        releases[f"roman:{row['id']}"] = {
+            "releaseUrl": row["source"], "credit": row["credit"], "license": row["license"],
+        }
     return releases
 
 
