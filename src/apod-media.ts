@@ -32,11 +32,16 @@ function https(value: string) {
 export function safeApodImage(image: ApodImage): boolean {
   const src = https(image.imageUrl), release = https(image.releaseUrl)
   if (!src || !release || release.search) return false
-  if (image.license === "NASA media usage") return image.licenseUrl === nasaTerms &&
-    image.apodUrl === image.releaseUrl && release.hostname === "science.nasa.gov" &&
-    release.pathname.startsWith("/image-article/") && src.hostname === "assets.science.nasa.gov" &&
-    src.search === "?w=2048&h=2048&fit=clip" &&
-    /^\/dynamicimage\/assets\/science\/cds\/apod\/apod\/.+\.(?:jpe?g|png|webp)$/i.test(src.pathname)
+  if (image.license === "NASA media usage") {
+    if (image.licenseUrl !== nasaTerms || release.hostname !== "science.nasa.gov" ||
+      src.hostname !== "assets.science.nasa.gov" || src.search !== "?w=2048&h=2048&fit=clip") return false
+    if (image.apodUrl === image.releaseUrl) return release.pathname.startsWith("/image-article/") &&
+      /^\/dynamicimage\/assets\/science\/cds\/apod\/apod\/.+\.(?:jpe?g|png|webp)$/i.test(src.pathname)
+    const pia = /^\/dynamicimage\/assets\/science\/psd\/photojournal\/pia\/pia(\d{2})\/pia(\d{5})\/PIA(\d{5})\.jpg$/
+      .exec(src.pathname)
+    return /^\/photojournal\/[^/]+\/$/.test(release.pathname) && !!pia &&
+      pia[2] === pia[3] && pia[2]?.startsWith(pia[1] ?? "") === true
+  }
   if (src.search) return false
   const terms = esaTerms.get(release.hostname)
   const releaseId = /\/images\/([a-z0-9_-]+)\/$/.exec(release.pathname)?.[1]

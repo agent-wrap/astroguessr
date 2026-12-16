@@ -17,7 +17,7 @@ function searchRows(search: ApodSearch, filters: ArchiveFilters) {
     const before = last.filters
     if (before.title === filters.title && before.date === filters.date && before.telescope === filters.telescope &&
       before.objectType === filters.objectType && before.photographer === filters.photographer &&
-      before.viewableOnly === filters.viewableOnly) return last.rows
+      before.viewableOnly === filters.viewableOnly && before.skyOnly === filters.skyOnly) return last.rows
   }
   const rows = search.find(filters)
   last = { search, filters, rows }
@@ -39,6 +39,7 @@ export function apodBrowse<Msg>(h: Html.H<Msg>, state: Browse, search: ApodSearc
   select: (item: GalleryItem) => NoInfer<Msg>
   view: (date: string) => NoInfer<Msg>
   toggleViewable: NoInfer<Msg>
+  toggleSky: NoInfer<Msg>
 }) {
   const archiveLink = h.a.attrs({ href: nasaArchiveUrl, target: "_blank", rel: "noopener noreferrer" })
     .children("NASA’s APOD archive ↗")
@@ -70,8 +71,12 @@ export function apodBrowse<Msg>(h: Html.H<Msg>, state: Browse, search: ApodSearc
     h.h2.attr("id", "gallery-collection-title").children("NASA APOD archive"),
     h.p.children(number.format(search.count), " entries through ", search.through, ". ", archiveLink, "."),
     h.div.class("apod-filters").attrs({ role: "search", "aria-label": "Search NASA APOD" }).children(
-      pressedButton(h, messages.toggleViewable, state.filters.viewableOnly === true)
-        .children(`Viewable images only (${number.format(search.viewableCount)})`),
+      controlGroup(h, "View filters and archive totals", "apod-view-filters").children(
+        pressedButton(h, messages.toggleViewable, state.filters.viewableOnly === true)
+          .children(`View image only (${number.format(search.viewableCount)})`),
+        pressedButton(h, messages.toggleSky, state.filters.skyOnly === true)
+          .children(`View on sky only (${number.format(search.skyCount)})`),
+      ),
       field("title", "Title"),
       field("date", "Date", { maxlength: "10", "aria-describedby": "apod-date-hint" }),
       h.small.attr("id", "apod-date-hint").children("Year, year-month or YYYY-MM-DD."),

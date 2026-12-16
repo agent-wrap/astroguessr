@@ -1,10 +1,483 @@
 {
-  "2015-08-01": {
-    "asset": "heic1404b1920.jpg",
-    "release": "https://esahubble.org/images/heic1404b/",
-    "image": "https://cdn.esahubble.org/archives/images/screen/heic1404b.jpg",
-    "credit": "NASA, ESA, CXC",
-    "match": "The APOD asset filename identifies release heic1404b. The release identifies the same Hubble and Chandra composite."
+  "2003-08-29": {
+    "asset": "PIA00131_colormoon_gal_full.jpg", "pia": "PIA00131",
+    "release": "https://science.nasa.gov/photojournal/moon-false-color-mosaic-2/", "credit": "NASA/JPL",
+    "match": "APOD links to PIA00131 and describes Galileo's 53-image false-color mosaic of the lunar north pole."
+  },
+  "2004-01-07": {
+    "asset": "mars_spiritcolor_PIA04995.jpg", "pia": "PIA04995",
+    "release": "https://science.nasa.gov/photojournal/first-color-image-from-spirit/", "credit": "NASA/JPL/Cornell",
+    "match": "APOD identifies its raster as a section of Spirit's first color image. View image uses the official full mosaic."
+  },
+  "2004-01-08": {
+    "asset": "mars_spirit3d_PIA05008.jpg", "pia": "PIA05008",
+    "release": "https://science.nasa.gov/photojournal/mars-in-stereo/", "credit": "NASA/JPL/Cornell",
+    "match": "The APOD accession and caption identify the same stereo exposure of the Gusev crater hills."
+  },
+  "2004-01-09": {
+    "asset": "mars_spiritcolor_PIA05015_c1.jpg", "pia": "PIA05015",
+    "release": "https://science.nasa.gov/photojournal/martian-surface-at-an-angle/", "credit": "NASA/JPL/Cornell",
+    "match": "APOD links to PIA05015 and identifies its raster as a crop of that full Sol 5 mosaic. View image uses the official full mosaic."
+  },
+  "2004-05-05": {
+    "asset": "heic0407a_hst_full.jpg",
+    "release": "https://esahubble.org/images/heic0407a/", "image": "https://cdn.esahubble.org/archives/images/screen/heic0407a.jpg",
+    "credit": "ESA/NASA and Albert Zijlstra",
+    "match": "The APOD asset names heic0407a. The Hubble release and APOD identify the Bug Nebula and Albert Zijlstra."
+  },
+  "2004-10-28": {
+    "asset": "titan_cassini_PIA06139.jpg", "pia": "PIA06139",
+    "release": "https://science.nasa.gov/photojournal/titan-in-false-color/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA06139 and describes the same 26 October Cassini ultraviolet and infrared composite."
+  },
+  "2005-04-25": {
+    "asset": "heic0506b_hst_big.jpg",
+    "release": "https://esahubble.org/images/heic0506b/", "image": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "match": "The APOD asset names heic0506b. The Hubble release and APOD identify the same Eagle Nebula stellar spire."
+  },
+  "2005-12-31": {
+    "asset": "dione_PIA07771.jpg", "pia": "PIA07771",
+    "release": "https://science.nasa.gov/photojournal/dazzling-color/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA07771 for Dione in front of Saturn and its edge-on rings."
+  },
+  "2006-01-05": {
+    "asset": "mars_spirit_PIA03274_f.jpg", "pia": "PIA03274",
+    "release": "https://science.nasa.gov/photojournal/intricately-rippled-sand-deposits/", "credit": "NASA/JPL-Caltech/Cornell",
+    "match": "APOD links to PIA03274 and describes Spirit's Sol 710 panorama of El Dorado."
+  },
+  "2006-02-23": {
+    "asset": "saturnstormPIA07788_cassini_f.jpg", "pia": "PIA07788",
+    "release": "https://science.nasa.gov/photojournal/storm-at-night-limb-view/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA07788 and describes the same Saturn storm seen by ringshine."
+  },
+  "2006-03-10": {
+    "asset": "enceladus_cassini_PIA07800f.jpg", "pia": "PIA07800",
+    "release": "https://science.nasa.gov/photojournal/enceladus-the-storyteller/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA07800 for the Cassini view of the south polar fractures on Enceladus."
+  },
+  "2006-07-21": {
+    "asset": "PIA08576marsmeteorites.jpg", "pia": "PIA08576",
+    "release": "https://science.nasa.gov/photojournal/possible-meteorites-in-the-martian-hills/", "credit": "NASA/JPL-Caltech/Cornell",
+    "match": "APOD links to PIA08576 and identifies its raster as a crop of that Spirit view of the Zhong Shan and Allan Hills rocks. View image uses the official frame."
+  },
+  "2006-12-14": {
+    "asset": "PIA09032_titan_mountains.jpg", "pia": "PIA09032",
+    "release": "https://science.nasa.gov/photojournal/titans-sierras/", "credit": "NASA/JPL/University of Arizona",
+    "match": "APOD links to PIA09032 for the false-color Cassini mosaic of Titan's mountain range."
+  },
+  "2007-04-29": {
+    "asset": "heic0407a_hst_big.jpg",
+    "release": "https://esahubble.org/images/heic0407a/", "image": "https://cdn.esahubble.org/archives/images/screen/heic0407a.jpg",
+    "credit": "ESA/NASA and Albert Zijlstra",
+    "match": "The APOD asset names heic0407a, the same Bug Nebula release as the 2004-05-05 APOD."
+  },
+  "2007-12-09": {
+    "asset": "eaglefairy_hst_big.jpg", "release": "https://esahubble.org/images/heic0506b/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "match": "The full-frame comparison in science/apod-sky-match-proof.json confirms the Eagle stellar spire release."
+  },
+  "2007-09-14": {
+    "asset": "PIA08374_cassini.jpg", "pia": "PIA08374",
+    "release": "https://science.nasa.gov/photojournal/inky-stains-on-a-frozen-moon/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA08374 for the Cassini flyby image of the transition between bright and dark terrain on Iapetus."
+  },
+  "2007-10-13": {
+    "asset": "PIA08386_enceladus_r.jpg", "pia": "PIA08386",
+    "release": "https://science.nasa.gov/photojournal/jet-blue/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA08386 for the false-color Cassini view of backlit geysers on Enceladus."
+  },
+  "2009-01-10": {
+    "asset": "PIA07997_spiritmars.jpg", "pia": "PIA07997",
+    "release": "https://science.nasa.gov/photojournal/a-moment-frozen-in-time/", "credit": "NASA/JPL/Texas A&M/Cornell",
+    "match": "APOD links to PIA07997 for Spirit's 19 May 2005 sunset panorama at Gusev crater."
+  },
+  "2011-05-12": {
+    "asset": "CassiniPIA12800Enceladus.jpg", "pia": "PIA12800",
+    "release": "https://science.nasa.gov/photojournal/looming-enceladus/", "credit": "NASA/JPL/Space Science Institute",
+    "match": "APOD links to PIA12800 and gives the same 13 August 2010 flyby and illuminated crescent of Enceladus."
+  },
+  "2011-07-08": {
+    "asset": "PIA12825.jpg", "pia": "PIA12825",
+    "release": "https://science.nasa.gov/photojournal/a-day-in-the-life/", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "match": "APOD links to PIA12825 for the two Cassini panoramas of the same Saturn storm eleven hours apart."
+  },
+  "2011-08-20": {
+    "asset": "vestaPIA14327.jpg", "pia": "PIA14327",
+    "release": "https://science.nasa.gov/photojournal/3-d-image-of-vestas-equatorial-region/", "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA",
+    "match": "The exact accession, 1186 by 1180 raster and APOD caption identify the Dawn anaglyph of Vesta's equatorial ridges and Snowman craters."
+  },
+  "2012-01-05": {
+    "asset": "PIA14910.jpg", "pia": "PIA14910",
+    "release": "https://science.nasa.gov/photojournal/titan-and-dione/", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "match": "APOD links to PIA14910 for the Cassini frame with Dione visible through Titan's haze against Saturn's rings."
+  },
+  "2012-08-07": {
+    "asset": "PIA15973MSL700.jpg", "pia": "PIA15973",
+    "release": "https://science.nasa.gov/photojournal/curiositys-surroundings/", "credit": "NASA/JPL-Caltech",
+    "match": "APOD links to PIA15973 for the fisheye image of Curiosity's left rear wheel on Mars soon after landing."
+  },
+  "2012-11-02": {
+    "asset": "PIA16214nustar.jpg", "pia": "PIA16214",
+    "release": "https://science.nasa.gov/photojournal/pointing-x-ray-eyes-at-our-resident-supermassive-black-hole/", "credit": "NASA/JPL-Caltech",
+    "match": "The accession and caption identify the same first focused NuSTAR X-ray view and sequence of the Sagittarius A* flare."
+  },
+  "2012-12-22": {
+    "asset": "PIA14934_saturn.jpg", "pia": "PIA14934", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/a-splendor-seldom-seen/",
+    "match": "The accession and descriptions identify the backlit Saturn mosaic seen from the planet's shadow by Cassini."
+  },
+  "2012-12-29": {
+    "asset": "ZetaOph_pia16604_full.jpg", "pia": "PIA16604", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/massive-star-makes-waves/",
+    "match": "The accession and descriptions identify the distinct Spitzer infrared bow shock around Zeta Ophiuchi."
+  },
+  "2013-01-25": {
+    "asset": "OpportunityMarsPIA16703.jpg", "pia": "PIA16703", "credit": "NASA/JPL-Caltech/Cornell/Arizona State Univ.",
+    "release": "https://science.nasa.gov/photojournal/matijevic-hill-panorama-for-rovers-ninth-anniversary/",
+    "match": "The accession and captions identify the Opportunity panorama at Matijevic Hill in Cape York."
+  },
+  "2013-03-01": {
+    "asset": "PIA16853mercury.jpg", "pia": "PIA16853", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+    "release": "https://science.nasa.gov/photojournal/colors-of-the-innermost-planet-view-1/",
+    "match": "The accession selects View 1 of the MESSENGER enhanced-color Mercury mosaic, rather than the other global views in the series."
+  },
+  "2013-03-29": {
+    "asset": "PIA12771.jpg", "pia": "PIA12771", "credit": "NASA/JPL/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/bright-moons/",
+    "match": "The accession and captions identify the Cassini alignment of Rhea, Enceladus and Dione against the night side of Saturn."
+  },
+  "2013-04-27": {
+    "asset": "PIA16925_MtSharpStereo.jpg", "pia": "PIA16925", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/mars-stereo-view-from-john-klein-to-mount-sharp/",
+    "match": "The accession and captions identify Curiosity's stereo Navcam panorama from John Klein to Mount Sharp."
+  },
+  "2013-05-02": {
+    "asset": "PIA14944_SaturnHur1000.jpg", "pia": "PIA14944", "credit": "NASA/JPL-Caltech/SSI",
+    "release": "https://science.nasa.gov/photojournal/the-rose/",
+    "match": "The accession identifies Cassini's close false-color view of Saturn's north polar hurricane, not the wider vortex frame."
+  },
+  "2013-05-10": {
+    "asset": "heic1305aM77_2948.jpg",
+    "release": "https://esahubble.org/images/heic1305a/", "image": "https://cdn.esahubble.org/archives/images/screen/heic1305a.jpg",
+    "credit": "NASA, ESA & A. van der Hoeven",
+    "match": "The APOD asset names heic1305a. The APOD sky audit confirmed full-frame identity for Messier 77, and the provider gives its full credit and usage terms."
+  },
+  "2013-12-20": {
+    "asset": "PIA17655_TitanLakesCassini.jpg", "pia": "PIA17655", "credit": "NASA/JPL-Caltech/ASI/USGS",
+    "release": "https://science.nasa.gov/photojournal/titans-north/",
+    "match": "The accession and captions identify Cassini's colorized radar mosaic of Titan's northern lakes and seas."
+  },
+  "2014-01-25": {
+    "asset": "PIA17759r.jpg", "pia": "PIA17759", "credit": "NASA/JPL-Caltech/Cornell Univ./Arizona State Univ.",
+    "release": "https://science.nasa.gov/photojournal/self-portrait-by-opportunity-mars-rover-in-january-2014/",
+    "match": "The accession and captions identify the same Opportunity self-portrait for the rover's first decade on Mars."
+  },
+  "2014-03-08": {
+    "asset": "PIA17948MtSharp.jpg", "pia": "PIA17948", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/martian-landscape-with-rock-rows-and-mount-sharp-stereo/",
+    "match": "The accession selects Curiosity's Junda rock rows and Mount Sharp stereo release."
+  },
+  "2014-06-27": {
+    "asset": "pia18390-px2048.jpg", "pia": "PIA18390", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/curiosity-self-portrait-at-windjana-drilling-site/",
+    "match": "The accession and captions identify Curiosity's MAHLI self-portrait at the Windjana drill site."
+  },
+  "2014-08-06": {
+    "asset": "PIA14946SaturnNPcassini.jpg", "pia": "PIA14946", "credit": "NASA/JPL-Caltech/SSI",
+    "release": "https://science.nasa.gov/photojournal/enter-the-vortex-in-psychedelic-color/",
+    "match": "The accession selects the broad false-color Cassini image of Saturn's north polar vortex and surrounding clouds."
+  },
+  "2014-11-27": {
+    "asset": "PIA19048europa.jpg", "pia": "PIA19048", "credit": "NASA/JPL-Caltech/SETI Institute",
+    "release": "https://science.nasa.gov/photojournal/europas-stunning-surface-2/",
+    "match": "The accession and captions identify the remastered global color mosaic of Europa assembled from Galileo images."
+  },
+  "2014-12-12": {
+    "asset": "PIA19077MAHLI.jpg", "pia": "PIA19077", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/crystals-may-have-formed-in-drying-martian-lake/",
+    "match": "The accession and captions identify the Curiosity MAHLI close-up of the Mojave rock with lozenge-shaped crystals."
+  },
+  "2015-01-07": {
+    "asset": "hs-2015-01m16pillarsHST.jpg",
+    "release": "https://esahubble.org/images/heic1501a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic1501a.jpg",
+    "credit": "NASA, ESA/Hubble and the Hubble Heritage Team",
+    "match": "The full-frame comparison in science/apod-sky-match-proof.json confirms the visible-light Pillars release (RGB correlation 0.997008, minimum detail correlation 0.990863). The flat image does not require a verified sky overlay."
+  },
+  "2015-03-05": {
+    "asset": "PIA19216MessengerCaloris.jpg", "pia": "PIA19216", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+    "release": "https://science.nasa.gov/photojournal/all-about-that-basin/",
+    "match": "The accession and captions identify MESSENGER's enhanced-color and monochrome mosaic of the Caloris basin."
+  },
+  "2015-05-16": {
+    "asset": "PIA19363.jpg", "pia": "PIA19363", "credit": "NASA/JPL-Caltech/Univ. of Arizona",
+    "release": "https://science.nasa.gov/photojournal/ares-3-landing-site-the-martian-revisited/",
+    "match": "APOD uses the exact accession and release title for the HiRISE frame of the fictional Ares 3 site."
+  },
+  "2015-06-12": {
+    "asset": "eso1520aMedusaL.jpg", "release": "https://www.eso.org/public/images/eso1520a/",
+    "image": "https://cdn.eso.org/images/screen/eso1520a.jpg", "credit": "ESO",
+    "match": "The APOD asset and caption identify ESO's close view of the filaments of Medusa Nebula Abell 21, not the locator chart linked in the caption."
+  },
+  "2015-07-17": {
+    "asset": "PIA19709charon.jpg", "pia": "PIA19709", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute",
+    "release": "https://science.nasa.gov/photojournal/charons-surprising-youthful-and-varied-terrain/",
+    "match": "The accession selects the July 13 New Horizons Charon frame showing the wide swath of cliffs and troughs."
+  },
+  "2015-08-08": {
+    "asset": "PIA19803MSL.jpg", "pia": "PIA19803",
+    "release": "https://science.nasa.gov/photojournal/curiosity-rovers-view-of-alluring-martian-geology-ahead/", "credit": "NASA/JPL-Caltech/MSSS",
+    "match": "The APOD accession and caption identify the same southward Curiosity Mastcam panorama of Mount Sharp from Sols 952 and 953."
+  },
+  "2015-11-14": {
+    "asset": "WrightMons_PIA20155.jpg", "pia": "PIA20155", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute",
+    "release": "https://science.nasa.gov/photojournal/ice-volcanoes-on-pluto/",
+    "match": "The accession and captions identify the New Horizons cryovolcano candidate Wright Mons south of Sputnik Planum."
+  },
+  "2015-12-03": {
+    "asset": "EnceladusRingsPIA18343.jpg", "pia": "PIA18343", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/water-world/",
+    "match": "The accession and captions identify Cassini's view of the water jets above the dark southern limb of Enceladus."
+  },
+  "2015-12-11": {
+    "asset": "PIA20180CeresOccator.jpg", "pia": "PIA20180", "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA",
+    "release": "https://science.nasa.gov/photojournal/occator-in-false-color/",
+    "match": "The accession selects Dawn's false-color Occator crater image with the blue areas of bright material."
+  },
+  "2016-01-07": {
+    "asset": "PIA20061NuSTARAndromeda.jpg", "pia": "PIA20061", "credit": "NASA/JPL-Caltech/GSFC",
+    "release": "https://science.nasa.gov/photojournal/andromeda-in-high-energy-x-rays/",
+    "match": "The accession and captions identify the combined GALEX and NuSTAR view of Andromeda and its X-ray sources."
+  },
+  "2016-04-07": {
+    "asset": "eso1610a_WLMgalaxy.jpg", "release": "https://www.eso.org/public/images/eso1610a/",
+    "image": "https://cdn.eso.org/images/screen/eso1610a.jpg", "credit": "ESO. Acknowledgement: VST/Omegacam Local Group Survey",
+    "match": "APOD's asset names the ESO 1610a WLM portrait and the caption links to the press release for that VST/OmegaCAM image."
+  },
+  "2016-05-07": {
+    "asset": "eso1615a.jpg", "release": "https://www.eso.org/public/images/eso1615a/",
+    "image": "https://cdn.eso.org/images/screen/eso1615a.jpg", "credit": "ESO/M. Kornmesser",
+    "match": "APOD identifies illustration eso1615a by the same artist, from the surface of a planet orbiting TRAPPIST-1."
+  },
+  "2016-05-19": {
+    "asset": "PIA20028EuropaSurfaceR.jpg", "pia": "PIA20028", "credit": "NASA/JPL-Caltech/SETI Institute",
+    "release": "https://science.nasa.gov/photojournal/europas-varied-surface-features/",
+    "match": "The accession identifies the enhanced-color Galileo close view of Europa's linear fractures from 25 September 1998."
+  },
+  "2016-06-09": {
+    "asset": "PIA20727PlutoNight.jpg", "pia": "PIA20727", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute",
+    "release": "https://science.nasa.gov/photojournal/secrets-revealed-from-plutos-twilight-zone/",
+    "match": "The accession selects New Horizons' backlit Pluto view made a few minutes after closest approach."
+  },
+  "2016-06-11": {
+    "asset": "eso1612aFornaxCluster.jpg", "release": "https://www.eso.org/public/images/eso1612a/",
+    "image": "https://cdn.eso.org/images/screen/eso1612a.jpg", "credit": "ESO. Acknowledgement: Aniello Grado and Luca Limatola",
+    "match": "The asset names ESO 1612a and both captions place NGC 1365 in the bottom right of the VST Fornax cluster image."
+  },
+  "2017-01-11": {
+    "asset": "PIA20515MimasMountain.jpg", "pia": "PIA20515", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/mimas-mountain/",
+    "match": "The accession and captions identify the Cassini Mimas view with the central peak inside Herschel crater."
+  },
+  "2017-01-21": {
+    "asset": "PIA21056.jpg", "pia": "PIA21056", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/daphnis-up-close/",
+    "match": "The accession and captions identify the close Cassini view of Daphnis and its waves in the Keeler gap."
+  },
+  "2017-04-22": {
+    "asset": "PIA21445.jpg", "pia": "PIA21445", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/earth-between-the-rings-of-saturn/",
+    "match": "The accession and captions identify Cassini's view of Earth as a point of light between Saturn's rings."
+  },
+  "2017-05-19": {
+    "asset": "eso1610a_WLMgalaxy.jpg", "release": "https://www.eso.org/public/images/eso1610a/",
+    "image": "https://cdn.eso.org/images/screen/eso1610a.jpg", "credit": "ESO. Acknowledgement: VST/Omegacam Local Group Survey",
+    "match": "APOD repeats the asset, telescope and source of the 2016-04-07 VST/OmegaCAM WLM portrait."
+  },
+  "2017-06-22": {
+    "asset": "PIA21615TitanNorthSummer.jpg", "pia": "PIA21615", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/northern-summer-on-titan/",
+    "match": "The accession and titles identify the Cassini view of summer methane clouds and the dark lakes at Titan's north pole."
+  },
+  "2017-07-06": {
+    "asset": "PIA21449AtlasDaphnisPan.jpg", "pia": "PIA21449", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/small-wonders/",
+    "match": "The accession and titles identify the Cassini montage of Atlas, Daphnis and Pan at the same scale."
+  },
+  "2017-07-28": {
+    "asset": "PIA21617CassiniNoodle.jpg", "pia": "PIA21617", "credit": "NASA/JPL-Caltech/Space Science Institute/Hampton University",
+    "release": "https://science.nasa.gov/photojournal/cassini-noodle-mosaic-of-saturn/",
+    "match": "The accession and titles identify the noodle mosaic from Cassini's first Grand Finale dive."
+  },
+  "2017-09-16": {
+    "asset": "pia21895_CassiniImpactsite_finalimage_1042.png", "pia": "PIA21895", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/impact-site-cassinis-final-image/",
+    "match": "The accession and titles identify the last Cassini exposure and the atmospheric entry site."
+  },
+  "2017-10-06": {
+    "asset": "pia21855-16.jpg", "pia": "PIA21855", "credit": "NASA/GSFC/Univ. of Colorado",
+    "release": "https://science.nasa.gov/photojournal/solar-storm-triggers-whole-planet-aurora-at-mars/",
+    "match": "The accession and captions identify MAVEN's ultraviolet view of the global Mars aurora in September 2017."
+  },
+  "2018-02-07": {
+    "asset": "potw1805a_ngc7331.jpg", "release": "https://esahubble.org/images/potw1805a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/potw1805a.jpg", "credit": "ESA/Hubble & NASA/D. Milisavljevic (Purdue University)",
+    "match": "The APOD asset names the same Hubble release and NGC 7331, with the release's matching credit and license attribution."
+  },
+  "2018-02-15": {
+    "asset": "PIA17144EnceladusPandora.png", "pia": "PIA17144", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/a-song-of-ice-and-light/",
+    "match": "The accession and subject identify the Cassini view of backlit Enceladus and its geysers with Pandora behind the rings."
+  },
+  "2018-03-08": {
+    "asset": "PIA22335.jpg", "pia": "PIA22335", "credit": "NASA/JPL-Caltech/SwRI/ASI/INAF/JIRAM",
+    "release": "https://science.nasa.gov/photojournal/cyclones-encircle-jupiters-north-pole/",
+    "match": "The accession and title identify the Juno JIRAM image of eight cyclones around a central cyclone at Jupiter's north pole."
+  },
+  "2018-05-26": {
+    "asset": "PIA19642Titan.jpg", "pia": "PIA19642", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/a-world-all-its-own/",
+    "match": "The accession and captions identify the Cassini frame of Titan and its hazy outline against Saturn and the rings."
+  },
+  "2018-06-07": {
+    "asset": "heic1811a_ngc3256_2048.jpg", "release": "https://esahubble.org/images/heic1811a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic1811a.jpg", "credit": "ESA/Hubble, NASA",
+    "match": "The APOD asset gives the release accession and NGC 3256. Both titles identify the same visibly distorted galaxy merger."
+  },
+  "2018-06-23": {
+    "asset": "PIA22486CuriositySelf2018dustStorm2048.jpg", "pia": "PIA22486", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/curiositys-dusty-selfie/",
+    "match": "The accession and titles identify the Curiosity self-portrait from the June 2018 Martian dust storm."
+  },
+  "2018-07-19": {
+    "asset": "CerealiaFaculaPIA21924.jpg", "pia": "PIA21924", "credit": "NASA/JPL-Caltech/UCLA/MPS/DLR/IDA/PSI",
+    "release": "https://science.nasa.gov/photojournal/mosaic-of-cerealia-facula-in-occator-crater/",
+    "match": "The accession and titles identify the Dawn mosaic of Cerealia Facula inside Occator crater."
+  },
+  "2018-09-07": {
+    "asset": "PIA17652SaturnHexagon.jpg", "pia": "PIA17652", "credit": "NASA/JPL-Caltech/SSI/Hampton University",
+    "release": "https://science.nasa.gov/photojournal/in-full-view-saturns-streaming-hexagon/",
+    "match": "The accession and title identify Cassini's full view of the north polar six-sided jet stream."
+  },
+  "2018-12-02": {
+    "asset": "FairyPillar_Hubble_3857.jpg", "release": "https://esahubble.org/images/heic0506b/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "match": "The full-frame comparison in science/apod-sky-match-proof.json confirms the Eagle stellar spire release."
+  },
+  "2019-02-23": {
+    "asset": "heic1901aTriangulum.jpg", "release": "https://esahubble.org/images/heic1901a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic1901a.jpg",
+    "credit": "NASA, ESA, and M. Durbin, J. Dalcanton, and B. F. Williams (University of Washington)",
+    "match": "The APOD asset and shared team credit identify the accession for Hubble's 54-pointing Triangulum mosaic."
+  },
+  "2019-05-18": {
+    "asset": "PIA21449AtlasDaphnisPan.jpg", "pia": "PIA21449", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/small-wonders/",
+    "match": "APOD repeats the asset, title and accession of the 2017-07-06 Cassini montage."
+  },
+  "2019-06-22": {
+    "asset": "PIA19363.jpg", "pia": "PIA19363", "credit": "NASA/JPL-Caltech/Univ. of Arizona",
+    "release": "https://science.nasa.gov/photojournal/ares-3-landing-site-the-martian-revisited/",
+    "match": "APOD repeats the asset, title and accession of the 2015-05-16 HiRISE frame."
+  },
+  "2019-08-08": {
+    "asset": "pia23346-16.jpg", "pia": "PIA23346", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/curiosity-surveys-teal-ridge/",
+    "match": "The accession and captions identify the Curiosity Mastcam panorama of Teal Ridge from 18 June 2019."
+  },
+  "2019-10-17": {
+    "asset": "PIA12797-full.jpg", "pia": "PIA12797", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/group-portrait/",
+    "match": "The accession identifies the single Cassini view of Janus, Pandora, Enceladus, Mimas and Rhea together."
+  },
+  "2019-10-20": {
+    "asset": "PIA20727PlutoNight.jpg", "pia": "PIA20727", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute",
+    "release": "https://science.nasa.gov/photojournal/secrets-revealed-from-plutos-twilight-zone/",
+    "match": "APOD repeats the asset, title and accession of the 2016-06-09 New Horizons Pluto view."
+  },
+  "2019-11-29": {
+    "asset": "PIA19048europa.jpg", "pia": "PIA19048", "credit": "NASA/JPL-Caltech/SETI Institute",
+    "release": "https://science.nasa.gov/photojournal/europas-stunning-surface-2/",
+    "match": "APOD repeats the asset, title and accession of the 2014-11-27 remastered Galileo mosaic."
+  },
+  "2020-02-07": {
+    "asset": "potw1805a_ngc7331.jpg", "release": "https://esahubble.org/images/potw1805a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/potw1805a.jpg", "credit": "ESA/Hubble & NASA/D. Milisavljevic (Purdue University)",
+    "match": "APOD repeats the asset, NGC 7331 subject, credit and release ID of the 2018-02-07 Hubble image."
+  },
+  "2020-02-14": {
+    "asset": "PIA23645PaleBlueDot.jpg", "pia": "PIA23645", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/pale-blue-dot-revisited/",
+    "match": "The accession identifies the calibrated 30th-anniversary edition of Voyager's Pale Blue Dot image."
+  },
+  "2020-06-20": {
+    "asset": "PIA21615TitanNorthSummer.jpg", "pia": "PIA21615", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/northern-summer-on-titan/",
+    "match": "APOD repeats the asset, title and accession of the 2017-06-22 Cassini view."
+  },
+  "2020-12-03": {
+    "asset": "AntennaeGpotw1345a_2048.jpg",
+    "release": "https://esahubble.org/images/potw1345a/", "image": "https://cdn.esahubble.org/archives/images/screen/potw1345a.jpg",
+    "credit": "ESA/Hubble & NASA",
+    "match": "APOD names potw1345a in the image asset and links directly to that Hubble Antennae release in the caption."
+  },
+  "2021-01-09": {
+    "asset": "PIA19642Titan.jpg", "pia": "PIA19642", "credit": "NASA/JPL-Caltech/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/a-world-all-its-own/",
+    "match": "APOD repeats the asset, title and accession of the 2018-05-26 Cassini view."
+  },
+  "2021-02-13": {
+    "asset": "PIA02471_800.jpg", "pia": "PIA02471", "credit": "NASA/JPL/JHUAPL",
+    "release": "https://science.nasa.gov/photojournal/eros-in-stereo/",
+    "match": "The accession and title identify the NEAR Shoemaker stereo anaglyph of Eros."
+  },
+  "2021-02-26": {
+    "asset": "PIA24264.jpg", "pia": "PIA24264", "credit": "NASA/JPL-Caltech/MSSS/ASU",
+    "release": "https://science.nasa.gov/photojournal/mastcam-zs-first-360-degree-panorama/",
+    "match": "The accession and Sol 3 date identify the first Perseverance Mastcam-Z panorama."
+  },
+  "2021-03-06": {
+    "asset": "PIA24487.jpg", "pia": "PIA24487", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/perseverance-is-roving-on-mars/",
+    "match": "The accession and captions identify the frame from Perseverance's first Mars drive on 4 March 2021."
+  },
+  "2021-04-03": {
+    "asset": "PIA24449.jpg", "pia": "PIA24449", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/ingenuity-helicopter-is-ready-to-drop/",
+    "match": "The accession and Sol 39 identify the view of Ingenuity below Perseverance with its four legs deployed."
+  },
+  "2021-05-01": {
+    "asset": "PIA24625fromIngenuity.jpg", "pia": "PIA24625", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/ingenuity-spots-perseverance-from-the-air/",
+    "match": "The accession identifies the aerial view of Perseverance from Ingenuity's third flight."
+  },
+  "2021-06-05": {
+    "asset": "PIA24622-Curiosity_Clouds_Mont_Mercou.jpg", "pia": "PIA24622", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/curiosity-spots-clouds-over-mont-mercou/",
+    "match": "The accession and Mont Mercou asset identify Curiosity's 21-frame mosaic of Martian clouds after sunset."
+  },
+  "2021-08-07": {
+    "asset": "PIA24688_RTE_Anaglyph.jpg", "pia": "PIA24688", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/jezero-craters-raised-ridges-in-3d/",
+    "match": "The accession and title identify the Ingenuity anaglyph of Raised Ridges in Jezero crater."
+  },
+  "2021-08-28": {
+    "asset": "PIA24767.jpg", "pia": "PIA24767", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/perseverance-team-selects-a-new-rock-to-abrade/",
+    "match": "The accession and captions identify the Perseverance image of Rochette before the abrasion attempt."
+  },
+  "2022-01-15": {
+    "asset": "PIA19048europa.jpg", "pia": "PIA19048", "credit": "NASA/JPL-Caltech/SETI Institute",
+    "release": "https://science.nasa.gov/photojournal/europas-stunning-surface-2/",
+    "match": "APOD repeats the source asset and remastered Galileo image of Europa used on 2014-11-27."
+  },
+  "2022-04-15": {
+    "asset": "PIA25175.jpg", "pia": "PIA25175", "credit": "NASA/JPL-Caltech/MSSS",
+    "release": "https://science.nasa.gov/photojournal/curiosity-finds-gator-back-rocks-on-greenheugh/",
+    "match": "The accession and title identify Curiosity's Mastcam image of the wind-sculpted Gator-Back Rocks on Greenheugh."
   },
   "2022-07-13": {
     "asset": "STScI-SMACS0723_webb.png",
@@ -12,6 +485,28 @@
     "image": "https://cdn.esawebb.org/archives/images/screen/weic2209a.jpg",
     "credit": "NASA, ESA, CSA, and STScI",
     "match": "The APOD asset identifies STScI's SMACS 0723 NIRCam first deep field. The ESA release shows the same NIRCam composite."
+  },
+  "2022-08-13": {
+    "asset": "PIA12572.jpg", "pia": "PIA12572", "credit": "NASA/JPL/Space Science Institute",
+    "release": "https://science.nasa.gov/photojournal/color-near-herschel-crater/",
+    "match": "The accession identifies the false-color Cassini view of Herschel Crater during the closest Mimas flyby."
+  },
+  "2022-09-25": {
+    "asset": "FairyPillar_Hubble_3857.jpg", "release": "https://esahubble.org/images/heic0506b/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "match": "The verified full-frame Hubble spire match repeats the same asset used on 2018-12-02."
+  },
+  "2022-11-04": {
+    "asset": "PIA25287_insight.jpg", "pia": "PIA25287", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/insights-final-selfie/",
+    "match": "The accession and titles identify the same final self-portrait of the InSight lander on 24 April 2022."
+  },
+  "2022-11-18": {
+    "asset": "weic2219a.jpg", "release": "https://esawebb.org/images/weic2219a/",
+    "image": "https://cdn.esawebb.org/archives/images/screen/weic2219a.jpg",
+    "credit": "NASA, ESA, CSA, and STScI, J. DePasquale (STScI)",
+    "match": "The exact accession identifies Webb's L1527 protostar and the provider caption gives the same hourglass of dust."
   },
   "2023-01-15": {
     "asset": "CrabNebula_Hubble_3864.jpg",
@@ -27,11 +522,60 @@
     "credit": "NASA, ESA and Andy Fabian (University of Cambridge, UK)",
     "match": "The APOD asset names ESA release heic0817a and NGC 1275 explicitly."
   },
+  "2023-04-13": {
+    "asset": "hubble_ngc2419_potw1908a.jpg", "release": "https://esahubble.org/images/potw1908a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/potw1908a.jpg",
+    "credit": "ESA/Hubble & NASA, S. Larsen et al.",
+    "match": "The APOD filename names the Hubble release and the exact globular cluster NGC 2419."
+  },
+  "2023-08-10": {
+    "asset": "PIA25969_Ingenuity.jpg", "pia": "PIA25969", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/perseverance-seen-from-above-during-flight-54/",
+    "match": "The accession and captions identify the 5 m image of Perseverance from Ingenuity's flight 54."
+  },
   "2023-12-14": {
     "asset": "CasA_nircam_4096.jpg",
     "release": "https://esawebb.org/images/weic2330a/",
     "image": "https://cdn.esawebb.org/archives/images/screen/weic2330a.jpg",
     "credit": "NASA, ESA, CSA, STScI, D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent)",
     "match": "APOD and the release identify the same NIRCam Cassiopeia A composite and processors. The game catalog also carries the verified match."
+  },
+  "2024-02-10": {
+    "asset": "PIA26243-web.jpg", "pia": "PIA26243", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/ingenuity-spots-the-shadow-of-its-damaged-rotor-blade/",
+    "match": "The accession and titles identify Ingenuity's image of the shadow of its damaged rotor after flight 72."
+  },
+  "2024-06-13": {
+    "asset": "heic1006a_M66.jpg", "release": "https://esahubble.org/images/heic1006a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/heic1006a.jpg",
+    "credit": "NASA, ESA and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgement: Davide De Martin and Robert Gendler",
+    "match": "The APOD asset names the Hubble close-up release of Messier 66, not the wider Leo Triplet."
+  },
+  "2024-09-07": {
+    "asset": "PIA11826.jpg", "pia": "PIA11826", "credit": "NASA/JPL-Caltech/University of Arizona",
+    "release": "https://science.nasa.gov/photojournal/martian-moon-deimos-in-high-resolution/",
+    "match": "The exact accession identifies the HiRISE color views of Mars' moon Deimos."
+  },
+  "2024-12-26": {
+    "asset": "Hubble_NGC5643_potw2450a.jpg", "release": "https://esahubble.org/images/potw2450a/",
+    "image": "https://cdn.esahubble.org/archives/images/screen/potw2450a.jpg",
+    "credit": "ESA/Hubble & NASA, A. Riess, D. Thilker, D. De Martin (ESA/Hubble), M. Zamani (ESA/Hubble)",
+    "match": "The APOD asset names both the Hubble release and NGC 5643 and the date selects the later release of that galaxy."
+  },
+  "2025-05-24": {
+    "asset": "PIA26556_1024.jpg", "pia": "PIA26556", "credit": "NASA/JPL-Caltech",
+    "release": "https://science.nasa.gov/photojournal/perseverance-views-deimos-before-sunrise/",
+    "match": "The accession and titles identify the Perseverance image of Deimos at 4:27 a.m. local time on Mars."
+  },
+  "2026-07-04": {
+    "asset": "PIA00621.jpg", "pia": "PIA00621", "credit": "NASA/JPL",
+    "release": "https://science.nasa.gov/photojournal/color-mosaic-of-rover-and-terrain/",
+    "match": "The accession identifies the July 4, 1997 Mars Pathfinder color mosaic of Sojourner and the undeployed ramps."
+  },
+  "2026-11-16": {
+    "asset": "weic2620a.jpg", "release": "https://esawebb.org/images/weic2620a/",
+    "image": "https://cdn.esawebb.org/archives/images/screen/weic2620a.jpg",
+    "credit": "NASA, ESA, CSA, STScI; Image Processing: A. Pagan (STScI)",
+    "match": "The exact accession and identified processor distinguish this Webb NIRCam release of NGC 7129."
   }
 }

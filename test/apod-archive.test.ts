@@ -6,9 +6,9 @@ import { Effect, Result } from "effect"
 import { createApodSearch, decodeApodArchive, loadApodSearch } from "../src/apod-archive.js"
 import { decodeApodImages, decodeApodSky } from "../src/apod-media.js"
 import { CatalogReader } from "../src/catalog-reader.js"
-import { createGallery } from "../src/gallery-data.js"
+import { createGallery, createGalleryWithApodSky } from "../src/gallery-data.js"
 
-const { observations } = await Effect.runPromise(Effect.gen(function*() {
+const { observations, boards } = await Effect.runPromise(Effect.gen(function*() {
   const reader = yield* CatalogReader
   return yield* reader.load
 }).pipe(Effect.provide(CatalogReader.layer(async file => {
@@ -37,7 +37,7 @@ await test("rejects invalid dates, duplicate dates and links outside the NASA ar
   }
 })
 
-await test("joins by date and canonical URL, filters by known metadata, and keeps unmatched records external", () => {
+await test("filters by known metadata and never uses old catalog APOD links as sky matches", () => {
   const base = observations[0]
   assert.ok(base)
   const playable = [
@@ -51,7 +51,9 @@ await test("joins by date and canonical URL, filters by known metadata, and keep
   assert.deepEqual(search.find(filters).map(row => row.entry.date), ["2022-07-15", "2022-07-14", "1995-06-16"])
   assert.equal(search.find({ ...filters, date: "2022-07" }).length, 2)
   assert.deepEqual(search.find({ ...filters, title: "southern", date: "2022-07-14", telescope: "WEBB", objectType: "nebula" })
-    .map(row => row.playable.map(item => item.id)), [["catalog:0123456789ab"]])
+    .map(row => row.playable.map(item => item.id)), [])
+  assert.equal(search.find({ ...filters, title: "southern" })[0]?.original, undefined)
+  assert.equal(search.skyCount, 0)
   assert.equal(search.find({ ...filters, telescope: "Hubble" }).length, 0)
   assert.deepEqual(search.find({ ...filters, photographer: "marcin", objectType: "moon" })
     .map(row => [row.entry.rights, row.playable.length]), [["copyright-notice", 0]])
@@ -90,13 +92,50 @@ await test("viewable filters include safe remote originals and a distinct verifi
   assert.equal(images.size, 1)
   const sky = decodeApodSky({
     "2022-07-14": { galleryId: "catalog:abcdef012345", releaseUrl: base.source, credit: base.credit, license: base.license },
+    "1995-06-16": { galleryId: "catalog:abcdef012345", releaseUrl: base.source, credit: "Wrong credit", license: base.license },
   })
   const search = createApodSearch(decoded.success, gallery, images, sky)
   assert.equal(search.viewableCount, 2)
+  assert.equal(search.skyCount, 1)
   assert.equal(search.original("2022-07-15")?.kind, "remote")
   assert.equal(search.original("2022-07-14")?.kind, "catalog")
   assert.equal(search.original("1995-06-16"), undefined)
   assert.deepEqual(search.find({ ...filters, viewableOnly: true }).map(row => row.entry.date), ["2022-07-15", "2022-07-14"])
+  assert.deepEqual(search.find({ ...filters, skyOnly: true }).map(row => row.entry.date), ["2022-07-14"])
+  assert.deepEqual(search.find({ ...filters, viewableOnly: true, skyOnly: true, date: "1995" }), [])
+})
+
+await test("the installed Gallery offers both views for all and only the verified sky dates", async () => {
+  const json = async (name: string): Promise<unknown> => JSON.parse(
+    await readFile(new URL(`../public/${name}`, import.meta.url), "utf8"))
+  const archive = decodeApodArchive(await json("apod-archive.json"))
+  assert.ok(Result.isSuccess(archive))
+  const images = decodeApodImages(await json("apod-images.json"))
+  const sky = decodeApodSky(await json("apod-sky-matches.json"))
+  const search = createApodSearch(archive.success, createGalleryWithApodSky(observations, boards), images, sky)
+  const rows = search.find({ ...filters, viewableOnly: true, skyOnly: true })
+  assert.ok(sky.size > 2)
+  assert.equal(search.skyCount, sky.size)
+  assert.deepEqual(rows.map(row => row.entry.date).sort(), [...sky.keys()].sort())
+  assert.equal(search.viewableCount, new Set([...images.keys(), ...sky.keys()]).size)
+  for (const row of rows) {
+    assert.deepEqual(row.playable.map(item => item.id), [sky.get(row.entry.date)?.galleryId])
+    assert.ok(search.original(row.entry.date))
+  }
+  for (const date of ["2004-05-05", "2013-05-10", "2020-12-03", "2022-09-07"]) {
+    assert.deepEqual(search.find({ ...filters, date })[0]?.playable, [])
+  }
+  assert.equal(search.find({ ...filters, date: "2015-01-07" })[0]?.playable[0]?.id, "catalog:f2e6bb924a13")
+  assert.equal(search.original("2015-01-07")?.kind, "remote")
+  const photojournal = search.original("2004-10-28")
+  assert.equal(photojournal?.kind, "remote")
+  if (photojournal?.kind === "remote") {
+    assert.equal(photojournal.releaseUrl, "https://science.nasa.gov/photojournal/titan-in-false-color/")
+    assert.equal(photojournal.credit, "NASA/JPL/Space Science Institute")
+    assert.equal(decodeApodImages({ "2004-10-28": {
+      ...photojournal, imageUrl: photojournal.imageUrl.replace("/pia06139/", "/pia06131/"),
+    } }).size, 0)
+  }
 })
 
 await test("all shipped external image records pass the browser allowlist and match the archive dates", async () => {

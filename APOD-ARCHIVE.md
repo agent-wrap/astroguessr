@@ -8,8 +8,8 @@ to search by telescope, object type, photographer or credit. Date accepts
 Each row links to its [official NASA Science](https://science.nasa.gov/apod/archive/)
 entry. **View image** opens an approved release. **View on sky** opens a
 verified Gallery observation, not a flight. An external-only row has only the
-NASA link. **Viewable images only** filters the same list and shows the total
-number of viewable dates, not the number of distinct images.
+NASA link. **View image only** and **View on sky only** filter the same list.
+The buttons show totals for the full archive. They count dates, not distinct images.
 
 The image viewer requests the image only after you open it. Use the zoom
 buttons, the scroll wheel, or pinch to zoom. Drag or press the arrow keys to
@@ -17,10 +17,9 @@ pan. Select **Fit** to reset the view. Select **Back to results** or press
 Escape to return to the same results. These actions leave the Gallery address
 and browser history unchanged.
 
-The original catalog join checks the APOD date and article URL. The separate
-sky match index can add verified Gallery IDs. An unavailable sky index leaves
-the catalog joins in place. The APOD credit does not replace the credit or
-license for the image release.
+Only the verified sky match index can add a sky action. If the sky index is
+unavailable, independently approved flat images and NASA links remain available.
+The APOD credit does not replace the credit or license for the image release.
 
 ## Refresh the local index
 
@@ -94,12 +93,19 @@ what its image credits mean. The strict NASA rule checks the actual credit
 and rights fields, not the NASA host or an empty copyright line. It excludes
 unattributed images, agency names beside a separate contributor, unsupported
 media, and generic placeholder assets. Matched ESA releases use the exact
-screen JPEG and credit from their official release pages. The image viewer
-keeps the source and license visible. It sends no referrer on remote requests.
+screen JPEG and credit from their official release pages. Verified Photojournal
+matches use the original release and its full credit. The official release can
+show the full frame when APOD published a crop. An accession number alone does
+not grant permission. Check the release and exclude separate copyright claims.
+The build can reuse a reviewed release for an APOD repeat when the asset name,
+title, and credit all match.
+The image viewer keeps the source and license visible. It sends no referrer on
+remote requests.
 
 ## Focused checks
 
 ```sh
 python3 test/test_apod_archive_import.py
-node_modules/.bin/tsx --test test/apod-archive.test.ts
+python3 test/test_apod_image_eligibility.py
+node_modules/.bin/tsx --test test/apod-archive.test.ts test/apod-sky-matches.test.ts
 ```

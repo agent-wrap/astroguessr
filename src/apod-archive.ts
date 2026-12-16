@@ -27,8 +27,9 @@ export type ArchiveFilters = Readonly<{
   objectType: string
   photographer: string
   viewableOnly?: boolean
+  skyOnly?: boolean
 }>
-export type ArchiveField = Exclude<keyof ArchiveFilters, "viewableOnly">
+export type ArchiveField = Exclude<keyof ArchiveFilters, "viewableOnly" | "skyOnly">
 export type ArchiveStatus = "idle" | "loading" | "ready" | "unavailable"
 
 export const archivePageSize = 20
@@ -61,18 +62,6 @@ export function decodeApodArchive(value: unknown): Result.Result<Archive, Error>
   return Result.succeed(archive)
 }
 
-type ApodLink = { readonly date: string; readonly url: string }
-function apodLink(value: unknown): ApodLink | undefined {
-  if (typeof value === "object" && value !== null && "apod" in value) {
-    const apod = value.apod
-    if (typeof apod === "object" && apod !== null && "date" in apod && "url" in apod &&
-      typeof apod.date === "string" && typeof apod.url === "string" && canonicalUrl(apod.url)) {
-      return { date: apod.date, url: apod.url }
-    }
-  }
-  return undefined
-}
-
 export type BrowseImage =
   | (ApodImage & { readonly kind: "remote"; readonly title: string })
   | { readonly kind: "catalog"; readonly item: GalleryItem; readonly title: string; readonly apodUrl: string }
@@ -81,23 +70,13 @@ const fold = (value: string) => value.normalize("NFD").replace(/\p{Mark}/gu, "")
 
 export function createApodSearch(archive: Archive, gallery: GalleryCollection,
   images = decodeApodImages(undefined), sky = decodeApodSky(undefined)) {
-  const byDate = new Map<string, Array<{ readonly url: string; readonly item: GalleryItem }>>()
-  for (const item of gallery.items) {
-    if (item.kind !== "catalog") continue
-    const apod = apodLink(item.round.observation)
-    if (!apod) continue
-    const linked = byDate.get(apod.date) ?? []
-    linked.push({ url: apod.url, item })
-    byDate.set(apod.date, linked)
-  }
   const index = archive.entries.map(entry => {
     const url = canonicalUrl(entry.url)
-    const playable = (byDate.get(entry.date) ?? [])
-      .filter(candidate => url === canonicalUrl(candidate.url)).map(candidate => candidate.item)
     const skyMatch = sky.get(entry.date)
     const item = skyMatch && gallery.select(skyMatch.galleryId)
-    if (item && skyMatch && item.round.observation.source.replace(/\/$/, "") === skyMatch.releaseUrl.replace(/\/$/, "") &&
-      !playable.some(row => row.id === item.id)) playable.push(item)
+    const observation = item?.round.observation
+    const playable = item && skyMatch && observation?.source === skyMatch.releaseUrl &&
+      observation.credit === skyMatch.credit && observation.license === skyMatch.license && [item] || []
     const image = images.get(entry.date)
     let original: BrowseImage | undefined
     if (image && canonicalUrl(image.apodUrl) === url) original = { ...image, kind: "remote", title: entry.title }
@@ -118,6 +97,7 @@ export function createApodSearch(archive: Archive, gallery: GalleryCollection,
     through: archive.through,
     count: index.length,
     viewableCount: originals.size,
+    skyCount: index.filter(row => row.playable.length > 0).length,
     original: (date: string) => originals.get(date),
     find(filters: ArchiveFilters): readonly Joined[] {
       const title = fold(filters.title.trim())
@@ -126,6 +106,7 @@ export function createApodSearch(archive: Archive, gallery: GalleryCollection,
       const objectType = fold(filters.objectType.trim())
       const photographer = fold(filters.photographer.trim())
       return index.filter(row => (!filters.viewableOnly || row.original !== undefined) &&
+        (!filters.skyOnly || row.playable.length > 0) &&
         row.title.includes(title) && row.date.startsWith(date) &&
         row.telescope.includes(telescope) && row.objectType.includes(objectType) && row.photographer.includes(photographer))
     },

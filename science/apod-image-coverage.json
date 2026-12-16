@@ -1,40 +1,269 @@
 {
   "archiveDates": 11498,
-  "viewableDates": 59,
-  "uniqueImageUrls": 59,
+  "mediaMetadataDates": 11498,
+  "viewableDates": 344,
+  "uniqueImageUrls": 315,
   "counts": {
-    "NASA-credit": 40,
-    "NASA-mission-credit": 14,
-    "metadata-not-fetched": 9966,
-    "no-confirmed-rights-or-release": 1440,
-    "not-still-image": 8,
-    "unsupported-asset": 25,
-    "verified-provider-release": 5
+    "NASA-credit": 48,
+    "NASA-mission-credit": 169,
+    "explicit-copyright-notice": 5596,
+    "missing-or-placeholder-asset": 747,
+    "no-confirmed-rights-or-release": 3701,
+    "not-still-image": 470,
+    "separate-rights-claim": 640,
+    "verified-Photojournal-release": 94,
+    "verified-provider-release": 33
   },
   "nasaApodPolicy": "https://science.nasa.gov/apod/apod-about/",
+  "nasaAttributionSources": [
+    "https://www.nasa.gov/kennedy/",
+    "https://www.nasa.gov/the-apollo-program/",
+    "https://science.nasa.gov/mission/voyager/",
+    "https://science.nasa.gov/mission/lunar-rangers-and-surveyors/",
+    "https://science.nasa.gov/mission/mariner-10/",
+    "https://www.nasa.gov/space-shuttle/",
+    "https://www.nasa.gov/mission/artemis-i/",
+    "https://www.nasa.gov/people/neil-a-armstrong/",
+    "https://science.nasa.gov/mission/viking/",
+    "https://science.nasa.gov/mission/galileo/",
+    "https://science.nasa.gov/mission/stereo/",
+    "https://science.nasa.gov/mission/trace/"
+  ],
   "topUnresolvedCredits": {
-    "Anglo-Australian Telescope photograph by David Malin Copyright: Anglo-Australian Telescope Board": 35,
-    "Galileo Project, JPL, NASA": 27,
-    "IMP Team, JPL, NASA": 14,
-    "Mars Global Surveyor Project, MSSS, JPL, NASA": 9,
-    "Hubble Heritage Team (AURA/ STScI/ NASA)": 7,
-    "Photograph made from plates taken with the UK Schmidt Telescope. Color photography by David Malin. Copyright: Anglo-Australian Telescope Board": 7,
-    "MOC Team, MGS, NASA": 6,
-    "The Surveyor Project, NASA": 6,
-    "MGS Project, JPL, NASA": 6,
-    "Voyager Project, JPL, and NASA": 6,
-    "The Electronic Universe Project": 6,
-    "NASA, Kennedy Space Center": 6,
-    "NASA, Hubble Space Telescope": 6,
-    "Mariner 10, NASA": 5,
-    "B. Balick (U. Washington) et al., WFPC2, HST, NASA": 5
+    "Cassini Imaging Team , SSI , JPL , ESA , NASA": 124,
+    "Mars Exploration Rover Mission , JPL , NASA": 49,
+    "HiRISE , MRO , LPL (U. Arizona) , NASA": 36,
+    "Cassini Imaging Team , ISS , JPL , ESA , NASA": 26,
+    "Mars Exploration Rover Mission , Cornell , JPL , NASA": 26,
+    "Galileo Project, JPL, NASA": 24,
+    "NEAR Project , JHU APL , NASA": 23,
+    "Galileo Project , JPL , NASA": 19,
+    "NASA , JPL-Caltech , MSSS": 16,
+    "FORS Team , 8.2-meter VLT Antu , ESO": 14,
+    "Hubble Heritage Team ( AURA / STScI / NASA )": 14,
+    "Malin Space Science Systems , MGS , JPL , NASA": 14,
+    "NASA / GSFC / Arizona State Univ. / Lunar Reconnaissance Orbiter": 13,
+    "Cassini Imaging Team , Cassini Project , NASA": 13,
+    "IMP Team, JPL, NASA": 13
   },
   "proof": {
+    "2026-11-16": {
+      "sourceId": 1511616,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/missions/webb/science/2026/10/weic2620a.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The exact accession and identified processor distinguish this Webb NIRCam release of NGC 7129."
+    },
+    "2026-11-05": {
+      "sourceId": 1508069,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/november/PIA17144EnceladusPandora.png",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and subject identify the Cassini view of backlit Enceladus and its geysers with Pandora behind the rings.",
+      "repeatOfReviewedDate": "2018-02-15",
+      "accession": "PIA17144",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2026-07-04": {
+      "sourceId": 1258487,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/july/PIA00621.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies the July 4, 1997 Mars Pathfinder color mosaic of Sojourner and the undeployed ramps.",
+      "accession": "PIA00621",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2026-02-06": {
+      "sourceId": 1249373,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/february/CasA_nircam_4096.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD and the release identify the same NIRCam Cassiopeia A composite and processors. The game catalog also carries the verified match.",
+      "repeatOfReviewedDate": "2023-12-14"
+    },
+    "2026-01-31": {
+      "sourceId": 1249339,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/january/art001e000672-orig.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2026-01-24": {
+      "sourceId": 1249311,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/january/earthset-snap00.png",
+      "method": "NASA-mission-credit"
+    },
+    "2025-12-13": {
+      "sourceId": 1249137,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/december/art001e002132.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2025-12-06": {
+      "sourceId": 1249110,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/december/moonshorty_apollo17_1498.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2025-10-02": {
+      "sourceId": 1248792,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/october/PIA20727PlutoNight.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects New Horizons' backlit Pluto view made a few minutes after closest approach.",
+      "repeatOfReviewedDate": "2016-06-09",
+      "accession": "PIA20727",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2025-05-24": {
+      "sourceId": 1232897,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/may/PIA26556_1024.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the Perseverance image of Deimos at 4:27 a.m. local time on Mars.",
+      "accession": "PIA26556",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2025-05-17": {
+      "sourceId": 1232873,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/may/PIA19363.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD uses the exact accession and release title for the HiRISE frame of the fictional Ares 3 site.",
+      "repeatOfReviewedDate": "2015-05-16",
+      "accession": "PIA19363",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2025-05-03": {
+      "sourceId": 1232811,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/may/PIA19642Titan.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Cassini frame of Titan and its hazy outline against Saturn and the rings.",
+      "repeatOfReviewedDate": "2018-05-26",
+      "accession": "PIA19642",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2025-03-28": {
+      "sourceId": 1232669,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/march/AS17-137-20979.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2025-01-17": {
+      "sourceId": 1232408,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2025/january/CasA_nircam_4096.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD and the release identify the same NIRCam Cassiopeia A composite and processors. The game catalog also carries the verified match.",
+      "repeatOfReviewedDate": "2023-12-14"
+    },
+    "2024-12-26": {
+      "sourceId": 1232322,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/december/Hubble_NGC5643_potw2450a.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names both the Hubble release and NGC 5643 and the date selects the later release of that galaxy."
+    },
+    "2024-11-20": {
+      "sourceId": 1232183,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/november/earthset-snap00.png",
+      "method": "NASA-mission-credit"
+    },
+    "2024-11-16": {
+      "sourceId": 1232166,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/november/PIA20727PlutoNight.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects New Horizons' backlit Pluto view made a few minutes after closest approach.",
+      "repeatOfReviewedDate": "2016-06-09",
+      "accession": "PIA20727",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2024-09-07": {
+      "sourceId": 1231942,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/september/PIA11826.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The exact accession identifies the HiRISE color views of Mars' moon Deimos.",
+      "accession": "PIA11826",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2024-07-20": {
+      "sourceId": 1231846,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/july/a11pan1040226lftsm.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2024-07-13": {
+      "sourceId": 1231832,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/july/ssportrait_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2024-06-13": {
+      "sourceId": 1231755,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/june/heic1006a_M66.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names the Hubble close-up release of Messier 66, not the wider Leo Triplet."
+    },
+    "2024-03-29": {
+      "sourceId": 1231503,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/march/PIA19048europa.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the source asset and remastered Galileo image of Europa used on 2014-11-27.",
+      "repeatOfReviewedDate": "2022-01-15",
+      "accession": "PIA19048",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2024-03-23": {
+      "sourceId": 1231492,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/march/PIA19363.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD uses the exact accession and release title for the HiRISE frame of the fictional Ares 3 site.",
+      "repeatOfReviewedDate": "2015-05-16",
+      "accession": "PIA19363",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2024-02-10": {
+      "sourceId": 1231407,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2024/february/PIA26243-web.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify Ingenuity's image of the shadow of its damaged rotor after flight 72.",
+      "accession": "PIA26243",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2023-12-14": {
       "sourceId": 1231286,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/december/CasA_nircam_4096.jpg",
       "method": "verified-provider-release",
       "releaseMatch": "APOD and the release identify the same NIRCam Cassiopeia A composite and processors. The game catalog also carries the verified match."
+    },
+    "2023-12-07": {
+      "sourceId": 1231271,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/december/art001e002132.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2023-11-30": {
+      "sourceId": 1231258,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/november/art001e000672-orig.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2023-11-18": {
+      "sourceId": 1231234,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/november/Orion_Spacecraft_Earth_Views_20221116-medium.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2023-08-10": {
+      "sourceId": 1231031,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/august/PIA25969_Ingenuity.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the 5 m image of Perseverance from Ingenuity's flight 54.",
+      "accession": "PIA25969",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2023-07-15": {
+      "sourceId": 1230971,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/july/STScI-SMACS0723_webb.png",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset identifies STScI's SMACS 0723 NIRCam first deep field. The ESA release shows the same NIRCam composite.",
+      "repeatOfReviewedDate": "2022-07-13"
+    },
+    "2023-05-20": {
+      "sourceId": 1230849,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/may/PIA19048europa.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the source asset and remastered Galileo image of Europa used on 2014-11-27.",
+      "repeatOfReviewedDate": "2022-01-15",
+      "accession": "PIA19048",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2023-04-13": {
+      "sourceId": 1230768,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2023/april/hubble_ngc2419_potw1908a.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD filename names the Hubble release and the exact globular cluster NGC 2419."
     },
     "2023-01-26": {
       "sourceId": 1230592,
@@ -48,82 +277,842 @@
       "method": "verified-provider-release",
       "releaseMatch": "APOD and the release attribute this Hubble composite to Hester and Loll. The game catalog also carries the verified match."
     },
+    "2022-12-14": {
+      "sourceId": 1230490,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/december/AS17-137-20979.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2022-12-08": {
+      "sourceId": 1230476,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/december/art001e002132.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2022-12-01": {
+      "sourceId": 1230461,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/december/art001e000672-orig.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2022-11-23": {
+      "sourceId": 1234697,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/november/earthset-snap00.png",
+      "method": "NASA-mission-credit"
+    },
+    "2022-11-18": {
+      "sourceId": 1234676,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/november/weic2219a.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The exact accession identifies Webb's L1527 protostar and the provider caption gives the same hourglass of dust."
+    },
+    "2022-11-17": {
+      "sourceId": 1234672,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/november/Orion_Spacecraft_Earth_Views_20221116-medium.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2022-11-04": {
+      "sourceId": 1234626,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/november/PIA25287_insight.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the same final self-portrait of the InSight lander on 24 April 2022.",
+      "accession": "PIA25287",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2022-09-25": {
+      "sourceId": 1234473,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/september/FairyPillar_Hubble_3857.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The verified full-frame Hubble spire match repeats the same asset used on 2018-12-02."
+    },
+    "2022-09-22": {
+      "sourceId": 1234460,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/september/potw1805a_ngc7331.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names the same Hubble release and NGC 7331, with the release's matching credit and license attribution.",
+      "repeatOfReviewedDate": "2018-02-07"
+    },
+    "2022-08-13": {
+      "sourceId": 1234333,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/august/PIA12572.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies the false-color Cassini view of Herschel Crater during the closest Mimas flyby.",
+      "accession": "PIA12572",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2022-07-13": {
       "sourceId": 1234271,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/july/STScI-SMACS0723_webb.png",
       "method": "verified-provider-release",
       "releaseMatch": "The APOD asset identifies STScI's SMACS 0723 NIRCam first deep field. The ESA release shows the same NIRCam composite."
     },
+    "2022-05-27": {
+      "sourceId": 1234171,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/may/PIA19642Titan.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Cassini frame of Titan and its hazy outline against Saturn and the rings.",
+      "repeatOfReviewedDate": "2018-05-26",
+      "accession": "PIA19642",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2022-04-15": {
+      "sourceId": 1234079,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/april/PIA25175.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and title identify Curiosity's Mastcam image of the wind-sculpted Gator-Back Rocks on Greenheugh.",
+      "accession": "PIA25175",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2022-03-26": {
+      "sourceId": 1234037,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/march/PIA20727PlutoNight.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects New Horizons' backlit Pluto view made a few minutes after closest approach.",
+      "repeatOfReviewedDate": "2016-06-09",
+      "accession": "PIA20727",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2022-01-15": {
+      "sourceId": 1233891,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2022/january/PIA19048europa.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the source asset and remastered Galileo image of Europa used on 2014-11-27.",
+      "accession": "PIA19048",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-08-28": {
+      "sourceId": 1233615,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/august/PIA24767.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Perseverance image of Rochette before the abrasion attempt.",
+      "accession": "PIA24767",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2021-08-10": {
       "sourceId": 1233578,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/august/SpaceFlame_nasa_1100.jpg",
       "method": "NASA-credit"
+    },
+    "2021-08-07": {
+      "sourceId": 1233572,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/august/PIA24688_RTE_Anaglyph.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and title identify the Ingenuity anaglyph of Raised Ridges in Jezero crater.",
+      "accession": "PIA24688",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-06-05": {
+      "sourceId": 1233448,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/june/PIA24622-Curiosity_Clouds_Mont_Mercou.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and Mont Mercou asset identify Curiosity's 21-frame mosaic of Martian clouds after sunset.",
+      "accession": "PIA24622",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-05-29": {
+      "sourceId": 1233433,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/may/AS17-137-20979.jpg",
+      "method": "NASA-mission-credit"
     },
     "2021-05-07": {
       "sourceId": 1233388,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/may/6100884MR3.jpg",
       "method": "NASA-credit"
     },
+    "2021-05-01": {
+      "sourceId": 1233376,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/may/PIA24625fromIngenuity.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies the aerial view of Perseverance from Ingenuity's third flight.",
+      "accession": "PIA24625",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-04-03": {
+      "sourceId": 1233325,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/april/PIA24449.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and Sol 39 identify the view of Ingenuity below Perseverance with its four legs deployed.",
+      "accession": "PIA24449",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-03-06": {
+      "sourceId": 1233270,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/march/PIA24487.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the frame from Perseverance's first Mars drive on 4 March 2021.",
+      "accession": "PIA24487",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-02-26": {
+      "sourceId": 1233251,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/february/PIA24264.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and Sol 3 date identify the first Perseverance Mastcam-Z panorama.",
+      "accession": "PIA24264",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-02-13": {
+      "sourceId": 1233197,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/february/PIA02471_800.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and title identify the NEAR Shoemaker stereo anaglyph of Eros.",
+      "accession": "PIA02471",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2021-01-09": {
+      "sourceId": 1233035,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2021/january/PIA19642Titan.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the asset, title and accession of the 2018-05-26 Cassini view.",
+      "accession": "PIA19642",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2020-12-03": {
+      "sourceId": 1232883,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/december/AntennaeGpotw1345a_2048.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD names potw1345a in the image asset and links directly to that Hubble Antennae release in the caption."
+    },
+    "2020-11-29": {
+      "sourceId": 1232865,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/november/TallestCliff_Voyager2_1002.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2020-09-06": {
+      "sourceId": 1232511,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/september/CrabNebula_Hubble_3864.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD and the release attribute this Hubble composite to Hester and Loll. The game catalog also carries the verified match.",
+      "repeatOfReviewedDate": "2023-01-15"
+    },
+    "2020-06-20": {
+      "sourceId": 1232189,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/june/PIA21615TitanNorthSummer.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the asset, title and accession of the 2017-06-22 Cassini view.",
+      "accession": "PIA21615",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2020-05-19": {
       "sourceId": 1232061,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/may/SolarSystemPosters_NASA_2130.jpg",
       "method": "NASA-credit"
+    },
+    "2020-02-14": {
+      "sourceId": 1238011,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/february/PIA23645PaleBlueDot.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies the calibrated 30th-anniversary edition of Voyager's Pale Blue Dot image.",
+      "accession": "PIA23645",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2020-02-07": {
+      "sourceId": 1237983,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2020/february/potw1805a_ngc7331.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD repeats the asset, NGC 7331 subject, credit and release ID of the 2018-02-07 Hubble image."
+    },
+    "2019-11-29": {
+      "sourceId": 1237704,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/november/PIA19048europa.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the asset, title and accession of the 2014-11-27 remastered Galileo mosaic.",
+      "accession": "PIA19048",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
     },
     "2019-11-09": {
       "sourceId": 1237629,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/november/s67-50903_saturnVlaunch.jpg",
       "method": "NASA-credit"
     },
+    "2019-10-20": {
+      "sourceId": 1237553,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/october/PIA20727PlutoNight.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the asset, title and accession of the 2016-06-09 New Horizons Pluto view.",
+      "accession": "PIA20727",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2019-10-17": {
+      "sourceId": 1237539,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/october/PIA12797-full.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies the single Cassini view of Janus, Pandora, Enceladus, Mimas and Rhea together.",
+      "accession": "PIA12797",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2019-08-08": {
+      "sourceId": 1237284,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/august/pia23346-16.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Curiosity Mastcam panorama of Teal Ridge from 18 June 2019.",
+      "accession": "PIA23346",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2019-07-20": {
+      "sourceId": 1237210,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/july/a11pan1040226lftsm.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2019-07-19": {
+      "sourceId": 1237207,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/july/apollo11TranquilitybasePan.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2019-06-22": {
+      "sourceId": 1237108,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/june/PIA19363.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the asset, title and accession of the 2015-05-16 HiRISE frame.",
+      "accession": "PIA19363",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2019-05-18": {
+      "sourceId": 1236982,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/may/PIA21449AtlasDaphnisPan.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD repeats the asset, title and accession of the 2017-07-06 Cassini montage.",
+      "accession": "PIA21449",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2019-02-23": {
+      "sourceId": 1236653,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/february/heic1901aTriangulum.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset and shared team credit identify the accession for Hubble's 54-pointing Triangulum mosaic."
+    },
+    "2019-02-14": {
+      "sourceId": 1236623,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2019/february/ssportrait_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2018-12-02": {
+      "sourceId": 1236336,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/december/FairyPillar_Hubble_3857.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The full-frame comparison in science/apod-sky-match-proof.json confirms the Eagle stellar spire release."
+    },
+    "2018-10-22": {
+      "sourceId": 1236178,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/october/surveyor3_ap12c_1488.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2018-10-01": {
       "sourceId": 1236110,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/october/bumper2_nasa_1500.jpg",
       "method": "NASA-credit"
+    },
+    "2018-09-09": {
+      "sourceId": 1236028,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/september/CrabNebula_Hubble_3864.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD and the release attribute this Hubble composite to Hester and Loll. The game catalog also carries the verified match.",
+      "repeatOfReviewedDate": "2023-01-15"
+    },
+    "2018-09-07": {
+      "sourceId": 1236022,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/september/PIA17652SaturnHexagon.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and title identify Cassini's full view of the north polar six-sided jet stream.",
+      "accession": "PIA17652",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2018-07-21": {
+      "sourceId": 1235838,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/july/a11pan1040226lftsm.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2018-07-19": {
+      "sourceId": 1235831,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/july/CerealiaFaculaPIA21924.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the Dawn mosaic of Cerealia Facula inside Occator crater.",
+      "accession": "PIA21924",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2018-06-23": {
+      "sourceId": 1235724,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/june/PIA22486CuriositySelf2018dustStorm2048.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the Curiosity self-portrait from the June 2018 Martian dust storm.",
+      "accession": "PIA22486",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2018-06-07": {
+      "sourceId": 1235676,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/june/heic1811a_ngc3256_2048.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset gives the release accession and NGC 3256. Both titles identify the same visibly distorted galaxy merger."
     },
     "2018-05-29": {
       "sourceId": 1235647,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/may/AuroraCrater_ISS_4256.jpg",
       "method": "NASA-credit"
     },
+    "2018-05-26": {
+      "sourceId": 1235637,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/may/PIA19642Titan.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Cassini frame of Titan and its hazy outline against Saturn and the rings.",
+      "accession": "PIA19642",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2018-04-15": {
       "sourceId": 1235485,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/april/shuttleplume_sts134_2502.jpg",
       "method": "NASA-credit"
+    },
+    "2018-03-08": {
+      "sourceId": 1235350,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/march/PIA22335.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and title identify the Juno JIRAM image of eight cyclones around a central cyclone at Jupiter's north pole.",
+      "accession": "PIA22335",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2018-02-15": {
+      "sourceId": 1235283,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/february/PIA17144EnceladusPandora.png",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and subject identify the Cassini view of backlit Enceladus and its geysers with Pandora behind the rings.",
+      "accession": "PIA17144",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2018-02-07": {
+      "sourceId": 1235250,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/february/potw1805a_ngc7331.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names the same Hubble release and NGC 7331, with the release's matching credit and license attribution."
     },
     "2018-01-31": {
       "sourceId": 1235225,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/january/explorer1_liftoff.jpg",
       "method": "NASA-credit"
     },
+    "2017-12-31": {
+      "sourceId": 1235101,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/december/freeflyer_nasa_3000.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2017-11-24": {
+      "sourceId": 1234963,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/november/moonshorty_apollo17_1498.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2017-10-06": {
+      "sourceId": 1234794,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/october/pia21855-16.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify MAVEN's ultraviolet view of the global Mars aurora in September 2017.",
+      "accession": "PIA21855",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-09-16": {
+      "sourceId": 1234752,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/september/pia21895_CassiniImpactsite_finalimage_1042.png",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the last Cassini exposure and the atmospheric entry site.",
+      "accession": "PIA21895",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-07-28": {
+      "sourceId": 1234586,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/july/PIA21617CassiniNoodle.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the noodle mosaic from Cassini's first Grand Finale dive.",
+      "accession": "PIA21617",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-07-06": {
+      "sourceId": 1234500,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/july/PIA21449AtlasDaphnisPan.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the Cassini montage of Atlas, Daphnis and Pan at the same scale.",
+      "accession": "PIA21449",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-06-22": {
+      "sourceId": 1234427,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/june/PIA21615TitanNorthSummer.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and titles identify the Cassini view of summer methane clouds and the dark lakes at Titan's north pole.",
+      "accession": "PIA21615",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-05-19": {
+      "sourceId": 1238489,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/may/eso1610a_WLMgalaxy.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD repeats the asset, telescope and source of the 2016-04-07 VST/OmegaCAM WLM portrait."
+    },
+    "2017-04-22": {
+      "sourceId": 1238435,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/april/PIA21445.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify Cassini's view of Earth as a point of light between Saturn's rings.",
+      "accession": "PIA21445",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-02-11": {
+      "sourceId": 1238293,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/february/ssportrait_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2017-01-21": {
+      "sourceId": 1238248,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/january/PIA21056.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the close Cassini view of Daphnis and its waves in the Keeler gap.",
+      "accession": "PIA21056",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2017-01-11": {
+      "sourceId": 1238228,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2017/january/PIA20515MimasMountain.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Cassini Mimas view with the central peak inside Herschel crater.",
+      "accession": "PIA20515",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2016-11-27": {
+      "sourceId": 1238136,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/november/mirandascarp_vg2_1016.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2016-06-11": {
+      "sourceId": 1237528,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/june/eso1612aFornaxCluster.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The asset names ESO 1612a and both captions place NGC 1365 in the bottom right of the VST Fornax cluster image."
+    },
+    "2016-06-09": {
+      "sourceId": 1237520,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/june/PIA20727PlutoNight.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects New Horizons' backlit Pluto view made a few minutes after closest approach.",
+      "accession": "PIA20727",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2016-05-19": {
+      "sourceId": 1237426,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/may/PIA20028EuropaSurfaceR.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies the enhanced-color Galileo close view of Europa's linear fractures from 25 September 1998.",
+      "accession": "PIA20028",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2016-05-07": {
+      "sourceId": 1237379,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/may/eso1615a.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD identifies illustration eso1615a by the same artist, from the surface of a planet orbiting TRAPPIST-1."
+    },
+    "2016-04-07": {
+      "sourceId": 1237242,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/april/eso1610a_WLMgalaxy.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "APOD's asset names the ESO 1610a WLM portrait and the caption links to the press release for that VST/OmegaCAM image."
+    },
+    "2016-01-07": {
+      "sourceId": 1236850,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2016/january/PIA20061NuSTARAndromeda.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the combined GALEX and NuSTAR view of Andromeda and its X-ray sources.",
+      "accession": "PIA20061",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-12-11": {
+      "sourceId": 1236750,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/december/PIA20180CeresOccator.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects Dawn's false-color Occator crater image with the blue areas of bright material.",
+      "accession": "PIA20180",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-12-03": {
+      "sourceId": 1236719,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/december/EnceladusRingsPIA18343.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify Cassini's view of the water jets above the dark southern limb of Enceladus.",
+      "accession": "PIA18343",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-11-14": {
+      "sourceId": 1236642,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/november/WrightMons_PIA20155.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the New Horizons cryovolcano candidate Wright Mons south of Sputnik Planum.",
+      "accession": "PIA20155",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-09-06": {
+      "sourceId": 1236364,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/september/Earthrise_Apollo8_2400.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2015-08-08": {
+      "sourceId": 1236241,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/august/PIA19803MSL.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The APOD accession and caption identify the same southward Curiosity Mastcam panorama of Mount Sharp from Sols 952 and 953.",
+      "accession": "PIA19803",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2015-08-02": {
       "sourceId": 1236214,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/august/moonshorty_apollo17_1498.jpg",
       "method": "NASA-mission-credit"
     },
-    "2015-08-01": {
-      "sourceId": 1236205,
-      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/august/heic1404b1920.jpg",
+    "2015-07-17": {
+      "sourceId": 1236147,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/july/PIA19709charon.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects the July 13 New Horizons Charon frame showing the wide swath of cliffs and troughs.",
+      "accession": "PIA19709",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-06-12": {
+      "sourceId": 1235988,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/june/eso1520aMedusaL.jpg",
       "method": "verified-provider-release",
-      "releaseMatch": "The APOD asset filename identifies release heic1404b. The release identifies the same Hubble and Chandra composite."
+      "releaseMatch": "The APOD asset and caption identify ESO's close view of the filaments of Medusa Nebula Abell 21, not the locator chart linked in the caption."
     },
     "2015-05-24": {
       "sourceId": 1235904,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/may/shuttleplume_sts134_2502.jpg",
       "method": "NASA-credit"
     },
+    "2015-05-16": {
+      "sourceId": 1235872,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/may/PIA19363.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD uses the exact accession and release title for the HiRISE frame of the fictional Ares 3 site.",
+      "accession": "PIA19363",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-03-05": {
+      "sourceId": 1235555,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/march/PIA19216MessengerCaloris.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify MESSENGER's enhanced-color and monochrome mosaic of the Caloris basin.",
+      "accession": "PIA19216",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2015-02-15": {
+      "sourceId": 1235475,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/february/neptune_voyager2_682.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2015-02-14": {
+      "sourceId": 1235466,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/february/ssportrait_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2015-01-07": {
+      "sourceId": 1235300,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The full-frame comparison in science/apod-sky-match-proof.json confirms the visible-light Pillars release (RGB correlation 0.997008, minimum detail correlation 0.990863). The flat image does not require a verified sky overlay."
+    },
+    "2014-12-12": {
+      "sourceId": 1235185,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/december/PIA19077MAHLI.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Curiosity MAHLI close-up of the Mojave rock with lozenge-shaped crystals.",
+      "accession": "PIA19077",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2014-11-27": {
+      "sourceId": 1235132,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/november/PIA19048europa.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the remastered global color mosaic of Europa assembled from Galileo images.",
+      "accession": "PIA19048",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2014-08-31": {
       "sourceId": 1247577,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/august/shuttleiss_nasa_6048.jpg",
       "method": "NASA-credit"
+    },
+    "2014-08-06": {
+      "sourceId": 1247459,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/august/PIA14946SaturnNPcassini.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects the broad false-color Cassini image of Saturn's north polar vortex and surrounding clouds.",
+      "accession": "PIA14946",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2014-06-27": {
+      "sourceId": 1247249,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/june/pia18390-px2048.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify Curiosity's MAHLI self-portrait at the Windjana drill site.",
+      "accession": "PIA18390",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2014-03-08": {
+      "sourceId": 1246667,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/march/PIA17948MtSharp.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects Curiosity's Junda rock rows and Mount Sharp stereo release.",
+      "accession": "PIA17948",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2014-01-26": {
+      "sourceId": 1246458,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/january/sunspotloops_trace_898.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2014-01-25": {
+      "sourceId": 1246453,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2014/january/PIA17759r.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the same Opportunity self-portrait for the rover's first decade on Mars.",
+      "accession": "PIA17759",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2013-12-20": {
+      "sourceId": 1246271,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/december/PIA17655_TitanLakesCassini.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify Cassini's colorized radar mosaic of Titan's northern lakes and seas.",
+      "accession": "PIA17655",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2013-05-10": {
+      "sourceId": 1245131,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/may/heic1305aM77_2948.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names heic1305a. The APOD sky audit confirmed full-frame identity for Messier 77, and the provider gives its full credit and usage terms."
+    },
+    "2013-05-02": {
+      "sourceId": 1245088,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/may/PIA14944_SaturnHur1000.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession identifies Cassini's close false-color view of Saturn's north polar hurricane, not the wider vortex frame.",
+      "accession": "PIA14944",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2013-04-27": {
+      "sourceId": 1245054,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/april/PIA16925_MtSharpStereo.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify Curiosity's stereo Navcam panorama from John Klein to Mount Sharp.",
+      "accession": "PIA16925",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2013-04-14": {
+      "sourceId": 1244990,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/april/neptunetriton_voyager_800.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2013-03-29": {
+      "sourceId": 1244904,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/march/PIA12771.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Cassini alignment of Rhea, Enceladus and Dione against the night side of Saturn.",
+      "accession": "PIA12771",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2013-03-01": {
+      "sourceId": 1244734,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/march/PIA16853mercury.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession selects View 1 of the MESSENGER enhanced-color Mercury mosaic, rather than the other global views in the series.",
+      "accession": "PIA16853",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2013-02-14": {
+      "sourceId": 1244668,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/february/ssportrait_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2013-01-25": {
+      "sourceId": 1244552,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/january/OpportunityMarsPIA16703.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and captions identify the Opportunity panorama at Matijevic Hill in Cape York.",
+      "accession": "PIA16703",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2012-12-29": {
+      "sourceId": 1244415,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/december/ZetaOph_pia16604_full.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and descriptions identify the distinct Spitzer infrared bow shock around Zeta Ophiuchi.",
+      "accession": "PIA16604",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2012-12-22": {
+      "sourceId": 1244384,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/december/PIA14934_saturn.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and descriptions identify the backlit Saturn mosaic seen from the planet's shadow by Cassini.",
+      "accession": "PIA14934",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2012-12-09": {
+      "sourceId": 1244332,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/december/westarcapture_sts51a_640.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2012-11-02": {
+      "sourceId": 1244198,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/november/PIA16214nustar.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The accession and caption identify the same first focused NuSTAR X-ray view and sequence of the Sagittarius A* flare.",
+      "accession": "PIA16214",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2012-09-08": {
+      "sourceId": 1243858,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/september/Voyager1PGHSep2012.png",
+      "method": "NASA-mission-credit"
+    },
+    "2012-08-07": {
+      "sourceId": 1243539,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/august/PIA15973MSL700.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA15973 for the fisheye image of Curiosity's left rear wheel on Mars soon after landing.",
+      "accession": "PIA15973",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2012-06-24": {
+      "sourceId": 1243299,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/june/moonshorty_apollo17_1498.jpg",
+      "method": "NASA-mission-credit"
     },
     "2012-06-10": {
       "sourceId": 1243226,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/june/hubble2_nasa_720.jpg",
       "method": "NASA-credit"
     },
+    "2012-01-05": {
+      "sourceId": 1242347,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2012/january/PIA14910.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA14910 for the Cassini frame with Dione visible through Titan's haze against Saturn's rings.",
+      "accession": "PIA14910",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2011-11-30": {
       "sourceId": 1241046,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/november/msllaunch_nasa_3000.jpg",
       "method": "NASA-credit"
+    },
+    "2011-08-20": {
+      "sourceId": 1240623,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/august/vestaPIA14327.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The exact accession, 1186 by 1180 raster and APOD caption identify the Dawn anaglyph of Vesta's equatorial ridges and Snowman craters.",
+      "accession": "PIA14327",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2011-07-08": {
+      "sourceId": 1240428,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/july/PIA12825.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA12825 for the two Cassini panoramas of the same Saturn storm eleven hours apart.",
+      "accession": "PIA12825",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
     },
     "2011-06-08": {
       "sourceId": 1240322,
@@ -140,15 +1129,58 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/may/endeavourlaunch_nasa_3000.jpg",
       "method": "NASA-credit"
     },
+    "2011-05-12": {
+      "sourceId": 1240210,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/may/CassiniPIA12800Enceladus.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA12800 and gives the same 13 August 2010 flyby and illuminated crescent of Enceladus.",
+      "accession": "PIA12800",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
     "2011-05-05": {
       "sourceId": 1240180,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/may/freedom7redstone.jpg",
       "method": "NASA-credit"
     },
+    "2011-04-10": {
+      "sourceId": 1240082,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/april/sunspotloops_trace_898.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2011-04-04": {
+      "sourceId": 1240053,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/april/mirandascarp_vg2_1016.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2011-02-07": {
+      "sourceId": 1239941,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/february/sun360_stereo_1280.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2010-09-07": {
       "sourceId": 1239629,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/september/endeavourposter_nasa_big.jpg",
       "method": "NASA-credit"
+    },
+    "2010-08-08": {
+      "sourceId": 1239567,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/august/neptune_voyager2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2010-04-18": {
+      "sourceId": 1239333,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/april/grandprom_stereo_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2010-04-17": {
+      "sourceId": 1239331,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/april/AS13-59-8500HR.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2010-03-03": {
+      "sourceId": 1239235,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/march/iss_sts130_big.jpg",
+      "method": "NASA-mission-credit"
     },
     "2010-02-09": {
       "sourceId": 1239190,
@@ -160,10 +1192,60 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/january/atlantis_sts104_big.jpg",
       "method": "NASA-credit"
     },
+    "2010-01-11": {
+      "sourceId": 1239133,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2010/january/westarcapture_sts51a_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-12-13": {
+      "sourceId": 1239075,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/december/neptunetriton_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-11-30": {
+      "sourceId": 1239048,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/november/sunearthpanel_sts129_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-10-20": {
+      "sourceId": 1238966,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/october/prominence_stereo_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-10-05": {
+      "sourceId": 1238936,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/october/iss_sts128_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-09-27": {
+      "sourceId": 1238919,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/september/freeflyer_nasa_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-07-20": {
+      "sourceId": 1238776,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/july/smallstep_nasa_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-07-19": {
+      "sourceId": 1238774,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/july/apollo11return_nasa_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2009-06-22": {
       "sourceId": 1238723,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/june/lrolaunch_nasa_big.jpg",
       "method": "NASA-credit"
+    },
+    "2009-05-25": {
+      "sourceId": 1238664,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/may/hubblefloat_sts125_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2009-05-20": {
+      "sourceId": 1238654,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/may/hubble_sts125_big.jpg",
+      "method": "NASA-mission-credit"
     },
     "2009-04-01": {
       "sourceId": 1238557,
@@ -175,20 +1257,230 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/january/marsmethane_nasa_big.jpg",
       "method": "NASA-credit"
     },
+    "2009-01-10": {
+      "sourceId": 1243315,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2009/january/PIA07997_spiritmars.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA07997 for Spirit's 19 May 2005 sunset panorama at Gusev crater.",
+      "accession": "PIA07997",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2008-12-24": {
+      "sourceId": 1243218,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2008/december/as8-14-2383HR.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2008-10-04": {
+      "sourceId": 1242629,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2008/october/sunprominence_304erupt_crop.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-12-09": {
+      "sourceId": 1241646,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/december/eaglefairy_hst_big.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The full-frame comparison in science/apod-sky-match-proof.json confirms the Eagle stellar spire release."
+    },
+    "2007-10-13": {
+      "sourceId": 1241531,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/october/PIA08386_enceladus_r.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA08386 for the false-color Cassini view of backlit geysers on Enceladus.",
+      "accession": "PIA08386",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2007-09-23": {
+      "sourceId": 1241490,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/september/sts068-060-004.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-09-16": {
+      "sourceId": 1241476,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/september/freeflyer_nasa_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-09-14": {
+      "sourceId": 1241472,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/september/PIA08374_cassini.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA08374 for the Cassini flyby image of the transition between bright and dark terrain on Iapetus.",
+      "accession": "PIA08374",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2007-08-28": {
+      "sourceId": 1241438,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/august/ice_viking_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2007-08-08": {
       "sourceId": 1241398,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/august/phoenix_nasa_big.jpg",
       "method": "NASA-credit"
+    },
+    "2007-07-23": {
+      "sourceId": 1241365,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/july/mirandascarp_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-04-29": {
+      "sourceId": 1241192,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/april/heic0407a_hst_big.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names heic0407a, the same Bug Nebula release as the 2004-05-05 APOD."
+    },
+    "2007-04-24": {
+      "sourceId": 1241182,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/april/sun3d_stereo_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-04-01": {
+      "sourceId": 1241136,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/april/quiddich_sts92_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-03-25": {
+      "sourceId": 1241122,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/march/bluemarble_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2007-03-04": {
+      "sourceId": 1241059,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/march/triton_voyager2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2006-12-22": {
+      "sourceId": 1240783,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/december/sun4_stereoahead_f.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2006-12-14": {
+      "sourceId": 1240749,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/december/PIA09032_titan_mountains.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA09032 for the false-color Cassini mosaic of Titan's mountain range.",
+      "accession": "PIA09032",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
     },
     "2006-09-13": {
       "sourceId": 1240393,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/september/atlantis_sts115_big.jpg",
       "method": "NASA-credit"
     },
+    "2006-07-21": {
+      "sourceId": 1240173,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/july/PIA08576marsmeteorites.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA08576 and identifies its raster as a crop of that Spirit view of the Zhong Shan and Allan Hills rocks. View image uses the official frame.",
+      "accession": "PIA08576",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2006-06-18": {
+      "sourceId": 1248021,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/june/neptunetriton_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2006-06-11": {
+      "sourceId": 1247996,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/june/sun2_trace_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2006-05-16": {
+      "sourceId": 1247909,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/may/iss2_sts114_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2006-03-10": {
+      "sourceId": 1247656,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/march/enceladus_cassini_PIA07800f.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA07800 for the Cassini view of the south polar fractures on Enceladus.",
+      "accession": "PIA07800",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2006-02-23": {
+      "sourceId": 1247602,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/february/saturnstormPIA07788_cassini_f.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA07788 and describes the same Saturn storm seen by ringshine.",
+      "accession": "PIA07788",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2006-02-18": {
+      "sourceId": 1247573,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/february/mirdream_sts76_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2006-01-05": {
+      "sourceId": 1247326,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/january/mars_spirit_PIA03274_f.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA03274 and describes Spirit's Sol 710 panorama of El Dorado.",
+      "accession": "PIA03274",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2006-01-01": {
+      "sourceId": 1247298,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2006/january/earth_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-12-31": {
+      "sourceId": 1247291,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/december/dione_PIA07771.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA07771 for Dione in front of Saturn and its edge-on rings.",
+      "accession": "PIA07771",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2005-12-24": {
+      "sourceId": 1247252,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/december/as8-14-2383HR.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-12-03": {
+      "sourceId": 1247132,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/december/astro1_sts35_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-11-12": {
+      "sourceId": 1247010,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/november/pan_surveyor6_full.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-08-16": {
+      "sourceId": 1246528,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/august/iss_sts114_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2005-07-27": {
       "sourceId": 1246414,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/july/shuttle03_nasa_big.jpg",
       "method": "NASA-credit"
+    },
+    "2005-04-30": {
+      "sourceId": 1245855,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/april/moonmir_sts91_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-04-25": {
+      "sourceId": 1245822,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/april/heic0506b_hst_big.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names heic0506b. The Hubble release and APOD identify the same Eagle Nebula stellar spire."
+    },
+    "2005-03-22": {
+      "sourceId": 1245607,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/march/freeflyer_nasa_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-03-20": {
+      "sourceId": 1245595,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/march/sun2_sts68_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2005-01-01": {
+      "sourceId": 1245188,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/january/manicouagan_sts9_big.jpg",
+      "method": "NASA-mission-credit"
     },
     "2004-12-12": {
       "sourceId": 1245049,
@@ -200,15 +1492,211 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/november/launch_swift.jpg",
       "method": "NASA-credit"
     },
+    "2004-10-28": {
+      "sourceId": 1244753,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/october/titan_cassini_PIA06139.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA06139 and describes the same 26 October Cassini ultraviolet and infrared composite.",
+      "accession": "PIA06139",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2004-10-10": {
+      "sourceId": 1244636,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/october/sun2_trace_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2004-07-03": {
+      "sourceId": 1244086,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/july/cass_titan_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2004-05-30": {
+      "sourceId": 1243739,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/may/sts101_arm_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2004-05-23": {
+      "sourceId": 1243654,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/may/manmachine_sts103_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2004-05-05": {
+      "sourceId": 1243491,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/may/heic0407a_hst_full.jpg",
+      "method": "verified-provider-release",
+      "releaseMatch": "The APOD asset names heic0407a. The Hubble release and APOD identify the Bug Nebula and Albert Zijlstra."
+    },
+    "2004-04-17": {
+      "sourceId": 1243363,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/april/ducttape_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2004-03-27": {
+      "sourceId": 1243200,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/march/mirdream_sts76_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2004-01-09": {
+      "sourceId": 1242623,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/january/mars_spiritcolor_PIA05015_c1.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA05015 and identifies its raster as a crop of that full Sol 5 mosaic. View image uses the official full mosaic.",
+      "accession": "PIA05015",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2004-01-08": {
+      "sourceId": 1242614,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/january/mars_spirit3d_PIA05008.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "The APOD accession and caption identify the same stereo exposure of the Gusev crater hills.",
+      "accession": "PIA05008",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2004-01-07": {
+      "sourceId": 1242610,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2004/january/mars_spiritcolor_PIA04995.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD identifies its raster as a section of Spirit's first color image. View image uses the official full mosaic.",
+      "accession": "PIA04995",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2003-10-05": {
+      "sourceId": 1242034,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/october/surveyor3_ap12c_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2003-08-29": {
+      "sourceId": 1249879,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/august/PIA00131_colormoon_gal_full.jpg",
+      "method": "verified-Photojournal-release",
+      "releaseMatch": "APOD links to PIA00131 and describes Galileo's 53-image false-color mosaic of the lunar north pole.",
+      "accession": "PIA00131",
+      "priorProviderPolicy": "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+    },
+    "2003-05-17": {
+      "sourceId": 1249407,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/may/sunview_sts82_full.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2003-03-12": {
+      "sourceId": 1248918,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/march/lunarfarside_apollo11_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2003-02-18": {
+      "sourceId": 1248747,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/february/chasmata_viking_full.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2003-02-15": {
       "sourceId": 1248726,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/february/moonbound_apollo11_big.jpg",
       "method": "NASA-credit"
     },
+    "2003-02-03": {
+      "sourceId": 1248627,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/february/columbia_s107.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2003-01-05": {
       "sourceId": 1248553,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2003/january/nightlaunch_sts104_big.jpg",
       "method": "NASA-credit"
+    },
+    "2002-12-28": {
+      "sourceId": 1248537,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/december/mirdream_sts76_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-11-30": {
+      "sourceId": 1248479,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/november/pan_surveyor6_full.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-10-29": {
+      "sourceId": 1248407,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/october/rille_apollo10_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-09-22": {
+      "sourceId": 1248324,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/september/neptuneclouds_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-09-21": {
+      "sourceId": 1248321,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/september/moonset_sts35_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-07-20": {
+      "sourceId": 1248194,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/july/moontv_apollo11_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-07-16": {
+      "sourceId": 1248186,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/july/mercuryoutbound_mariner10_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-05-08": {
+      "sourceId": 1248044,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/may/sun2_trace_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-05-07": {
+      "sourceId": 1248042,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/may/earthsmog_sts092_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-05-04": {
+      "sourceId": 1248036,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/may/moonmir_sts91_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-03-04": {
+      "sourceId": 1247759,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/march/columbiacrawler_ksc_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2002-02-25": {
+      "sourceId": 1247723,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/february/crescenteuropa_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-02-05": {
+      "sourceId": 1247643,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/february/jupredspot_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-01-28": {
+      "sourceId": 1247579,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/january/lunarpan_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-01-26": {
+      "sourceId": 1247565,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/january/engine_sts51_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-01-24": {
+      "sourceId": 1247554,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/january/enceladus_voyager2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2002-01-02": {
+      "sourceId": 1247399,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2002/january/iss_sts108_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-11-15": {
+      "sourceId": 1247035,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/november/columbia_sts50_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-11-10": {
+      "sourceId": 1246979,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/november/ducttape_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
     },
     "2001-10-22": {
       "sourceId": 1246821,
@@ -230,25 +1718,160 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/july/nightlaunch_sts104_big.jpg",
       "method": "NASA-credit"
     },
+    "2001-06-19": {
+      "sourceId": 1245883,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/june/neptunetriton_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-05-29": {
+      "sourceId": 1245743,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/may/manmachine_sts103_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2001-05-25": {
       "sourceId": 1245722,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/may/as13_nasa_big.jpg",
       "method": "NASA-credit"
+    },
+    "2001-05-23": {
+      "sourceId": 1245709,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/may/lunarsoil_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-05-09": {
+      "sourceId": 1245622,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/may/newarm_iss_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-04-30": {
+      "sourceId": 1245538,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/april/0104_iss_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-04-23": {
+      "sourceId": 1245488,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/april/shuttlelaunch_sts100_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-04-12": {
+      "sourceId": 1245391,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/april/columbia_sts1_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-04-09": {
+      "sourceId": 1245328,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/april/blastoffodyssey_ksc_big.jpg",
+      "method": "NASA-credit"
+    },
+    "2001-04-01": {
+      "sourceId": 1245168,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/april/quiddich_sts92_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-03-31": {
+      "sourceId": 1245156,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/march/barsoom.jpg",
+      "method": "NASA-mission-credit"
     },
     "2001-03-20": {
       "sourceId": 1245071,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/march/discovery_sts102_big.jpg",
       "method": "NASA-credit"
     },
+    "2001-03-17": {
+      "sourceId": 1245046,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/march/astro2_sts67_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-03-03": {
+      "sourceId": 1244942,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/march/surveyor3_ap12c_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-02-28": {
+      "sourceId": 1244920,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/february/iss_sts98_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "2001-02-17": {
       "sourceId": 1244810,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/february/apollo9_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-02-10": {
+      "sourceId": 1244766,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/february/aurora_shuttletail_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2001-01-27": {
+      "sourceId": 1244626,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2001/january/moonmir_sts91_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-12-23": {
+      "sourceId": 1251645,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/december/earthsp_gal_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-12-13": {
+      "sourceId": 1251633,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/december/manicouagan_sts9_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-11-15": {
+      "sourceId": 1251580,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/november/arcadenov9_trace_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-10-28": {
+      "sourceId": 1251546,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/october/moonrise_sts35_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-10-18": {
+      "sourceId": 1251526,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/october/dockingring_sts92.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-09-23": {
+      "sourceId": 1251478,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/september/sun_sts68_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-09-18": {
+      "sourceId": 1251468,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/september/iss_sts106_big.jpg",
       "method": "NASA-mission-credit"
     },
     "2000-06-03": {
       "sourceId": 1346355,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/june/cgro_reenter_big.jpg",
       "method": "NASA-credit"
+    },
+    "2000-05-31": {
+      "sourceId": 1251280,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/may/sts101_arm_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-01-05": {
+      "sourceId": 1251001,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/january/fullmoon_s103_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "2000-01-02": {
+      "sourceId": 1250994,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2000/january/earth_vg1.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-12-26": {
+      "sourceId": 1250980,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/december/westjup_gal_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-10-05": {
+      "sourceId": 1250817,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/october/neptuneclouds_vg2_big.jpg",
+      "method": "NASA-mission-credit"
     },
     "1999-09-18": {
       "sourceId": 1250781,
@@ -265,6 +1888,51 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/july/saturnv_nasa_big.jpg",
       "method": "NASA-credit"
     },
+    "1999-07-18": {
+      "sourceId": 1250631,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/july/jupiter_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-07-12": {
+      "sourceId": 1250617,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/july/launch_fuse_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1999-05-31": {
+      "sourceId": 1250522,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/may/u10_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-05-01": {
+      "sourceId": 1250456,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/may/dustdt_apollo17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-04-25": {
+      "sourceId": 1250442,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/april/mimas_vg1_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-03-20": {
+      "sourceId": 1250343,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/march/aurora_orion_sts59_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-02-20": {
+      "sourceId": 1250267,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/february/astro1_sts35_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-02-14": {
+      "sourceId": 1250251,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/february/sunview_sts82_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1999-02-07": {
+      "sourceId": 1250237,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/february/titan_vg2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "1998-12-13": {
       "sourceId": 1250084,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/december/apollo16_blastoff_big.jpg",
@@ -273,6 +1941,36 @@
     "1998-10-31": {
       "sourceId": 1249964,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/october/craters_ap17_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-09-26": {
+      "sourceId": 1249809,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/september/spacewalz_sts51_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-09-19": {
+      "sourceId": 1249785,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/september/deimos18_vik2_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-08-13": {
+      "sourceId": 1249636,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/august/moonmir_sts91_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-07-25": {
+      "sourceId": 1249554,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/july/hawaii_sts26_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-07-03": {
+      "sourceId": 1249464,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/july/mir_sts89_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1998-05-30": {
+      "sourceId": 1249225,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/may/seaice_sts45_big.jpg",
       "method": "NASA-mission-credit"
     },
     "1998-05-19": {
@@ -290,6 +1988,11 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/march/dustdt_apollo17_big.jpg",
       "method": "NASA-mission-credit"
     },
+    "1998-02-22": {
+      "sourceId": 1253805,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/february/aurora1_sts39_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "1998-02-06": {
       "sourceId": 1253730,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/february/apollo9_big.jpg",
@@ -299,6 +2002,11 @@
       "sourceId": 1253630,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/january/saturn_vg2_big.jpg",
       "method": "NASA-mission-credit"
+    },
+    "1998-01-08": {
+      "sourceId": 1253566,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/january/prosp_ksc_big.jpg",
+      "method": "NASA-credit"
     },
     "1998-01-03": {
       "sourceId": 1253531,
@@ -310,15 +2018,75 @@
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1998/january/earth_vg1.jpg",
       "method": "NASA-mission-credit"
     },
+    "1997-12-26": {
+      "sourceId": 1253508,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/december/west_jup_gal_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-12-16": {
+      "sourceId": 1253470,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/december/juplightning2_gal_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-12-09": {
+      "sourceId": 1253426,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/december/ganycirc_gal_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-11-27": {
+      "sourceId": 1253379,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/november/jupinner_gal_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-10-16": {
+      "sourceId": 1253184,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/october/cass_titan_big.jpg",
+      "method": "NASA-credit"
+    },
+    "1997-09-02": {
+      "sourceId": 1252989,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/september/sunview_sts82_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-08-17": {
+      "sourceId": 1252917,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/august/astro1_sts35_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-05-28": {
+      "sourceId": 1252481,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/may/marsglobe3_viking_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-05-27": {
+      "sourceId": 1252452,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/may/moonrise_sts35_big.jpg",
+      "method": "NASA-mission-credit"
+    },
+    "1997-01-12": {
+      "sourceId": 1254112,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1997/january/stereomerc_mar10_big.jpg",
+      "method": "NASA-mission-credit"
+    },
     "1996-11-10": {
       "sourceId": 1253970,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/november/columbia_jan96_big.jpg",
       "method": "NASA-credit"
     },
+    "1996-09-22": {
+      "sourceId": 1253848,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/september/sun_sts68.jpg",
+      "method": "NASA-mission-credit"
+    },
     "1996-08-19": {
       "sourceId": 1253689,
       "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/august/earth_1_apollo17_big.jpg",
       "method": "NASA-mission-credit"
+    },
+    "1996-08-17": {
+      "sourceId": 1253677,
+      "apodAsset": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1996/august/meteorite_mars_big.jpg",
+      "method": "NASA-credit"
     },
     "1996-07-21": {
       "sourceId": 1253554,

@@ -139,7 +139,7 @@ const Model = Schema.Struct({
   galleryArchiveImage: Schema.String,
   galleryArchiveFilters: Schema.Struct({
     title: Schema.String, date: Schema.String, telescope: Schema.String, objectType: Schema.String, photographer: Schema.String,
-    viewableOnly: Schema.optionalKey(Schema.Boolean),
+    viewableOnly: Schema.optionalKey(Schema.Boolean), skyOnly: Schema.optionalKey(Schema.Boolean),
   }),
   music: MusicState,
   cameraOpen: Schema.Boolean, resultOpen: Schema.Boolean, skyPanelsReady: Schema.Boolean,
@@ -163,7 +163,8 @@ export const M = UiSchema.TaggedEnum({
   GalleryArchiveLoaded: { status: ArchiveStatus },
   GalleryArchiveFilter: { field: ArchiveField, value: Schema.String }, GalleryArchiveClear: {},
   GalleryArchivePage: { page: Schema.Int },
-  GalleryArchiveViewable: {}, GalleryArchiveImage: { date: Schema.String }, GalleryArchiveCloseImage: {},
+  GalleryArchiveAvailability: { field: Schema.Literals(["viewableOnly", "skyOnly"]) },
+  GalleryArchiveImage: { date: Schema.String }, GalleryArchiveCloseImage: {},
   GalleryOriginalOpen: {}, GalleryOriginalClose: {},
   GalleryReady: { request: Schema.Number, status: BlendStatus },
   GalleryOpacity: { request: Schema.Number, value: Schema.Number }, ShareGallery: {},
@@ -1524,8 +1525,8 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
     }),
     GalleryArchiveClear: $ => $.evolve({ galleryArchiveFilters: emptyArchiveFilters, galleryArchivePage: 0 }),
     GalleryArchivePage: ($, { page }) => $.evolve({ galleryArchivePage: Math.max(0, page) }),
-    GalleryArchiveViewable: $ => $.evolve({
-      galleryArchiveFilters: { ...$.model.galleryArchiveFilters, viewableOnly: !$.model.galleryArchiveFilters.viewableOnly },
+    GalleryArchiveAvailability: ($, { field }) => $.evolve({
+      galleryArchiveFilters: { ...$.model.galleryArchiveFilters, [field]: !$.model.galleryArchiveFilters[field] },
       galleryArchivePage: 0,
     }),
     GalleryArchiveImage: ($, { date }) => {
@@ -2632,7 +2633,9 @@ const makeGame = (journal: ObservationJournal["Service"]) => {
             retry: M.GalleryArchiveRetry(), clear: M.GalleryArchiveClear(),
             filter: (field, value) => M.GalleryArchiveFilter({ field, value }), page: page => M.GalleryArchivePage({ page }),
             select: item => M.GallerySelect({ id: item.id }),
-            view: date => M.GalleryArchiveImage({ date }), toggleViewable: M.GalleryArchiveViewable(),
+            view: date => M.GalleryArchiveImage({ date }),
+            toggleViewable: M.GalleryArchiveAvailability({ field: "viewableOnly" }),
+            toggleSky: M.GalleryArchiveAvailability({ field: "skyOnly" }),
           }),
           !m.galleryArchiveOpen && [
             h.h2.children("Featured observations"),

@@ -15,8 +15,15 @@ CACHE = ROOT / ".cache/apod-media"
 COVERAGE = ROOT / "science/apod-archive-coverage.json"
 SOURCE = runpy.run_path(str(ROOT / "scripts/import-apod-archive.py"))
 FIELDS = ("date", "post_id", "title", "permalink", "credit", "copyright", "media_type", "url", "hdurl")
-NASA_CREDIT = re.compile(r"NASA(?:\s*[/,–-]\s*(?:NASA\s+)?(?:GSFC|JSC|ARC|KSC|GRC|MSFC))?", re.I)
-NASA_MISSION = re.compile(r"(?:Apollo (?:[7-9]|1[0-7])(?: Crew)?|Voyager (?:1|2|Project))\s*,\s*NASA", re.I)
+NASA_CENTER = (r"GSFC|JSC|ARC|KSC|GRC|MSFC|Goddard Space Flight Center|Johnson Space Center|"
+               r"Ames Research Center|Kennedy Space Center|Glenn Research Center|Marshall Space Flight Center")
+NASA_CREDIT = re.compile(rf"NASA(?:\s*[/,–-]\s*(?:NASA\s+)?(?:{NASA_CENTER}))?|(?:{NASA_CENTER})\s*,\s*NASA", re.I)
+NASA_MISSION = re.compile(
+    r"(?:Apollo (?:[7-9]|1[0-7])(?: Crew)?|Voyager (?:1|2|Project)|"
+    r"(?:The )?(?:Surveyor|Viking|Galileo) Project|Mariner 10|"
+    r"STS-[1-9]\d{0,2}[A-D]?(?: Crew)?|STEREO Project|TRACE Project|"
+    r"Neil Armstrong\s*,\s*Apollo 11)\s*,\s*NASA|NASA\s*,\s*Artemis (?:1|I)", re.I,
+)
 PROVIDER_LEAD = re.compile(r"ESA/(?:Hubble|Webb)|\bESO\b|Creative Commons|\bCC BY\b", re.I)
 
 
@@ -88,7 +95,7 @@ def main():
     parser.add_argument("--cache", type=Path, default=CACHE)
     parser.add_argument("--max-requests", type=int, default=60)
     parser.add_argument("--nasa-only", action="store_true", help="include strict NASA-only candidates")
-    parser.add_argument("--nasa-missions", action="store_true", help="include exact NASA Apollo and Voyager mission credits")
+    parser.add_argument("--nasa-missions", action="store_true", help="include the approved exact NASA mission credits")
     parser.add_argument("--all", action="store_true", help="include the full archive date set")
     parser.add_argument("--date", action="append", default=[], help="include this specific date; repeat as needed")
     parser.add_argument("--plan", action="store_true", help="show audit and request counts without network access")
