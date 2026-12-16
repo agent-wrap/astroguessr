@@ -119,5 +119,64 @@
       "date": "2023-11-09",
       "credit": "NASA, ESA, CSA, STScI; Tea Temim (Princeton University)"
     }
+  },
+  {
+    "id": "e4ac689daa0d",
+    "image": "frames/e4ac689daa0d.webp",
+    "imageWidth": 1280,
+    "compactWidth": 960,
+    "name": "Stellar spire in the Eagle Nebula",
+    "telescope": "Hubble",
+    "instrument": "ACS",
+    "center": [
+      274.81703074276453,
+      -13.75641883135932
+    ],
+    "footprint": [
+      [
+        274.7583625968469,
+        -13.736249926295342
+      ],
+      [
+        274.764896379886,
+        -13.78943780040383
+      ],
+      [
+        274.8757089973665,
+        -13.776573858445511
+      ],
+      [
+        274.869150392781,
+        -13.723388909564536
+      ]
+    ],
+    "fovDeg": [
+      0.05356516201949757,
+      0.1083878584464986
+    ],
+    "imageUpPositionAngleDeg": 263.18459909,
+    "distanceLy": 7000,
+    "uncertaintyLy": 1500,
+    "distanceSource": "https://esahubble.org/images/heic0506b/",
+    "distanceCitation": "Approximate release distance for the Eagle Nebula.",
+    "difficultyDeg": 12,
+    "filters": [
+      "Visible-light composite"
+    ],
+    "colors": [
+      "Blue: oxygen; red: hydrogen"
+    ],
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "license": "CC BY 4.0; resized",
+    "source": "https://esahubble.org/images/heic0506b/",
+    "hint": "",
+    "explanation": "Ultraviolet light from young stars illuminates and erodes this tower of dust and gas.",
+    "constellation": "Serpens",
+    "astrometry": "Release AVM seed; fit and holdout on Gaia DR3.",
+    "apod": {
+      "url": "https://science.nasa.gov/image-article/apod-2005-april-25-the-fairy-of-eagle-nebula/",
+      "date": "2005-04-25",
+      "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)"
+    }
   }
 ]

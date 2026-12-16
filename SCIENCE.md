@@ -114,8 +114,8 @@ The Gallery and revealed observations link to the dated APOD and original releas
 
 `public/apod-sky-matches.json` maps NASA APOD dates to registered Gallery IDs.
 The public map attributes the licensed release, not the copy on the APOD page.
-Repeat dates can point to the same Gallery image. The two extra registered
-release images are only in Gallery, not in regular flight pools or Daily.
+Repeat dates can point to the same Gallery image. The extra registered release
+images are only in Gallery, not in regular flight pools or Daily.
 
 `science/apod-sky-match-proof.json` records the comparison previews, hashes,
 and results. The audit uses the complete local title and credit index to
@@ -137,9 +137,17 @@ python3 science/build_apod_sky_matches.py
 python3 science/build_apod_sky_matches.py --check
 ```
 
-The first command reuses the SIMBAD and Gaia DR3 caches. The two new WCS
-solutions must pass the same astrometry checks as the APOD starter set.
+The first command reuses the SIMBAD and Gaia DR3 caches. The Pillars and
+Eagle spire fits reserve one quarter of the Gaia catalog as a separate
+holdout. Those stars must match image peaks and beat the shifted controls.
 See `science/apod-sky-observation-proof.json`.
+
+Use `science/find_apod_release_candidates.py PROVIDER_CACHE NASA_CACHE` to
+find more dates to review. It joins the local APOD index to cached JSON
+feeds from [ESA/Hubble](https://esahubble.org/images/json/),
+[ESA/Webb](https://esawebb.org/images/json/), and [ESO](https://www.eso.org/public/images/json/).
+Its results are candidate pairs, not licenses or registration proofs.
+The default provider feeds contain curated records, not the full archives.
 
 The Daily APOD challenge uses the checked-in schedule in `src/daily-apod.ts`.
 Keep active and past schedule periods unchanged. Add a period with a future UTC
@@ -154,8 +162,8 @@ WebP tiles (154,080,858 bytes total). The top level preserves the pinned
 source image dimensions or the verified Euclid crop dimensions, encoded at
 WebP quality 96, not losslessly. The app requests visible tiles on demand
 instead of loading the pyramid. The other four catalog images use the best
-bundled frame. The Original viewer can show more detail for visible-light
-Hubble Pillars without claiming verified sky alignment.
+bundled frame. The Original viewer can show more detail for the Hubble
+Pillars. The new Gallery overlay does not change that image's flight geometry.
 
 Roman registered views use the bundled local mosaics and their tile pyramids
 with the same WCS in Gallery, Reveal and saved Review. The image-only Original

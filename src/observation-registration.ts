@@ -45,7 +45,8 @@ export type MosaicRegistrationSource = Readonly<{
 }>
 
 const rad = Math.PI / 180
-const images = new Map([...imageRegistrations, ...apodRegistrations, ...apodSkyRegistrations].map(entry => [entry.id, entry]))
+const images = new Map([...imageRegistrations, ...apodRegistrations].map(entry => [entry.id, entry]))
+const galleryImages = new Map(apodSkyRegistrations.map(entry => [entry.id, entry]))
 const mosaics = new Map(mosaicRegistrations.map(entry => [entry.id, entry]))
 
 function correction(terms: readonly SipTerm[], u: number, v: number) {
@@ -88,10 +89,11 @@ function cropTransform(parent: MosaicRegistrationSource, [x, y, width, height]: 
   }
 }
 
-export function revealObservationRegistration(round: FlightRound): RevealRegistration {
+export function revealObservationRegistration(round: FlightRound, scope: "flight" | "gallery" = "flight"): RevealRegistration {
   const { observation } = round
   if (round.kind === "catalog") {
-    const source = images.get(observation.id)
+    let source = images.get(observation.id)
+    if (scope === "gallery") source = galleryImages.get(observation.id) ?? source
     if (!source) return { status: "unavailable", reason: "missing-wcs" }
     if (source.source !== observation.source || source.telescope !== observation.telescope || source.telescope !== round.source ||
         source.image !== observation.image || source.widths[0] !== observation.imageWidth ||

@@ -1,11 +1,21 @@
 """Generate Gallery-only APOD observations from verified release masters."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 
-from build_apod import build
-from build_registration import ROOT
+import numpy as np
+from astropy.table import Table
+from PIL import Image
+from pyavm import AVM
+
+from audit_apod_sky_images import compare, raster
+from build import catalog_position, field_geometry, pair
+from build_apod import build, verify_peaks
+from build_registration import ROOT, checked, image_entry, read, reference_samples
+from register import raster_seed, register_on_gaia
+from image_orientation import image_axes
 
 
 RELEASES = [
@@ -28,20 +38,92 @@ RELEASES = [
          hint="", explanation="Webb shows the shell of ejecta and the diffuse glow of the pulsar wind nebula."),
 ]
 
+def fit_release(image, release):
+    img = image.resize((768, round(image.height * 768 / image.width)), Image.Resampling.LANCZOS)
+    seed = raster_seed(AVM.from_image(str(release)), img.size)
+    table = Table.read(release.with_suffix(".ecsv"))
+    holdout = np.arange(len(table)) % 4 == 0
+    wcs, fitted_matches, _, _, _ = register_on_gaia(img, table[~holdout], seed)
+    flipped = wcs.deepcopy()
+    flipped.wcs.cd = wcs.pixel_scale_matrix @ np.diag([1, -1])
+    flipped.wcs.crpix[1] = img.height + 1 - wcs.wcs.crpix[1]
+    flipped.wcs.set()
+    evidence = verify_peaks(img, flipped, table[holdout])
+    return img, wcs, dict(method="TAN fit with independent Gaia DR3 holdout",
+                          asset=f"https://cdn.esahubble.org/archives/images/screen/{release.name}",
+                          fittedMatches=fitted_matches, fitSize=img.size, **evidence)
+
+
+def fit_pillars(folder):
+    row = next(row for row in read("public/rounds.json") if row["id"] == "f2e6bb924a13")
+    checksum = "285e1f921b1fc258f48532e83dcfd30a7f9bcc704e1af9b0fa2c6468e31bc39d"
+    release = checked(folder / "heic1501a.jpg", checksum)
+    image = raster(ROOT / "public" / row["image"])
+    reference = raster(release)
+    for frame in (image, raster(ROOT / "public" / row["image"].replace(".webp", "-960.webp"))):
+        if not compare(reference, frame)[0]:
+            raise ValueError("The Hubble Pillars frame no longer matches the release")
+    img, wcs, proof = fit_release(image, release)
+    point, _, position_url = catalog_position(release.with_suffix(".simbad"), "HH 216")
+    x, y = wcs.world_to_pixel(point)
+    if not (0 <= x < img.width and 0 <= y < img.height):
+        raise ValueError("Pillars fit places HH 216 outside the raster")
+    origin, span = [-.5, -.5], list(img.size)
+    proof.update(target="HH 216", url=position_url, assetSha256=checksum)
+    return row, proof, image_entry(row, wcs, origin, span), reference_samples(wcs, origin, span)
+
+
+def fit_eagle_spire(folder):
+    asset = "heic0506b"
+    checksum = "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927"
+    release = checked(folder / f"{asset}.jpg", checksum)
+    image = raster(release)
+    img, wcs, proof = fit_release(image, release)
+    center, corners, fov = field_geometry(wcs, img.size)
+    angle, parity = image_axes(wcs, (img.width - 1) / 2, (img.height - 1) / 2, -1, 20)
+    if angle is None or parity != "east-left":
+        raise ValueError("Unsupported orientation for the Eagle spire")
+    ident = sha256(f"astra:apod:{asset}".encode()).hexdigest()[:12]
+    frame = f"frames/{ident}.webp"
+    for width, suffix in ((image.width, ""), (960, "-960")):
+        resized = image.resize((width, round(image.height * width / image.width)), Image.Resampling.LANCZOS)
+        resized.save(ROOT / "public" / frame.replace(".webp", f"{suffix}.webp"), quality=90, method=4)
+    thumb = image.copy()
+    thumb.thumbnail((112, 112), Image.Resampling.LANCZOS)
+    thumb.save(ROOT / "public" / frame.replace(".webp", "-gallery.webp"), quality=72)
+    source = f"https://esahubble.org/images/{asset}/"
+    credit = "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)"
+    row = dict(id=ident, image=frame, imageWidth=image.width, compactWidth=960,
+               name="Stellar spire in the Eagle Nebula", telescope="Hubble", instrument="ACS",
+               center=pair(center), footprint=[pair(point) for point in corners], fovDeg=fov,
+               imageUpPositionAngleDeg=angle, distanceLy=7000, uncertaintyLy=1500,
+               distanceSource=source, distanceCitation="Approximate release distance for the Eagle Nebula.",
+               difficultyDeg=12, filters=["Visible-light composite"], colors=["Blue: oxygen; red: hydrogen"],
+               credit=credit, license="CC BY 4.0; resized", source=source, hint="",
+               explanation="Ultraviolet light from young stars illuminates and erodes this tower of dust and gas.",
+               constellation=center.get_constellation(), astrometry="Release AVM seed; fit and holdout on Gaia DR3.",
+               apod=dict(url="https://science.nasa.gov/image-article/apod-2005-april-25-the-fairy-of-eagle-nebula/",
+                         date="2005-04-25", credit=credit))
+    proof.update(assetSha256=checksum, rights="https://esahubble.org/copyright/",
+                 note="The M16 catalog center is outside this off-center release. Gaia stars verify the whole field.")
+    origin, span = [-.5, -.5], list(img.size)
+    return row, proof, image_entry(row, wcs, origin, span), reference_samples(wcs, origin, span)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
     folder = parser.parse_args().cache
     folder.mkdir(parents=True, exist_ok=True)
-    rows = [build(item, folder) for item in RELEASES]
+    rows = [*[build(item, folder) for item in RELEASES], fit_eagle_spire(folder)]
+    overlays = [*rows, fit_pillars(folder)]
     for path, data in [
         ("src/apod-sky-observations.json", [row for row, _, _, _ in rows]),
-        ("science/apod-sky-observation-proof.json", {row["id"]: proof for row, proof, _, _ in rows}),
-        ("test/fixtures/apod-sky-registration.json", {row["id"]: samples for row, _, _, samples in rows}),
+        ("science/apod-sky-observation-proof.json", {row["id"]: proof for row, proof, _, _ in overlays}),
+        ("test/fixtures/apod-sky-registration.json", {row["id"]: samples for row, _, _, samples in overlays}),
     ]:
         (ROOT / path).write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
-    registrations = "\n".join("  " + json.dumps(reg, separators=(",", ":")) + "," for _, _, reg, _ in rows)
+    registrations = "\n".join("  " + json.dumps(reg, separators=(",", ":")) + "," for _, _, reg, _ in overlays)
     (ROOT / "src/apod-sky-registration-data.ts").write_text(
         '// Generated by science/build_apod_sky_observations.py. Do not edit.\n'
         'import type { ImageRegistrationSource } from "./observation-registration.js"\n\n'

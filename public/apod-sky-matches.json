@@ -1,4 +1,10 @@
 {
+  "2005-04-25": {
+    "galleryId": "catalog:e4ac689daa0d",
+    "releaseUrl": "https://esahubble.org/images/heic0506b/",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+    "license": "CC BY 4.0; resized"
+  },
   "2005-04-28": {
     "galleryId": "catalog:feff3d9ab322",
     "releaseUrl": "https://esahubble.org/images/heic0506a/",
@@ -9,6 +15,12 @@
     "galleryId": "catalog:feff3d9ab322",
     "releaseUrl": "https://esahubble.org/images/heic0506a/",
     "credit": "NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)",
+    "license": "CC BY 4.0; resized"
+  },
+  "2007-12-09": {
+    "galleryId": "catalog:e4ac689daa0d",
+    "releaseUrl": "https://esahubble.org/images/heic0506b/",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
     "license": "CC BY 4.0; resized"
   },
   "2008-01-05": {
@@ -22,6 +34,12 @@
     "releaseUrl": "https://esahubble.org/images/heic0515a/",
     "credit": "NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA/Hubble)",
     "license": "CC BY 4.0; resized"
+  },
+  "2015-01-07": {
+    "galleryId": "catalog:f2e6bb924a13",
+    "releaseUrl": "https://esahubble.org/images/heic1501a/",
+    "credit": "NASA, ESA/Hubble and the Hubble Heritage Team",
+    "license": "CC BY 4.0 (cropped/resized where indicated)"
   },
   "2015-04-25": {
     "galleryId": "catalog:60889484d1ae",
@@ -39,6 +57,12 @@
     "galleryId": "catalog:b1b810dfa3d1",
     "releaseUrl": "https://esahubble.org/images/heic0515a/",
     "credit": "NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA/Hubble)",
+    "license": "CC BY 4.0; resized"
+  },
+  "2018-12-02": {
+    "galleryId": "catalog:e4ac689daa0d",
+    "releaseUrl": "https://esahubble.org/images/heic0506b/",
+    "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
     "license": "CC BY 4.0; resized"
   },
   "2020-09-06": {
