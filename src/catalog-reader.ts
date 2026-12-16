@@ -2,8 +2,9 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { decodeCatalog, type Observation } from "./catalog.js"
 import { decodeMosaicBoards, type MosaicBoard } from "./mosaic.js"
 import { mergeSupplementalCatalog } from "./supplemental-catalog.js"
+import { mergeApodCatalog } from "./apod-catalog.js"
 
-type CatalogFile = "rounds.json" | "supplemental-rounds.json" | "mosaics/boards.json"
+type CatalogFile = "rounds.json" | "supplemental-rounds.json" | "apod-rounds.json" | "mosaics/boards.json"
 type Contents = { readonly observations: readonly Observation[]; readonly boards: readonly MosaicBoard[] }
 const catalogFailure = (cause: unknown) =>
   new CatalogReadError({ message: "The observation catalog could not load. Reload to try again.", cause })
@@ -21,11 +22,12 @@ export class CatalogReader extends Context.Service<CatalogReader, {
   private static reader(read: (file: CatalogFile) => Effect.Effect<unknown, CatalogReadError>, resolveAsset?: (path: string) => string) {
     return Layer.succeed(CatalogReader, {
       load: Effect.gen(function*() {
-        const [canonical, supplemental, mosaics] = yield* Effect.all([
-          read("rounds.json"), read("supplemental-rounds.json"), read("mosaics/boards.json"),
+        const [canonical, supplemental, apod, mosaics] = yield* Effect.all([
+          read("rounds.json"), read("supplemental-rounds.json"), read("apod-rounds.json"), read("mosaics/boards.json"),
         ], { concurrency: "unbounded" })
         const rounds = yield* Effect.fromResult(decodeCatalog(canonical)).pipe(Effect.mapError(catalogFailure))
-        const observations = yield* Effect.fromResult(mergeSupplementalCatalog(supplemental, rounds)).pipe(Effect.mapError(catalogFailure))
+        const expanded = yield* Effect.fromResult(mergeSupplementalCatalog(supplemental, rounds)).pipe(Effect.mapError(catalogFailure))
+        const observations = yield* Effect.fromResult(mergeApodCatalog(apod, expanded)).pipe(Effect.mapError(catalogFailure))
         const boards = yield* Effect.fromResult(decodeMosaicBoards(mosaics, resolveAsset)).pipe(Effect.mapError(catalogFailure))
         return { observations, boards }
       }),

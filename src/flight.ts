@@ -13,6 +13,8 @@ export const TelescopeSources = Schema.Array(TelescopeSource).check(
 )
 export type TelescopeSources = typeof TelescopeSources.Type
 export const FlightSeed = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,64}$/))
+export const FlightVersion = Schema.Literals([1, 2, 3])
+export const currentFlightVersion = 3
 export const normalizeSources = (sources: TelescopeSources): TelescopeSources =>
   telescopeSources.filter(source => sources.includes(source))
 export const listSources = (catalog: readonly Observation[], boards: readonly MosaicBoard[]): TelescopeSources =>
@@ -111,4 +113,10 @@ export function createFlight(
       return Result.map(cycleItem(images, `${seed}:${source}`, occurrence), observation => ({ kind: "catalog", source, observation }))
     },
   })
+}
+
+export function createVersionedFlight(catalog: readonly Observation[], boards: readonly MosaicBoard[], seed: string,
+  sources: TelescopeSources, version: typeof FlightVersion.Type, difficulty: Difficulty) {
+  const observations = version < 3 && catalog.filter(observation => !observation.apod) || catalog
+  return createFlight(observations, boards, seed, sources, version > 1 && difficulty || undefined)
 }

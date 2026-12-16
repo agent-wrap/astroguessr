@@ -32,14 +32,14 @@ await test("Gallery previews cover every source without loading full-size images
 })
 
 await test("lists each mosaic once and preserves the old catalog selections", () => {
-  assert.equal(observations.length, 19)
-  assert.equal(gallery.items.length, 19)
+  assert.equal(observations.length, 21)
+  assert.equal(gallery.items.length, 21)
   const expected = new Set(observations.filter(row => !["a875e8e469f9", "de8cd1f63d53"].includes(row.id))
     .map(row => `catalog:${row.id}`))
   for (const board of boards) {
     expected.add(`roman:${board.id}`)
   }
-  assert.equal(expected.size, 19)
+  assert.equal(expected.size, 21)
   assert.deepEqual(new Set(gallery.items.map(({ id }) => id)), expected)
   for (const observation of observations) {
     const item = gallery.select(`catalog:${observation.id}`)
@@ -137,6 +137,6 @@ await test("uses verified registration for each Roman frame and leaves unsupport
       assert.ok(separation(expected, projected) * 3600 < 1e-5, item.id)
     }
   }
-  assert.equal(verified, 17)
+  assert.equal(verified, 19)
   assert.deepEqual(unavailable, ["catalog:4349d913e3af", "catalog:f2e6bb924a13"])
 })

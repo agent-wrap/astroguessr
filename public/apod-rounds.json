@@ -1,0 +1,120 @@
+[
+  {
+    "id": "b1b810dfa3d1",
+    "image": "frames/b1b810dfa3d1.webp",
+    "imageWidth": 1280,
+    "compactWidth": 960,
+    "name": "Crab Nebula \u00b7 M 1",
+    "telescope": "Hubble",
+    "instrument": "WFPC2",
+    "center": [
+      83.63554921512356,
+      22.015227280914687
+    ],
+    "footprint": [
+      [
+        83.69320296390887,
+        22.068614103354438
+      ],
+      [
+        83.57789547755296,
+        22.068614113809858
+      ],
+      [
+        83.57793890026832,
+        21.961820312636018
+      ],
+      [
+        83.69315951871222,
+        21.96182030223654
+      ]
+    ],
+    "fovDeg": [
+      0.10685947908200889,
+      0.10679385517134225
+    ],
+    "imageUpPositionAngleDeg": 5.59e-06,
+    "distanceLy": 6500,
+    "uncertaintyLy": 1600,
+    "distanceSource": "https://esahubble.org/images/heic0515a/",
+    "distanceCitation": "Published approximate distance; the game uses a conservative scoring tolerance.",
+    "difficultyDeg": 12,
+    "filters": [
+      "Visible light composite"
+    ],
+    "colors": [
+      "Color maps visible-light filters"
+    ],
+    "credit": "NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA/Hubble)",
+    "license": "CC BY 4.0; resized",
+    "source": "https://esahubble.org/images/heic0515a/",
+    "hint": "Look for supernova filaments near the southern horn of Taurus.",
+    "explanation": "The filaments are debris from the supernova recorded in 1054. Its central pulsar powers the diffuse glow.",
+    "constellation": "Taurus",
+    "astrometry": "Release AVM; checked against Gaia DR3 image peaks and SIMBAD.",
+    "apod": {
+      "url": "https://science.nasa.gov/image-article/apod-2023-january-15-m1-the-crab-nebula-from-hubble/",
+      "date": "2023-01-15",
+      "credit": "NASA, ESA, Hubble, J. Hester, A. Loll (ASU)"
+    }
+  },
+  {
+    "id": "d0f4c5b788ef",
+    "image": "frames/d0f4c5b788ef.webp",
+    "imageWidth": 1280,
+    "compactWidth": 960,
+    "name": "Cassiopeia A",
+    "telescope": "Webb",
+    "instrument": "NIRCam",
+    "center": [
+      350.84976371189674,
+      58.81505979915372
+    ],
+    "footprint": [
+      [
+        350.98827624889924,
+        58.8434821404114
+      ],
+      [
+        350.81380479059055,
+        58.88990449376234
+      ],
+      [
+        350.71147862465034,
+        58.786489367603416
+      ],
+      [
+        350.88556774294443,
+        58.7402051504678
+      ]
+    ],
+    "fovDeg": [
+      0.10145130413327558,
+      0.11618229471384027
+    ],
+    "imageUpPositionAngleDeg": 27.18734182,
+    "distanceLy": 11090,
+    "uncertaintyLy": 1200,
+    "distanceSource": "https://esawebb.org/images/weic2330a/",
+    "distanceCitation": "Published approximate distance; the game uses a conservative scoring tolerance.",
+    "difficultyDeg": 12,
+    "filters": [
+      "Near-infrared composite"
+    ],
+    "colors": [
+      "Color maps near-infrared filters"
+    ],
+    "credit": "NASA, ESA, CSA, STScI, D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent)",
+    "license": "CC BY 4.0; resized",
+    "source": "https://esawebb.org/images/weic2330a/",
+    "hint": "Look for a broken shell of supernova debris in Cassiopeia.",
+    "explanation": "Webb resolves knots of material inside the expanding shell of this young supernova remnant.",
+    "constellation": "Cassiopeia",
+    "astrometry": "Release AVM; checked against Gaia DR3 image peaks and SIMBAD.",
+    "apod": {
+      "url": "https://science.nasa.gov/image-article/apod-2023-december-14-supernova-remnant-cassiopeia-a/",
+      "date": "2023-12-14",
+      "credit": "NASA, ESA, CSA, STScI; D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent)"
+    }
+  }
+]
