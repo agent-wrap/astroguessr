@@ -28,5 +28,35 @@
     "gaiaMatches": 170,
     "gaiaShiftedMax": 80,
     "gaiaMedianPixels": 0.925
+  },
+  "e4ac689daa0d": {
+    "method": "TAN fit with independent Gaia DR3 holdout",
+    "asset": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+    "fittedMatches": 161,
+    "fitSize": [
+      768,
+      1554
+    ],
+    "gaiaMatches": 63,
+    "gaiaShiftedMax": 18,
+    "gaiaMedianPixels": 0.388,
+    "assetSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+    "rights": "https://esahubble.org/copyright/",
+    "note": "The M16 catalog center is outside this off-center release. Gaia stars verify the whole field."
+  },
+  "f2e6bb924a13": {
+    "method": "TAN fit with independent Gaia DR3 holdout",
+    "asset": "https://cdn.esahubble.org/archives/images/screen/heic1501a.jpg",
+    "fittedMatches": 259,
+    "fitSize": [
+      768,
+      801
+    ],
+    "gaiaMatches": 69,
+    "gaiaShiftedMax": 16,
+    "gaiaMedianPixels": 0.394,
+    "target": "HH 216",
+    "url": "https://simbad.cfa.harvard.edu/simbad/sim-id?Ident=HH+216&output.format=ASCII",
+    "assetSha256": "285e1f921b1fc258f48532e83dcfd30a7f9bcc704e1af9b0fa2c6468e31bc39d"
   }
 }

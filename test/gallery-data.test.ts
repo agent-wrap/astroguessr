@@ -137,6 +137,6 @@ await test("uses verified registration for each Roman frame and leaves unsupport
       assert.ok(separation(expected, projected) * 3600 < 1e-5, item.id)
     }
   }
-  assert.equal(verified, 19)
-  assert.deepEqual(unavailable, ["catalog:4349d913e3af", "catalog:f2e6bb924a13"])
+  assert.equal(verified, 20)
+  assert.deepEqual(unavailable, ["catalog:4349d913e3af"])
 })

@@ -1,6 +1,31 @@
 {
   "matches": [
     {
+      "date": "2005-04-25",
+      "galleryId": "catalog:e4ac689daa0d",
+      "article": "https://science.nasa.gov/image-article/apod-2005-april-25-the-fairy-of-eagle-nebula/",
+      "release": "https://esahubble.org/images/heic0506b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2005/april/heic0506b_hst_big.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2005/april/heic0506b_hst_big.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+      "apodPreviewSha256": "3a097f4a2532ecfc7c06c382fcf9c7fbd93ceb3204d0aa5d02e7f9ceb8d181f4",
+      "releaseSize": [
+        1280,
+        2590
+      ],
+      "apodPreviewSize": [
+        512,
+        1037
+      ],
+      "evidence": {
+        "aspectError": 0.000964,
+        "rgbCorrelation": 0.995367,
+        "minimumDetailCorrelation": 0.98353
+      }
+    },
+    {
       "date": "2005-04-28",
       "galleryId": "catalog:feff3d9ab322",
       "article": "https://science.nasa.gov/image-article/apod-2005-april-28-m51-cosmic-whirlpool/",
@@ -51,6 +76,31 @@
       }
     },
     {
+      "date": "2007-12-09",
+      "galleryId": "catalog:e4ac689daa0d",
+      "article": "https://science.nasa.gov/image-article/apod-2007-december-9-the-fairy-of-eagle-nebula/",
+      "release": "https://esahubble.org/images/heic0506b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2007/december/eaglefairy_hst_big.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2007/december/eaglefairy_hst_big.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+      "apodPreviewSha256": "3a097f4a2532ecfc7c06c382fcf9c7fbd93ceb3204d0aa5d02e7f9ceb8d181f4",
+      "releaseSize": [
+        1280,
+        2590
+      ],
+      "apodPreviewSize": [
+        512,
+        1037
+      ],
+      "evidence": {
+        "aspectError": 0.000964,
+        "rgbCorrelation": 0.995367,
+        "minimumDetailCorrelation": 0.98353
+      }
+    },
+    {
       "date": "2008-01-05",
       "galleryId": "catalog:feff3d9ab322",
       "article": "https://science.nasa.gov/image-article/apod-2008-january-5-m51-cosmic-whirlpool/",
@@ -98,6 +148,31 @@
         "aspectError": 0.0,
         "rgbCorrelation": 0.986967,
         "minimumDetailCorrelation": 0.987727
+      }
+    },
+    {
+      "date": "2015-01-07",
+      "galleryId": "catalog:f2e6bb924a13",
+      "article": "https://science.nasa.gov/image-article/apod-2015-january-7-hubble-25th-anniversary-pillars-of-creation/",
+      "release": "https://esahubble.org/images/heic1501a/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg?w=640&fit=clip",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic1501a.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "285e1f921b1fc258f48532e83dcfd30a7f9bcc704e1af9b0fa2c6468e31bc39d",
+      "apodPreviewSha256": "6162525034ffbd02fb4a9f7480045bb2cb61ab11913422a6197114c374ce1a62",
+      "releaseSize": [
+        1280,
+        1335
+      ],
+      "apodPreviewSize": [
+        640,
+        668
+      ],
+      "evidence": {
+        "aspectError": 0.000749,
+        "rgbCorrelation": 0.997008,
+        "minimumDetailCorrelation": 0.990863
       }
     },
     {
@@ -173,6 +248,31 @@
         "aspectError": 0.0,
         "rgbCorrelation": 0.997431,
         "minimumDetailCorrelation": 0.988708
+      }
+    },
+    {
+      "date": "2018-12-02",
+      "galleryId": "catalog:e4ac689daa0d",
+      "article": "https://science.nasa.gov/image-article/apod-2018-december-2-the-fairy-of-eagle-nebula/",
+      "release": "https://esahubble.org/images/heic0506b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2018/december/FairyPillar_Hubble_3857.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2018/december/FairyPillar_Hubble_3857.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+      "apodPreviewSha256": "6e1dcedd4acccdf80db057e3dbb86d6237835b869e9a616f1168b5ee642754e9",
+      "releaseSize": [
+        1280,
+        2590
+      ],
+      "apodPreviewSize": [
+        512,
+        1037
+      ],
+      "evidence": {
+        "aspectError": 0.000964,
+        "rgbCorrelation": 0.995191,
+        "minimumDetailCorrelation": 0.958457
       }
     },
     {
@@ -506,6 +606,32 @@
       "excludedBecause": "The full-frame identity check did not pass."
     },
     {
+      "date": "2011-08-21",
+      "galleryId": "catalog:e4ac689daa0d",
+      "article": "https://science.nasa.gov/image-article/apod-2011-august-21-the-fairy-of-eagle-nebula/",
+      "release": "https://esahubble.org/images/heic0506b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2011/august/fairypillar_hst_2400.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2011/august/fairypillar_hst_2400.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
+      "releaseRights": "https://esahubble.org/copyright/",
+      "releasePreviewSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+      "apodPreviewSha256": "2e931b6a5aea4b71e5ab76e6019a968738f3d3f46d12bc4cd6178e498da5d0c7",
+      "releaseSize": [
+        1280,
+        2590
+      ],
+      "apodPreviewSize": [
+        512,
+        640
+      ],
+      "evidence": {
+        "aspectError": 0.61875,
+        "rgbCorrelation": 0.397254,
+        "minimumDetailCorrelation": -0.03249
+      },
+      "excludedBecause": "The full-frame identity check did not pass."
+    },
+    {
       "date": "2011-12-25",
       "galleryId": "catalog:b1b810dfa3d1",
       "article": "https://science.nasa.gov/image-article/apod-2011-december-25-m1-the-crab-nebula-from-hubble/",
@@ -532,30 +658,30 @@
       "excludedBecause": "The full-frame identity check did not pass."
     },
     {
-      "date": "2015-01-07",
-      "galleryId": "catalog:f2e6bb924a13",
-      "article": "https://science.nasa.gov/image-article/apod-2015-january-7-hubble-25th-anniversary-pillars-of-creation/",
-      "release": "https://esahubble.org/images/heic1501a/",
-      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg",
-      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2015/january/hs-2015-01m16pillarsHST.jpg?w=640&fit=clip",
-      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic1501a.jpg",
+      "date": "2013-09-29",
+      "galleryId": "catalog:e4ac689daa0d",
+      "article": "https://science.nasa.gov/image-article/apod-2013-september-29-the-fairy-of-eagle-nebula/",
+      "release": "https://esahubble.org/images/heic0506b/",
+      "apodMediaUrl": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2013/september/fairypillar_hubble_900.jpg",
+      "apodPreviewUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2013/september/fairypillar_hubble_900.jpg?w=512&fit=clip&fmt=jpeg",
+      "releasePreview": "https://cdn.esahubble.org/archives/images/screen/heic0506b.jpg",
       "releaseRights": "https://esahubble.org/copyright/",
-      "releasePreviewSha256": "285e1f921b1fc258f48532e83dcfd30a7f9bcc704e1af9b0fa2c6468e31bc39d",
-      "apodPreviewSha256": "6162525034ffbd02fb4a9f7480045bb2cb61ab11913422a6197114c374ce1a62",
+      "releasePreviewSha256": "ee18837092c6fc26cebc54b8afa9bf49fb674fa2b6d5f040ad437459d6cbf927",
+      "apodPreviewSha256": "9b2baa7d81f9d782baa58be6f3cebbe663d08825ffc49f1bf80170fff54f95dd",
       "releaseSize": [
         1280,
-        1335
+        2590
       ],
       "apodPreviewSize": [
-        640,
-        668
+        512,
+        1045
       ],
       "evidence": {
-        "aspectError": 0.000749,
-        "rgbCorrelation": 0.997008,
-        "minimumDetailCorrelation": 0.990863
+        "aspectError": 0.008612,
+        "rgbCorrelation": 0.994477,
+        "minimumDetailCorrelation": 0.651086
       },
-      "excludedBecause": "The licensed release matches, but Gallery has no verified overlay for this raster."
+      "excludedBecause": "The full-frame identity check did not pass."
     },
     {
       "date": "2016-04-22",

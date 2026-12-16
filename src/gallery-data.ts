@@ -87,5 +87,5 @@ export function createGalleryWithApodSky(catalog: readonly Observation[], boards
 
 export async function loadGalleryRegistration(item: GalleryItem): Promise<RevealRegistration> {
   const registration = await import("./observation-registration.js")
-  return registration.revealObservationRegistration(item.round)
+  return registration.revealObservationRegistration(item.round, "gallery")
 }

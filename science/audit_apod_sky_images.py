@@ -28,9 +28,10 @@ CANDIDATES = {
     "weic2205a": ("4c3c6aa26233", "2022-09-05"),
     "weic2326a": ("9ed9d03ccd61", "2023-11-09"),
     "64405c0691d6": ("64405c0691d6", "2026-12-08"),
+    "heic0506b": ("e4ac689daa0d", "2005-04-25 2007-12-09 2011-08-21 2013-09-29 2018-12-02"),
 }
-JPEG_512 = {"2008-08-22", "2011-12-25", "2022-09-05", "2023-11-09", "2026-12-08"}
-NO_REGISTERED_RASTER = {"heic1501a"}
+JPEG_512 = {"2005-04-25", "2007-12-09", "2008-08-22", "2011-08-21", "2011-12-25",
+            "2013-09-29", "2018-12-02", "2022-09-05", "2023-11-09", "2026-12-08"}
 
 
 def preview_url(hd, day):
@@ -109,8 +110,6 @@ def audit(metadata, preview_paths):
             }
             if not accepted:
                 out["excludedBecause"] = "The full-frame identity check did not pass."
-            elif asset in NO_REGISTERED_RASTER:
-                out["excludedBecause"] = "The licensed release matches, but Gallery has no verified overlay for this raster."
             result["excluded" if "excludedBecause" in out else "matches"].append(out)
     for rows in result.values():
         rows.sort(key=lambda row: row["date"])
