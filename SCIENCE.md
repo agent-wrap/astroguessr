@@ -110,6 +110,37 @@ must beat translated controls by at least 50%. See `science/apod-proof.json`.
 To regenerate the set, run `.venv/bin/python science/build_apod.py .cache/apod`.
 The Gallery and revealed observations link to the dated APOD and original release.
 
+### APOD matches in Gallery
+
+`public/apod-sky-matches.json` maps NASA APOD dates to registered Gallery IDs.
+The public map attributes the licensed release, not the copy on the APOD page.
+Repeat dates can point to the same Gallery image. The two extra registered
+release images are only in Gallery, not in regular flight pools or Daily.
+
+`science/apod-sky-match-proof.json` records the comparison previews, hashes,
+and results. The audit uses the complete local title and credit index to
+identify candidates. Titles and repeated filenames alone do not prove image
+identity. The comparison requires the same full-frame aspect ratio, at least
+0.98 RGB correlation, and at least 0.95 detail correlation in every quadrant.
+It does not accept a crop, reflection, composite panel, or rotation merely
+because it shows the same object.
+
+Run the following commands with local caches. Keep the NASA API metadata as
+`YYYY-MM-DD.json`, and name the small image previews `YYYY-MM-DD.jpg` or
+`RELEASE-ID.jpg`, as applicable. The commands do not fetch NASA image previews.
+Use the cited preview URLs and verify hashes if a cached file is missing.
+
+```sh
+.venv/bin/python science/build_apod_sky_observations.py .cache/apod-sky-previews
+.venv/bin/python science/audit_apod_sky_images.py .cache/apod-media .cache/apod-sky-previews
+python3 science/build_apod_sky_matches.py
+python3 science/build_apod_sky_matches.py --check
+```
+
+The first command reuses the SIMBAD and Gaia DR3 caches. The two new WCS
+solutions must pass the same astrometry checks as the APOD starter set.
+See `science/apod-sky-observation-proof.json`.
+
 The Daily APOD challenge uses the checked-in schedule in `src/daily-apod.ts`.
 Keep active and past schedule periods unchanged. Add a period with a future UTC
 activation date to change the rotation. Pin a verified observation to its actual

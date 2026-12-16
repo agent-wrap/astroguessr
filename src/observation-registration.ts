@@ -2,6 +2,7 @@ import type { Point } from "./catalog.js"
 import type { FlightRound } from "./flight.js"
 import { imageRegistrations, mosaicRegistrations } from "./observation-registration-data.js"
 import { apodRegistrations } from "./apod-registration-data.js"
+import { apodSkyRegistrations } from "./apod-sky-registration-data.js"
 
 type Vector = readonly [number, number, number]
 type SipTerm = readonly [uPower: number, vPower: number, coefficient: number]
@@ -44,7 +45,7 @@ export type MosaicRegistrationSource = Readonly<{
 }>
 
 const rad = Math.PI / 180
-const images = new Map([...imageRegistrations, ...apodRegistrations].map(entry => [entry.id, entry]))
+const images = new Map([...imageRegistrations, ...apodRegistrations, ...apodSkyRegistrations].map(entry => [entry.id, entry]))
 const mosaics = new Map(mosaicRegistrations.map(entry => [entry.id, entry]))
 
 function correction(terms: readonly SipTerm[], u: number, v: number) {

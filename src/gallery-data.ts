@@ -1,5 +1,6 @@
-import { Result } from "effect"
-import type { Observation } from "./catalog.js"
+import { Result, Schema } from "effect"
+import { Catalog, type Observation } from "./catalog.js"
+import apodSkyObservations from "./apod-sky-observations.json" with { type: "json" }
 import { telescopeSources, type FlightRound } from "./flight.js"
 import { parseGalleryId, type GalleryId } from "./gallery-id.js"
 import { mosaicSkyObservation } from "./mosaic-sky.js"
@@ -78,6 +79,10 @@ export function createGallery(catalog: readonly Observation[], boards: readonly 
     return !items.has(`roman:${mosaicCatalogIds.get(item.round.observation.id)}`)
   })
   return { items: listed, featured, select: id => items.get(id) }
+}
+
+export function createGalleryWithApodSky(catalog: readonly Observation[], boards: readonly MosaicBoard[]): GalleryCollection {
+  return createGallery([...catalog, ...Schema.decodeUnknownSync(Catalog)(apodSkyObservations)], boards)
 }
 
 export async function loadGalleryRegistration(item: GalleryItem): Promise<RevealRegistration> {
